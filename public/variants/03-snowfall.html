@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -25,14 +25,14 @@ html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.4 Inter,sy
 .ui input[type=range]{width:140px;accent-color:#e8b65a}
 .ui small{color:rgba(255,255,255,.5)}
 </style>
-<canvas id="c" aria-label="원형 화면 안의 비 오는 크리스마스 거리. 우산을 쓴 연인, 아이, 사람들이 트리 앞을 지나가고, 눈송이처럼 천천히 내리는 물방울마다 거리가 거꾸로, 쌍곡적으로 비친다."></canvas>
+<canvas id="c" aria-label="A rainy Christmas street inside a round screen. Couples, children and passers-by walk past the tree under umbrellas, and every slow, snowflake-like drop shows the street upside down, hyperbolically."></canvas>
 <div class="ui" id="ui">
   <label>hyperbolic <input id="hyp" type="range" min="0" max="1" step=".01" value=".85"></label>
-  <label>물방울 양 <input id="drp" type="range" min="0" max="1" step=".01" value=".7"></label>
-  <label>떨어지는 속도 <input id="spd" type="range" min="0" max="2" step=".01" value=".6"></label>
-  <label>사람 <input id="ppl" type="range" min="10" max="80" step="1" value="54"></label>
-  <label>전체 뒤집기 <input id="flip" type="checkbox"></label>
-  <small>H: 패널 숨기기 · F: 전체화면</small>
+  <label>Drops <input id="drp" type="range" min="0" max="1" step=".01" value=".7"></label>
+  <label>Fall speed <input id="spd" type="range" min="0" max="2" step=".01" value=".6"></label>
+  <label>People <input id="ppl" type="range" min="10" max="80" step="1" value="54"></label>
+  <label>Flip view <input id="flip" type="checkbox"></label>
+  <small>H: hide panel · F: fullscreen</small>
 </div>
 
 <script id="fs" type="x-shader/x-fragment">
@@ -424,7 +424,7 @@ requestAnimationFrame(frame);
   background:radial-gradient(circle at 50% 45%,rgba(186,202,212,.20),rgba(150,170,184,.34));
   -webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;transition:opacity .6s}
 .wipe-fog.off{opacity:0;pointer-events:none}
-.wipe-hint{position:fixed;left:50%;bottom:max(3vh,14px);transform:translateX(-50%);font:500 13px/1.4 Inter,system-ui,sans-serif;
+.wipe-hint{position:fixed;left:50%;top:max(3vh,14px);transform:translateX(-50%);font:500 13px/1.4 Inter,system-ui,sans-serif;
   color:rgba(255,248,235,.85);background:rgba(8,12,20,.5);padding:8px 14px;border-radius:999px;pointer-events:none;transition:opacity 1s;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.wipe-fog,.wipe-hint{transition:none}}
 </style>
@@ -433,7 +433,7 @@ requestAnimationFrame(frame);
 const canvas=document.querySelector('canvas');
 if(canvas){
   const fog=document.createElement('div');fog.className='wipe-fog';fog.setAttribute('role','img');
-  fog.setAttribute('aria-label','김 서린 유리. 문지르면 닦여요.');
+  fog.setAttribute('aria-label','Fogged glass. Rub to wipe it clear.');
   canvas.after(fog);
   const hint=document.createElement('div');hint.className='wipe-hint';hint.textContent='Rub the glass, or scan the QR code and wipe from your phone · W: fog on/off';
   document.body.append(hint);
