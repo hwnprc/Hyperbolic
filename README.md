@@ -49,9 +49,9 @@ The glass house fogs over, and visitors clear it with their phones. Scanning a Q
 
 | Page | URL |
 | --- | --- |
-| Visitor remote (QR code target, printable card: [docs/wipe-qr.png](docs/wipe-qr.png)) | `https://hyperbolic-node.pages.dev/?wipe` |
-| Fogged screen feed | `https://hyperbolic-node.pages.dev/?screen=plaza&fog=0.85` (likewise `arcade`, `roof`) |
-| Camera wall with fog | `https://hyperbolic-node.pages.dev/?view=screens&fog=0.85` |
+| Visitor remote (QR code target, printable card: [docs/wipe-qr.png](docs/wipe-qr.png)) | `https://hyperbolic-node.parkhaewon-co.workers.dev/?wipe` (one-Worker deploy, relay included) |
+| Fogged screen feed | `https://hyperbolic-node.parkhaewon-co.workers.dev/?screen=plaza&fog=0.85` (likewise `arcade`, `roof`) |
+| Camera wall with fog | `https://hyperbolic-node.parkhaewon-co.workers.dev/?view=screens&fog=0.85` |
 
 - `fog` sets how thick the condensation is (0–1). Without it the glass stays dry and clear, exactly as in the acceptance renders. Wiping still clears drops either way.
 - Tabs in the same browser reach each other directly, so you can test with a remote in one tab and a feed in another. Phones reach the screens through the relay in [`relay/`](relay/), a small Cloudflare Worker with one Durable Object per room. Strokes are sent as normalized points (0–1), so the remote never needs to know a screen's resolution.
