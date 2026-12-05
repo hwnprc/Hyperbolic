@@ -16,7 +16,13 @@ On the live page, choose **Open camera screens** to load all three views togethe
 | Arcade window | `?screen=arcade` | 1920 × 1904 |
 | Glass roof | `?screen=roof` | 3840 × 1560 |
 
-The feeds use a shared clock, a fixed reverse-perspective lens, and one rain layer per glass pane. `src/glass-rain.js` draws stationary beads and moving drops in pane coordinates, then samples the plaza inside those droplets. The two roof meshes orient their UVs uphill so runoff rolls toward both eaves.
+The feeds share a clock and a fixed reverse-perspective lens. Each glass pane uses two shader modules.
+
+- [Heartfelt droplet field](src/shaders/heartfelt-drops.glsl) supplies stationary beads, moving drops, and wakes in pane UV coordinates.
+- [Rain refraction](src/shaders/rain-refraction.glsl) keeps Heartfelt’s finite-difference normal and samples the scene behind the glass at the base level. Tune `bend` in the window and roof profiles in [architecture.js](src/architecture.js) to control refraction strength.
+- The roof profile uses a denser field, millimeter-scale beads, and gentler runoff. Each roof slope’s positive UV direction points toward the ridge, so drops flow toward its eave.
+
+The adapted shader modules retain [Heartfelt’s CC BY-NC-SA 3.0 license](https://creativecommons.org/licenses/by-nc-sa/3.0/). [Author credit and changes](public/heartfelt-notice.txt)
 
 ## Develop and publish
 

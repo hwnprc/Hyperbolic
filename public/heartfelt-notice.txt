@@ -1,0 +1,16 @@
+Heartfelt (2017) by Martijn Steinrucken (BigWings / The Art of Code)
+Original demonstration: https://www.youtube.com/watch?v=uiF5Tlw22PI
+
+Hyperbolic adapts the original stationary bead and two moving drop layers
+to physical pane UVs. It adds separate window and roof sizes, defines
+reversed smoothstep transitions for WebGL portability, and supplies a
+scene-refraction pass using Heartfelt’s finite-difference normal and base-level
+scene sampling.
+
+The combined rain shader (src/shaders/heartfelt-drops.glsl and
+src/shaders/rain-refraction.glsl) is distributed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 3.0 Unported license:
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+
+Hyperbolic adaptation source:
+https://github.com/hwnprc/Hyperbolic/tree/main/src/shaders

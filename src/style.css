@@ -102,6 +102,9 @@ button { cursor: pointer; }
 .launch-status { color: var(--subtle); font-size: .83rem; margin-top: 18px; }
 .launch-status p { margin: 0; }
 .launch-status a { margin-right: 16px; }
+.shader-credit { margin: 11px 0 0; color: var(--subtle); font-size: .72rem; }
+.shader-credit a { text-decoration: underline; text-underline-offset: 3px; }
+.projection-controls .shader-credit { margin-top: 5px; }
 
 .projection { position: relative; min-height: 100svh; display: grid; place-items: center; padding: 76px 16px 88px; }
 .projection-screen { width: min(100%, calc((100svh - 164px) * var(--aspect))); }

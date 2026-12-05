@@ -63,6 +63,13 @@ function glass(parent, name, width, height, position, rotation, color) {
   return mesh;
 }
 
+const windowRain = {
+  fieldUnit: 2.9, dropSize: [.79, 1], runoff: .44, bend: .52
+};
+const roofRain = {
+  fieldUnit: 1.25, dropSize: [.17, .56], runoff: .22, bend: .075
+};
+
 export function glassHouse(scene, rain) {
   const house = new T.Group();
   house.name = 'glass_house';
@@ -86,8 +93,8 @@ export function glassHouse(scene, rain) {
   }
   const plazaPane = glass(house, 'glass_window_plaza', w, 3.7, [0, 2.08, d / 2], [0, 0, 0], 0x8ac5c9);
   const arcadePane = glass(house, 'glass_window_arcade', w, 3.7, [0, 2.08, -d / 2], [0, Math.PI, 0], 0x8ac5c9);
-  rain.attach(plazaPane, w, 3.7, 2, .44);
-  rain.attach(arcadePane, w, 3.7, 5, .44);
+  rain.attach(plazaPane, w, 3.7, 2, windowRain);
+  rain.attach(arcadePane, w, 3.7, 5, windowRain);
 
   const roof = new T.Group();
   roof.name = 'glass_roof';
@@ -112,7 +119,7 @@ export function glassHouse(scene, rain) {
 
     const paneName = side > 0 ? 'glass_roof_plaza_slope' : 'glass_roof_arcade_slope';
     const pane = glass(slope, paneName, w + .28, slopeLength, [0, 0, .014], [0, 0, 0], 0x9bd3db);
-    rain.attach(pane, w + .28, slopeLength, side > 0 ? 11 : 17, .35);
+    rain.attach(pane, w + .28, slopeLength, side > 0 ? 11 : 17, roofRain);
     for (const x of [-5.68, -2.94, 2.94, 5.68]) box(slope, steel, x, 0, 0, .085, slopeLength, .11);
     box(slope, trim, 0, -slopeLength / 2, 0, w + .30, .076, .09);
     box(slope, steel, 0, -.45, 0, w + .28, .068, .108);
