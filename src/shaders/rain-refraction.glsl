@@ -61,14 +61,13 @@ void main() {
   );
   float edge = smoothstep(.035, .20, length(n));
   if (uSmallDrops) {
-    // A small reflected sky highlight and its shaded rim make the original
-    // drop profile readable even over an otherwise uniform blue sky.
+    // Crisp sky-blue highlight + soft shaded rim so every droplet sparkles over both sky and emerald boughs.
     vec2 normalDir = cameraNormal / max(length(cameraNormal), .001);
-    float highlight = smoothstep(-.05, .83, dot(normalDir, vec2(.55, -.83)));
-    col *= 1.0 - .25 * edge * (1.0 - highlight);
-    col = mix(col, vec3(.88, .95, 1.0), .55 * edge * highlight);
+    float highlight = smoothstep(-.05, .82, dot(normalDir, vec2(.55, -.83)));
+    col *= 1.0 - .22 * edge * (1.0 - highlight);
+    col = mix(col, vec3(.90, .96, 1.0), .62 * edge * highlight);
   } else {
-    col *= 1.0 - .22 * edge;
+    col *= 1.0 - .16 * edge;
   }
 
   vec3 view = normalize(cameraPosition - vPanePosition);
