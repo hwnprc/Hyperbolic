@@ -1,8 +1,24 @@
-# Hyperbolic
+# Hyperbolic · Rainy Christmas at NODE
 
-A rainy Christmas plaza seen from an empty glass house. The browser preview shows three fixed installation cameras looking through two windows and the roof. [Installation PRD](PRD.md)
+[Live project brief and camera screens](https://hyperbolic-node.pages.dev/) · [Installation PRD](PRD.md)
 
-## Run the preview
+Team Hyperbolic · Rae Jin and Haewon Park
+
+A rainy Bay Area Christmas seen from an empty glass house. Two fixed cameras look out at a shared plaza and a third looks up through a gabled glass roof.
+
+## View the installation
+
+On the live page, choose **Open camera screens** to load all three views together. The camera wall plays a shared mix of rain tapping the glass and a faint jingle. Use **Open all three windows** to put the feeds on individual displays, then use each window’s fullscreen control.
+
+| Output | Route | Target dimensions |
+| --- | --- | --- |
+| Plaza window | `?screen=plaza` | 1920 × 1904 |
+| Arcade window | `?screen=arcade` | 1920 × 1904 |
+| Glass roof | `?screen=roof` | 3840 × 1560 |
+
+The feeds use a shared clock, a fixed reverse-perspective lens, and one rain layer per glass pane. `src/glass-rain.js` draws stationary beads and moving drops in pane coordinates, then samples the plaza inside those droplets. The two roof meshes orient their UVs uphill so runoff rolls toward both eaves.
+
+## Develop and publish
 
 Use Node.js 22.12 or later.
 
@@ -11,20 +27,8 @@ npm ci
 npm start
 ```
 
-Drag the plaza view to orbit the house. Use **Open camera screens** to see all three views together. Each view has its own URL and fullscreen control for placing it on a separate display.
-
-| Output | Route | Target dimensions |
-| --- | --- | --- |
-| Plaza window | `?screen=plaza` | 1920 × 1904 |
-| Arcade window | `?screen=arcade` | 1920 × 1904 |
-| Glass roof | `?screen=roof` | 3840 × 1560 |
-
-The live view fits the browser window at each screen's target aspect ratio. The output cameras share the scene clock and apply a depth-dependent projection to the exterior. `src/architecture.js` provides the separately named `glass_window_plaza`, `glass_window_arcade`, and `glass_roof` meshes with their own material slots and UVs.
-
-## Publish
-
 ```sh
 npm run deploy
 ```
 
-The deploy command builds the static site and publishes it to the `hyperbolic-node` Cloudflare Pages project. [Open the live preview](https://hyperbolic-node.pages.dev/)
+The deploy command builds the static site and publishes it to the `hyperbolic-node` Cloudflare Pages project.

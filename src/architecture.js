@@ -63,7 +63,7 @@ function glass(parent, name, width, height, position, rotation, color) {
   return mesh;
 }
 
-export function glassHouse(scene) {
+export function glassHouse(scene, rain) {
   const house = new T.Group();
   house.name = 'glass_house';
   scene.add(house);
@@ -84,29 +84,65 @@ export function glassHouse(scene) {
     box(house, steel, s * w / 2, h, 0, .135, .12, d);
     glass(house, s < 0 ? 'glass_end_west' : 'glass_end_east', d, 3.7, [s * w / 2, 2.08, 0], [0, s * Math.PI / 2, 0], 0x80bec9);
   }
-  glass(house, 'glass_window_plaza', w, 3.7, [0, 2.08, d / 2], [0, 0, 0], 0x8ac5c9);
-  glass(house, 'glass_window_arcade', w, 3.7, [0, 2.08, -d / 2], [0, Math.PI, 0], 0x8ac5c9);
+  const plazaPane = glass(house, 'glass_window_plaza', w, 3.7, [0, 2.08, d / 2], [0, 0, 0], 0x8ac5c9);
+  const arcadePane = glass(house, 'glass_window_arcade', w, 3.7, [0, 2.08, -d / 2], [0, Math.PI, 0], 0x8ac5c9);
+  rain.attach(plazaPane, w, 3.7, 2, .29);
+  rain.attach(arcadePane, w, 3.7, 5, .29);
 
   const roof = new T.Group();
-  roof.position.y = 4.10;
-  roof.rotation.x = -Math.PI / 2 + .032;
+  roof.name = 'glass_roof';
   house.add(roof);
-  glass(roof, 'glass_roof', w + .23, d + .29, [0, 0, .05], [0, 0, 0], 0x9bd3db);
-  for (const x of [-5.68, -2.94, 2.94, 5.68]) box(roof, steel, x, 0, 0, .085, d + .31, .11);
-  for (const y of [-4.18, -1.65, 1.65, 4.18]) box(roof, y === -4.18 || y === 4.18 ? trim : steel, 0, y, 0, w + .29, .076, .09);
+  const eave = 4.04;
+  const rise = 1.55;
+  const run = d / 2 + .16;
+  const slopeLength = Math.hypot(run, rise);
+  const uphill = rise / slopeLength;
+  const along = run / slopeLength;
+  box(roof, trim, 0, eave + rise, 0, w + .33, .12, .13);
+  for (const side of [-1, 1]) {
+    const slope = new T.Group();
+    slope.position.set(0, eave + rise / 2, side * run / 2);
+    // Positive local V points toward the ridge on both sides of the gable.
+    slope.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(
+      new T.Vector3(side, 0, 0),
+      new T.Vector3(0, uphill, -side * along),
+      new T.Vector3(0, along, side * uphill)
+    ));
+    roof.add(slope);
+
+    const paneName = side > 0 ? 'glass_roof_plaza_slope' : 'glass_roof_arcade_slope';
+    const pane = glass(slope, paneName, w + .28, slopeLength, [0, 0, .014], [0, 0, 0], 0x9bd3db);
+    rain.attach(pane, w + .28, slopeLength, side > 0 ? 11 : 17, .215);
+    for (const x of [-5.68, -2.94, 2.94, 5.68]) box(slope, steel, x, 0, 0, .085, slopeLength, .11);
+    box(slope, trim, 0, -slopeLength / 2, 0, w + .30, .076, .09);
+    box(slope, steel, 0, -.45, 0, w + .28, .068, .108);
+  }
+
+  const gable = new T.Shape();
+  gable.moveTo(-d / 2, eave);
+  gable.lineTo(0, eave + rise);
+  gable.lineTo(d / 2, eave);
+  gable.closePath();
+  const triangle = new T.ShapeGeometry(gable);
+  for (const side of [-1, 1]) {
+    const end = new T.Mesh(triangle, materialGlazing('gable_end_glass', 0x8dbbc9));
+    end.rotation.y = side * Math.PI / 2;
+    end.position.x = side * w / 2;
+    roof.add(end);
+  }
   return house;
 }
 
 function stoneMap() {
   const random = seededRandom(62);
   const map = paintedTexture(512, (context) => {
-    context.fillStyle = '#283137';
+    context.fillStyle = '#465568';
     context.fillRect(0, 0, 512, 512);
     for (let row = 0; row < 16; row++) {
       for (let col = -1; col < 9; col++) {
         const x = col * 64 + (row % 2) * 32;
-        const base = 43 + Math.floor(random() * 27);
-        context.fillStyle = `rgb(${base},${base + 7},${base + 9})`;
+        const base = 67 + Math.floor(random() * 29);
+        context.fillStyle = `rgb(${base},${base + 12},${base + 19})`;
         context.fillRect(x + 1, row * 32 + 1, 62, 30);
         context.fillStyle = '#bcc2b412';
         context.fillRect(x + 2, row * 32 + 1, 61, 2);
@@ -124,7 +160,7 @@ function stoneMap() {
 }
 
 export function wetPaving(root) {
-  const material = standard(0xe5e9ed, .57, .15);
+  const material = standard(0xe5eaf3, .48, .15);
   material.map = stoneMap();
   const paving = new T.Mesh(new T.PlaneGeometry(120, 120, 75, 75), material);
   paving.rotation.x = -Math.PI / 2;
@@ -145,7 +181,7 @@ export function wetPaving(root) {
       c.fillRect(10 + random() * 43, random() * h, w * random(), 1 + 3 * random());
     }
   });
-  return (x, z, width, length, color = 0xffa758, opacity = .33) => {
+  return (x, z, width, length, color = 0xffa758, opacity = .46) => {
     const material = new T.MeshBasicMaterial({
       color, map: reflection, transparent: true, opacity, depthWrite: false, blending: T.AdditiveBlending,
       polygonOffset: true, polygonOffsetFactor: -1
@@ -187,7 +223,7 @@ const brightWindow = new T.MeshBasicMaterial({
     context.fillRect(0, h * .46, w, h * .024);
     context.fillRect(0, h * .71, w, h * .019);
   }, 128),
-  color: 0xdeac84
+  color: 0xffc78f, toneMapped: false
 });
 const mutedWindow = flat(0x263b49);
 const portArch = archGeometry(.83, 1.20);
@@ -316,7 +352,7 @@ export function evergreen(root, x, z, height, decorated, halo, reflect) {
   root.add(tree);
   const random = seededRandom(Math.floor(78 + x * 44 + z * 71));
   const cone = new T.ConeGeometry(1, 1, 11, 2);
-  const greens = [standard(0x162b28), standard(0x193b32), standard(0x2b4c3d)];
+  const greens = [standard(0x154536), standard(0x23684a), standard(0x337f52)];
   const layer = [[], [], []];
   box(tree, standard(0x462f20), 0, .31, 0, .25, .64, .22);
   for (let i = 0; i < 11; i++) {

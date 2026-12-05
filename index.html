@@ -3,44 +3,82 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b1419" />
-    <meta name="description" content="A rainy Bay Area Christmas seen from a glass house at NODE." />
+    <meta name="theme-color" content="#101f29" />
+    <meta name="description" content="Rainy Christmas at NODE, a three-screen installation by Team Hyperbolic." />
     <link rel="icon" href="data:," />
     <title>Rainy Christmas · Hyperbolic</title>
   </head>
   <body>
-    <canvas id="scene" aria-hidden="true"></canvas>
+    <canvas id="scene" aria-hidden="true" hidden></canvas>
     <div class="shell">
       <header class="site-header">
-        <a class="brand" href="./" aria-label="Hyperbolic scene">
+        <a class="brand" href="./" aria-label="Hyperbolic project brief">
           <span class="brand-mark" aria-hidden="true"></span><span>Hyperbolic</span>
         </a>
-        <button id="open-screens" class="button button-primary" type="button" aria-controls="screens" aria-expanded="false">
-          <span class="screen-icon" aria-hidden="true"></span>Open camera screens
-        </button>
+        <p id="venue-label" class="venue-label">NODE · Palo Alto</p>
         <a id="back-to-screens" class="button button-secondary" href="?view=screens" hidden>← All screens</a>
       </header>
 
-      <main id="overview" class="overview">
-        <div id="overview-viewport" class="overview-viewport" aria-hidden="true"></div>
-        <div class="overview-scrim" aria-hidden="true"></div>
-        <div class="intro">
-          <p class="eyebrow">NODE · PALO ALTO</p>
-          <h1>Rainy<br />Christmas</h1>
-          <p>A glass house in a Bay Area plaza.<br />A winter evening seen through the rain.</p>
-        </div>
-        <div class="overview-controls">
-          <span>Drag to orbit <b>·</b> Scroll to zoom</span>
-          <button id="reset-view" class="button button-secondary" type="button">Reset view</button>
-        </div>
+      <main id="brief" class="brief">
+        <section class="brief-hero" aria-labelledby="project-title">
+          <div>
+            <p class="eyebrow">TRACK 2 · AUDIO-VISUAL ART</p>
+            <h1 id="project-title">Rainy<br />Christmas</h1>
+          </div>
+          <div class="brief-intro">
+            <p>A rainy December evening in the Bay Area. From inside an empty glass house, watch people cross the plaza as Christmas lights stretch across wet pavement.</p>
+            <dl class="credits">
+              <div><dt>Team</dt><dd>Hyperbolic</dd></div>
+              <div><dt>Team members</dt><dd>Rae Jin, Haewon Park</dd></div>
+            </dl>
+            <button id="open-screens" class="button button-primary" type="button" aria-controls="screens">
+              <span class="screen-icon" aria-hidden="true"></span>Open camera screens
+            </button>
+          </div>
+        </section>
+
+        <section class="brief-section" aria-labelledby="experience-title">
+          <p class="eyebrow">THE EXPERIENCE</p>
+          <h2 id="experience-title">One room. Three views.</h2>
+          <p>Two fixed cameras look out opposite windows at the same plaza. A third looks up through the gabled glass roof. Pedestrians bring motion and a familiar sense of scale as the farther façades loom larger in the frame.</p>
+          <table class="surface-table">
+            <thead><tr><th scope="col">NODE surface</th><th scope="col">Native size</th><th scope="col">Camera view</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Circular LED 1</th><td><a href="https://nodefoundation.com/space/pixelmap/1920x1904">1920 × 1904</a></td><td>Across the plaza</td></tr>
+              <tr><th scope="row">Circular LED 2</th><td><a href="https://nodefoundation.com/space/pixelmap/1920x1904">1920 × 1904</a></td><td>Toward the arcade</td></tr>
+              <tr><th scope="row">Ceiling LED</th><td><a href="https://nodefoundation.com/space/pixelmap/3840x1560">3840 × 1560</a></td><td>Up through both roof slopes</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="brief-details" aria-label="Installation design and playback">
+          <article class="brief-section">
+            <p class="eyebrow">GLASS AND RAIN</p>
+            <h2>Rain makes the light.</h2>
+            <p>Cool blue-hour light, green evergreens, and warm bulbs set the tone outside. Drops bead on the windowpanes and run downhill from the roof ridge toward both eaves, bending the plaza lights as they pass.</p>
+          </article>
+          <article class="brief-section">
+            <p class="eyebrow">INSTALLATION PLAYBACK</p>
+            <h2>One shared clock.</h2>
+            <p>The three camera feeds play together in the browser. The NODE installation is designed for three synchronized pre-rendered videos, one at the native size of each LED surface.</p>
+            <a class="brief-link" href="/project-prd.md">Read the full PRD ↗</a>
+          </article>
+        </section>
       </main>
 
       <main id="screens" class="screens" hidden>
         <div class="screens-heading">
           <div><p class="eyebrow">NODE · PALO ALTO</p><h1>Camera screens</h1></div>
-          <button id="close-screens" class="button button-secondary" type="button">← Plaza view</button>
+          <div class="screen-actions">
+            <button id="close-screens" class="button button-secondary" type="button">← Project brief</button>
+            <button id="audio-toggle" class="button button-secondary" type="button" aria-pressed="false">Enable sound</button>
+            <button id="launch-screens" class="button button-primary" type="button">
+              <span class="screen-icon" aria-hidden="true"></span>Open all three windows
+            </button>
+          </div>
         </div>
         <div id="screen-deck" class="screen-deck"></div>
+        <div id="launch-status" class="launch-status" role="status" hidden></div>
       </main>
 
       <main id="projection" class="projection" hidden>
@@ -51,7 +89,7 @@
         </footer>
       </main>
 
-      <p id="render-error" class="render-error" role="status" hidden></p>
+      <p id="render-status" class="render-status" role="status" hidden></p>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

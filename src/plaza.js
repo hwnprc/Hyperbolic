@@ -5,14 +5,15 @@ import {
 } from './architecture.js';
 import { reversePerspective } from './cameras.js';
 
-function nightSky(scene) {
+function blueHourSky(scene) {
   const material = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
     uniforms: {
-      darkness: { value: new T.Color(0x09202d) },
-      horizon: { value: new T.Color(0x536570) },
-      blue: { value: new T.Color(0x23364a) }
+      darkness: { value: new T.Color(0x477fae) },
+      horizon: { value: new T.Color(0xacc9e5) },
+      blue: { value: new T.Color(0x819fce) },
+      cloudLight: { value: new T.Color(0xedadab) }
     },
     vertexShader: `
       varying vec3 vSky;
@@ -24,6 +25,7 @@ function nightSky(scene) {
       uniform vec3 darkness;
       uniform vec3 horizon;
       uniform vec3 blue;
+      uniform vec3 cloudLight;
       varying vec3 vSky;
       void main() {
         vec3 direction = normalize(vSky);
@@ -33,6 +35,8 @@ function nightSky(scene) {
           sin(direction.z * 8.3 - direction.y * 4.4) * .5 + .5;
         float wisps = sin(direction.z * 24.0 + direction.x * 10.0 - height * 14.0) * .5 + .5;
         color = mix(color, blue, clouds * .30 + .10 * wisps);
+        float sunset = (1.0 - smoothstep(.04, .48, height)) * smoothstep(.53, .96, clouds * wisps);
+        color = mix(color, cloudLight, sunset * .52);
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -161,12 +165,12 @@ function walkingPaths(root) {
 }
 
 function setupLights(scene) {
-  scene.add(new T.HemisphereLight(0xa4c5e6, 0x564635, 2.05));
-  const twilight = new T.DirectionalLight(0xa3c1e8, 1.53);
+  scene.add(new T.HemisphereLight(0xb9d5fc, 0x9ba3aa, 2.35));
+  const twilight = new T.DirectionalLight(0xc4d8f9, 1.85);
   twilight.position.set(-9, 14, 6);
   scene.add(twilight);
   for (const [x, z, energy] of [[-7, 7, 80], [4.9, 6.1, 88], [5.3, -6.8, 94], [-5.8, -9, 80]]) {
-    const light = new T.PointLight(0xffbf7a, energy, 21, 2);
+    const light = new T.PointLight(0xffbf7a, energy * 1.20, 21, 2);
     light.position.set(x, 3.4, z);
     scene.add(light);
   }
@@ -174,14 +178,14 @@ function setupLights(scene) {
 
 function plazaBuildings(outdoor, reflect) {
   const design = [
-    { x: -19.5, z: 19, w: 12, h: 11, d: 4, color: 0x535b62, floors: 4 },
-    { x: 0.8, z: 27, w: 14, h: 16.5, d: 5.2, color: 0x485662, trim: 0x756d70, floors: 5 },
-    { x: 19, z: 18, w: 11, h: 9.7, d: 3.8, color: 0x654f46, floors: 4 },
+    { x: -19.5, z: 19, w: 12, h: 11, d: 4, color: 0x778ca2, floors: 4 },
+    { x: 0.8, z: 27, w: 14, h: 16.5, d: 5.2, color: 0x718aa1, trim: 0x9aadb7, floors: 5 },
+    { x: 19, z: 18, w: 11, h: 9.7, d: 3.8, color: 0x866b64, floors: 4 },
     { x: 24, z: 1, w: 15, h: 7.6, d: 4, color: 0x525153, floors: 3 },
-    { x: 16, z: -19, w: 12, h: 12, d: 4.2, color: 0x635b64, floors: 4 },
-    { x: 6.8, z: -27, w: 13, h: 12.9, d: 4.5, color: 0x4d626b, trim: 0x707a78, floors: 5 },
-    { x: -15, z: -23, w: 13, h: 10.2, d: 5, color: 0x605852, floors: 4 },
-    { x: -22, z: -4.4, w: 14, h: 8.6, d: 4, color: 0x455661, floors: 3 },
+    { x: 16, z: -19, w: 12, h: 12, d: 4.2, color: 0x8d8291, floors: 4 },
+    { x: 6.8, z: -27, w: 13, h: 12.9, d: 4.5, color: 0x7690a6, trim: 0x9baeb5, floors: 5 },
+    { x: -15, z: -23, w: 13, h: 10.2, d: 5, color: 0x958274, floors: 4 },
+    { x: -22, z: -4.4, w: 14, h: 8.6, d: 4, color: 0x7892a1, floors: 3 },
     { x: -9.4, z: 9, w: 5.5, h: 2.95, d: 2.9, color: 0x795442, trim: 0xa88760, floors: 1 },
     { x: 10.8, z: 8.2, w: 5.9, h: 3.15, d: 3.1, color: 0x5d493f, floors: 1 },
     { x: -10.8, z: -7.3, w: 5.9, h: 3.12, d: 2.8, color: 0x67534c, floors: 1 },
@@ -190,15 +194,15 @@ function plazaBuildings(outdoor, reflect) {
   design.forEach((buildingDesign) => {
     const { x, z, w, d } = buildingDesign;
     building(outdoor, buildingDesign);
-    reflect(x * .84, z * .83, w * .71, d * 2.7, 0xffad6b, .38);
+    reflect(x * .84, z * .83, w * .71, d * 3.3, 0xffae59, .52);
   });
 }
 
-export function createPlaza() {
+export function createPlaza(rain) {
   const scene = new T.Scene();
   scene.background = new T.Color(0x0a1217);
-  scene.fog = new T.FogExp2(0x1f3446, .026);
-  nightSky(scene);
+  scene.fog = new T.FogExp2(0x89abc7, .013);
+  blueHourSky(scene);
   setupLights(scene);
   const outdoor = new T.Group();
   outdoor.name = 'christmas_plaza';
@@ -206,7 +210,7 @@ export function createPlaza() {
   const mirror = wetPaving(outdoor);
   const halo = createHalo(outdoor);
   plazaBuildings(outdoor, mirror);
-  glassHouse(scene);
+  glassHouse(scene, rain);
   evergreen(outdoor, -2.8, 12.6, 5.1, true, halo, mirror);
   evergreen(outdoor, -5.8, -13.1, 4.7, true, halo, mirror);
   // Low copper awnings frame the arcade corridor at ground level.
@@ -231,7 +235,9 @@ export function createPlaza() {
   stringLights(outdoor, [-11, 7.7, -5.9], [11, 7.5, 1.8], 1.15, halo);
   stringLights(outdoor, [-12, 7.3, 5.1], [11, 7.65, -1.3], 1.02, halo);
   mirror(-4.9, 4.7, 3.1, 6.1, 0xeead63, .30);
-  mirror(4.5, -4.95, 2.7, 5.8, 0x74a2bc, .22);
+  mirror(4.5, -4.95, 2.7, 5.8, 0x78a9df, .40);
+  mirror(-3.0, 9.2, 2.0, 9.2, 0x72a2e7, .32);
+  mirror(4.1, -10.8, 2.2, 9.3, 0x72a2e7, .35);
   halo.finish();
 
   const movePeople = walkingPaths(outdoor);

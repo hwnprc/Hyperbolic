@@ -1,7 +1,7 @@
 import * as T from 'three';
 
-// Camera-space lens used by the three outputs. The outer screen radius stays
-// anchored while increasing depth raises the magnification near the view axis.
+// Higher depth raises the magnification near the camera axis while the
+// outer radius of each screen stays anchored.
 export function reversePerspective() {
   const strength = { value: 0 };
   const materials = new Set();
@@ -31,22 +31,19 @@ export function reversePerspective() {
   };
 }
 
-export function studioCameras() {
-  const view = (fov, aspect, position, target, upward = [0, 1, 0]) => {
-    const camera = new T.PerspectiveCamera(fov, aspect, 0.08, 150);
-    camera.position.set(...position);
-    camera.up.set(...upward);
-    camera.lookAt(...target);
-    return camera;
+export function studioCameras(surfaces) {
+  const poses = {
+    plaza: { fov: 62, position: [0, 1.66, .64], target: [-.15, 1.77, 20] },
+    arcade: { fov: 65, position: [.28, 1.66, -.62], target: [.8, 1.77, -20] },
+    roof: { fov: 72, position: [0, 1.92, 0], target: [0, 15, 0], up: [0, 0, -1] }
   };
-  const list = [
-    { id: 'plaza', label: 'Plaza window', width: 1920, height: 1904, shape: 'circle',
-      camera: view(62, 1920 / 1904, [0, 1.66, 0.64], [-0.15, 1.77, 20]) },
-    { id: 'arcade', label: 'Arcade window', width: 1920, height: 1904, shape: 'circle',
-      camera: view(65, 1920 / 1904, [0.28, 1.66, -0.62], [0.8, 1.77, -20]) },
-    { id: 'roof', label: 'Glass roof', width: 3840, height: 1560, shape: 'rectangle',
-      camera: view(72, 3840 / 1560, [0, 1.92, 0], [0, 15, 0], [0, 0, -1]) }
-  ];
-  list.forEach(({ id, camera }) => { camera.name = 'camera_' + id; });
-  return list;
+  return new Map(surfaces.map(({ id, width, height }) => {
+    const { fov, position, target, up = [0, 1, 0] } = poses[id];
+    const camera = new T.PerspectiveCamera(fov, width / height, .08, 150);
+    camera.name = 'camera_' + id;
+    camera.position.set(...position);
+    camera.up.set(...up);
+    camera.lookAt(...target);
+    return [id, camera];
+  }));
 }
