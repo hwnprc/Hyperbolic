@@ -11,10 +11,10 @@ function blueHourSky(scene) {
     side: T.BackSide,
     depthWrite: false,
     uniforms: {
-      darkness: { value: new T.Color(0x263856) },
-      horizon: { value: new T.Color(0x96abc8) },
-      blue: { value: new T.Color(0x3b547c) },
-      cloudLight: { value: new T.Color(0xc68898) }
+      darkness: { value: new T.Color(0x293b5d) },
+      horizon: { value: new T.Color(0x9babc2) },
+      blue: { value: new T.Color(0x475d80) },
+      cloudLight: { value: new T.Color(0xe0a8a6) }
     },
     vertexShader: `
       varying vec3 vSky;
@@ -45,8 +45,9 @@ function blueHourSky(scene) {
         vec3 cloudSpace = direction * vec3(10.0, 19.0, 8.0);
         float clouds = .60 * noise(cloudSpace) + .27 * noise(cloudSpace * 2.12) + .13 * noise(cloudSpace * 4.3);
         color = mix(color, blue, smoothstep(.37, .76, clouds) * .66);
-        float sunset = (1.0 - smoothstep(.055, .39, height)) * smoothstep(.39, .72, clouds);
-        color = mix(color, cloudLight, sunset * .57);
+        float sunset = (1.0 - smoothstep(.035, .34, height)) * smoothstep(.35, .69, clouds);
+        float afterglow = mix(.27, .72, smoothstep(-.62, .72, direction.x));
+        color = mix(color, cloudLight, sunset * afterglow);
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -69,7 +70,7 @@ function rainOutside(root) {
   const attribute = new T.BufferAttribute(positions, 3).setUsage(T.DynamicDrawUsage);
   geometry.setAttribute('position', attribute);
   const drops = new T.LineSegments(geometry, new T.LineBasicMaterial({
-    color: 0x94b4ca, transparent: true, opacity: .27, depthWrite: false
+    color: 0xadc7e4, transparent: true, opacity: .25, depthWrite: false
   }));
   drops.frustumCulled = false;
   root.add(drops);
@@ -175,12 +176,15 @@ function walkingPaths(root) {
 }
 
 function setupLights(scene) {
-  scene.add(new T.HemisphereLight(0xa5c9ff, 0x625468, 1.70));
-  const twilight = new T.DirectionalLight(0xc1d4fa, 1.15);
+  scene.add(new T.HemisphereLight(0xb2ceff, 0x92808d, 1.87));
+  const twilight = new T.DirectionalLight(0xc3d5f1, 1.20);
   twilight.position.set(-9, 14, 6);
   scene.add(twilight);
-  for (const [x, z, energy] of [[-7, 8, 110], [5.1, 12, 155], [6.9, -10, 124], [-5.8, -9, 94], [-1.5, -16, 100]]) {
-    const light = new T.PointLight(0xffbf7a, energy * 1.20, 21, 2);
+  for (const [x, z, color, energy] of [
+    [-7, 8, 0xffd1a5, 118], [5.1, 12, 0xffbd80, 172],
+    [6.9, -10, 0xa9dfdc, 94], [-5.8, -9, 0xffc68d, 121], [-1.5, -16, 0xffdfaa, 115]
+  ]) {
+    const light = new T.PointLight(color, energy, 21, 2);
     light.position.set(x, 3.4, z);
     scene.add(light);
   }
@@ -201,14 +205,14 @@ function plazaBuildings(outdoor, reflect) {
   design.forEach((buildingDesign) => {
     const { x, z, w, d } = buildingDesign;
     building(outdoor, buildingDesign);
-    reflect(x * .84, z * .83, w * .71, d * 3.3, 0xffae59, .52);
+    reflect(x * .84, z * .83, w * .71, d * 3.3, 0xe8ba87, .39);
   });
 }
 
 export function createPlaza(rain) {
   const scene = new T.Scene();
   scene.background = new T.Color(0x0a1217);
-  scene.fog = new T.FogExp2(0x687e9a, .012);
+  scene.fog = new T.FogExp2(0x77859e, .014);
   blueHourSky(scene);
   setupLights(scene);
   const outdoor = new T.Group();
@@ -236,13 +240,13 @@ export function createPlaza(rain) {
     wreath(outdoor, x, 3.24, z - Math.sign(z) * .185, z < 0 ? 0 : Math.PI);
   }
   for (const z of [-15, -9.5, 10.3, 16]) stringLights(outdoor, [-11, 4.6, z], [11, 5.1, z + 1.6], .81, halo);
-  stringLights(outdoor, [-10.8, 7.4, -4], [10.4, 7.9, -1.5], .84, halo);
+  stringLights(outdoor, [-10.8, 7.4, -4], [10.4, 7.9, -1.5], .84, halo, 0xffe7c8);
   stringLights(outdoor, [-10.5, 7.6, 3.0], [10.6, 8.4, 1.25], 1.12, halo);
-  stringLights(outdoor, [-9.8, 8.1, -6.6], [9, 8.5, 4.9], .94, halo);
-  mirror(-4.9, 4.7, 3.1, 6.1, 0xeead63, .30);
-  mirror(4.5, -4.95, 2.7, 5.8, 0x78a9df, .40);
-  mirror(-3.0, 9.2, 2.0, 9.2, 0x72a2e7, .32);
-  mirror(4.1, -10.8, 2.2, 9.3, 0x72a2e7, .35);
+  stringLights(outdoor, [-9.8, 8.1, -6.6], [9, 8.5, 4.9], .94, halo, 0xc5d8ff);
+  mirror(-4.9, 4.7, 2.4, 6.1, 0xe9b582, .29);
+  mirror(4.5, -4.95, 2.2, 5.8, 0x95b3ea, .33);
+  mirror(-3.0, 9.2, 1.5, 9.2, 0x84b2d4, .38);
+  mirror(4.1, -10.8, 1.55, 9.3, 0x72cfc5, .48);
   halo.finish();
 
   const movePeople = walkingPaths(outdoor);

@@ -3,10 +3,10 @@ import { box, instances, paintedTexture, seededRandom } from './architecture.js'
 
 const surface = (color, metalness = 0) => new T.MeshStandardMaterial({ color, roughness: .51, metalness });
 const light = (color) => new T.MeshBasicMaterial({ color, toneMapped: false });
-const gold = surface(0xd59a44, .46);
-const ivory = surface(0xe7c998);
-const red = surface(0x973136);
-const teal = surface(0x1c5857);
+const gold = surface(0xcb9957, .46);
+const ivory = surface(0xe8d2ad);
+const red = surface(0x8d3f46);
+const teal = surface(0x266763);
 const dark = surface(0x2d3545);
 const evergreen = surface(0x244b34);
 const amber = light(0xffcd81);
@@ -125,9 +125,9 @@ export function carousel(parent, x, z, halo, reflect) {
     carouselAnimal(horse, horsePaint[i % horsePaint.length], i % 2 === 0 ? red : dark);
     horses.push(horse);
   }
-  reflect(x, z - 2.8, 5.8, 8.1, 0xffb450, .58);
-  reflect(x + 1.6, z - 3.3, .85, 6.0, 0xd16859, .50);
-  reflect(x - 1.7, z - 3.5, 1.15, 6.8, 0xffdd9a, .56);
+  reflect(x, z - 2.8, 4.65, 8.1, 0xf3b775, .48);
+  reflect(x + 1.6, z - 3.3, .66, 6.0, 0xde8580, .53);
+  reflect(x - 1.7, z - 3.5, .91, 6.8, 0xffd59d, .59);
   return (time) => {
     rotation.rotation.y = time % 24 * (Math.PI / 12);
     horses.forEach((horse, i) => { horse.position.y = 1.36 + .27 * Math.sin(time % 6 * (Math.PI / 3) + i * .90); });
@@ -175,10 +175,10 @@ function sign(parent, text, y, z, width) {
 
 const shopWindow = new T.MeshBasicMaterial({ map: paintedTexture(256, (c, w, h) => {
   const glow = c.createLinearGradient(0, 0, 0, h);
-  glow.addColorStop(0, '#56324a');
-  glow.addColorStop(.34, '#a26040');
-  glow.addColorStop(.68, '#f2ad60');
-  glow.addColorStop(1, '#684244');
+  glow.addColorStop(0, '#503d51');
+  glow.addColorStop(.34, '#a36655');
+  glow.addColorStop(.68, '#f2b77c');
+  glow.addColorStop(1, '#704d50');
   c.fillStyle = glow;
   c.fillRect(0, 0, w, h);
   for (let i = 0; i < 3; i++) {
@@ -247,7 +247,7 @@ export function harborShop(parent, x, z, width, name, siding, halo, reflect) {
       2.08, z - px * Math.sin(shop.rotation.y) + (front + .73) * Math.cos(shop.rotation.y));
   }
   instances(shop, bulb, amber, edge);
-  reflect(x * .89, z * .86, width * .82, 6.6, 0xffae61, .48);
+  reflect(x * .89, z * .86, width * .72, 6.6, 0xffc08c, .44);
 }
 
 export function wreath(parent, x, y, z, face, radius = .53) {

@@ -201,7 +201,7 @@ export function wetPaving(root) {
   paving.rotation.x = -Math.PI / 2;
   paving.frustumCulled = false;
   root.add(paving);
-  const decking = standard(0xc4b8b3, .32, .11);
+  const decking = standard(0xc9bec0, .32, .11);
   decking.map = boardwalkMap();
   const deck = new T.PlaneGeometry(36, 22, 60, 36);
   for (const z of [-17, 17]) {
@@ -213,10 +213,10 @@ export function wetPaving(root) {
   const random = seededRandom(147);
   const reflection = paintedTexture(128, (c, w, h) => {
     const shape = c.createRadialGradient(w / 2, h * .47, 0, w / 2, h / 2, w / 2);
-    shape.addColorStop(0, '#fff3dd');
-    shape.addColorStop(.28, '#f5ecddd0');
-    shape.addColorStop(.65, '#e4e8d337');
-    shape.addColorStop(1, '#e4e8d300');
+    shape.addColorStop(0, '#fff7eddb');
+    shape.addColorStop(.28, '#f7f3ebae');
+    shape.addColorStop(.65, '#e6eee924');
+    shape.addColorStop(1, '#e6eee900');
     c.fillStyle = shape;
     c.fillRect(0, 0, w, h);
     c.globalCompositeOperation = 'destination-out';
@@ -257,9 +257,10 @@ function archGeometry(width, height, inset = 0) {
 const brightWindow = new T.MeshBasicMaterial({
   map: paintedTexture(64, (context, w, h) => {
     const glow = context.createLinearGradient(0, 0, 0, h);
-    glow.addColorStop(0, '#c19870');
-    glow.addColorStop(.45, '#ecbd7b');
-    glow.addColorStop(1, '#aa633f');
+    glow.addColorStop(0, '#8e7467');
+    glow.addColorStop(.45, '#ecc591');
+    glow.addColorStop(.72, '#c18e67');
+    glow.addColorStop(1, '#945b50');
     context.fillStyle = glow;
     context.fillRect(0, 0, w, h);
     context.fillStyle = '#51382b';
@@ -267,7 +268,7 @@ const brightWindow = new T.MeshBasicMaterial({
     context.fillRect(0, h * .46, w, h * .024);
     context.fillRect(0, h * .71, w, h * .019);
   }, 128),
-  color: 0xffc78f, toneMapped: false
+  color: 0xffe2c2
 });
 const mutedWindow = flat(0x263b49);
 const portArch = archGeometry(.83, 1.20);
@@ -322,22 +323,29 @@ const lightBead = new T.SphereGeometry(.047, 7, 5);
 
 export function createHalo(root) {
   const dots = [];
+  const colors = [];
+  const tint = new T.Color();
   const texture = paintedTexture(64, (context, size) => {
     const g = context.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, '#fff0c88c');
-    g.addColorStop(.18, '#ffca5b55');
-    g.addColorStop(.42, '#ffae302b');
-    g.addColorStop(1, '#ff7e2100');
+    g.addColorStop(0, '#ffffffa4');
+    g.addColorStop(.18, '#ffffff5e');
+    g.addColorStop(.42, '#ffffff23');
+    g.addColorStop(1, '#ffffff00');
     context.fillStyle = g;
     context.fillRect(0, 0, size, size);
   });
   return {
-    add(x, y, z) { dots.push(x, y, z); },
+    add(x, y, z, color = 0xffce93) {
+      dots.push(x, y, z);
+      tint.setHex(color);
+      colors.push(tint.r, tint.g, tint.b);
+    },
     finish() {
       const geometry = new T.BufferGeometry();
       geometry.setAttribute('position', new T.Float32BufferAttribute(dots, 3));
+      geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
       const points = new T.Points(geometry, new T.PointsMaterial({
-        color: 0xffcc87, map: texture, size: .69, transparent: true, opacity: .82, depthWrite: false,
+        vertexColors: true, map: texture, size: .64, transparent: true, opacity: .74, depthWrite: false,
         blending: T.AdditiveBlending, sizeAttenuation: true
       }));
       points.frustumCulled = false;
@@ -355,12 +363,12 @@ export function lantern(root, x, z, halo, reflect) {
   globe.position.set(x, 3.59, z);
   root.add(globe);
   halo.add(x, 3.58, z);
-  reflect(x, z + .8, .79, 4.0);
+  reflect(x, z + .8, .58, 4.0, 0xffcb97, .40);
 }
 
 const cable = new T.LineBasicMaterial({ color: 0x344345 });
 
-export function stringLights(root, start, end, dip, halo) {
+export function stringLights(root, start, end, dip, halo, color = 0xffd19a) {
   const count = Math.max(13, Math.round(Math.hypot(end[0] - start[0], end[2] - start[2]) * 2.0));
   const samples = [], beads = [];
   for (let i = 0; i <= count; i++) {
@@ -370,13 +378,13 @@ export function stringLights(root, start, end, dip, halo) {
     samples.push(p);
     if (i % 2 === 0) {
       beads.push([p.x, p.y - .06, p.z]);
-      halo.add(p.x, p.y - .06, p.z);
+      halo.add(p.x, p.y - .06, p.z, color);
     }
   }
   const wire = new T.Line(new T.BufferGeometry().setFromPoints(samples), cable);
   wire.frustumCulled = false;
   root.add(wire);
-  instances(root, lightBead, fairy, beads);
+  instances(root, lightBead, flat(color), beads);
 }
 
 function starGeometry() {
@@ -397,7 +405,7 @@ export function evergreen(root, x, z, height, decorated, halo, reflect) {
   const random = seededRandom(Math.floor(78 + x * 44 + z * 71));
   const cone = new T.ConeGeometry(1, 1, 14, 2);
   const foliage = new T.ConeGeometry(1, 1, 6, 1);
-  const greens = [standard(0x0e342a), standard(0x174c38), standard(0x235e42)];
+  const greens = [standard(0x10372c), standard(0x1b5538), standard(0x32754e)];
   const layer = [[], [], []];
   const boughs = [[], [], []];
   box(tree, standard(0x462f20), 0, .31, 0, .25, .64, .22);
