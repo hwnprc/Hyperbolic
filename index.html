@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1419" />
+    <meta name="description" content="A rainy Bay Area Christmas seen from a glass house at NODE." />
+    <link rel="icon" href="data:," />
+    <title>Rainy Christmas · Hyperbolic</title>
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="shell">
+      <header class="site-header">
+        <a class="brand" href="./" aria-label="Hyperbolic scene">
+          <span class="brand-mark" aria-hidden="true"></span><span>Hyperbolic</span>
+        </a>
+        <button id="open-screens" class="button button-primary" type="button" aria-controls="screens" aria-expanded="false">
+          <span class="screen-icon" aria-hidden="true"></span>Open camera screens
+        </button>
+        <a id="back-to-screens" class="button button-secondary" href="?view=screens" hidden>← All screens</a>
+      </header>
+
+      <main id="overview" class="overview">
+        <div id="overview-viewport" class="overview-viewport" aria-hidden="true"></div>
+        <div class="overview-scrim" aria-hidden="true"></div>
+        <div class="intro">
+          <p class="eyebrow">NODE · PALO ALTO</p>
+          <h1>Rainy<br />Christmas</h1>
+          <p>A glass house in a Bay Area plaza.<br />A winter evening seen through the rain.</p>
+        </div>
+        <div class="overview-controls">
+          <span>Drag to orbit <b>·</b> Scroll to zoom</span>
+          <button id="reset-view" class="button button-secondary" type="button">Reset view</button>
+        </div>
+      </main>
+
+      <main id="screens" class="screens" hidden>
+        <div class="screens-heading">
+          <div><p class="eyebrow">NODE · PALO ALTO</p><h1>Camera screens</h1></div>
+          <button id="close-screens" class="button button-secondary" type="button">← Plaza view</button>
+        </div>
+        <div id="screen-deck" class="screen-deck"></div>
+      </main>
+
+      <main id="projection" class="projection" hidden>
+        <div id="projection-screen" class="projection-screen"></div>
+        <footer class="projection-controls">
+          <div><h1 id="projection-title"></h1><p id="projection-size"></p></div>
+          <button id="fullscreen" class="button button-primary" type="button">Fullscreen</button>
+        </footer>
+      </main>
+
+      <p id="render-error" class="render-error" role="status" hidden></p>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
