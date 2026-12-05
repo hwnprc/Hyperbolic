@@ -49,7 +49,7 @@ The glass house fogs over, and visitors clear it with their phones. Scanning a Q
 
 | Page | URL |
 | --- | --- |
-| Visitor remote (QR code target) | `https://hyperbolic-node.pages.dev/?wipe` |
+| Visitor remote (QR code target, printable card: [docs/wipe-qr.png](docs/wipe-qr.png)) | `https://hyperbolic-node.pages.dev/?wipe` |
 | Fogged screen feed | `https://hyperbolic-node.pages.dev/?screen=plaza&fog=0.85` (likewise `arcade`, `roof`) |
 | Camera wall with fog | `https://hyperbolic-node.pages.dev/?view=screens&fog=0.85` |
 
