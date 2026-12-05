@@ -444,8 +444,10 @@ if(canvas){
   const rc=document.createElement('canvas');rc.style.cssText='position:fixed;border-radius:50%;pointer-events:none';fog.after(rc);
   const rx=rc.getContext('2d');
   for(const el of [fog,sc,rc])el.style.borderRadius=RECT?'0':'50%';
+  // The roof stays clear: nobody can reach it, and the open sky above contrasts with the fogged windows.
+  if(RECT)fog.style.display='none';
   const hint=document.createElement('div');hint.className='wipe-hint';hint.textContent='Rub the glass or wipe from your phone · wipe together to make it snow · W: fog';
-  if(RECT)hint.textContent='Wipe the roof from your phone · wipe together to make it snow · W: fog';
+  if(RECT)hint.textContent='Wipe the windows together from your phones and it will snow here too';
   document.body.append(hint);
   const NX=RECT?256:192,NY=RECT?Math.round(256/ASP):192;
   const clear=new Float32Array(NX*NY),age=new Float32Array(NX*NY).fill(1e3),trace=new Float32Array(NX*NY);
