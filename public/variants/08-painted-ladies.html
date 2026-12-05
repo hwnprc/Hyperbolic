@@ -772,6 +772,14 @@ if(canvas){
   fog.addEventListener('pointerup',()=>last=null);fog.addEventListener('pointercancel',()=>last=null);
   addEventListener('keydown',e=>{if(e.key==='w'||e.key==='W'){on=!on;fog.classList.toggle('off',!on);}});
   setTimeout(()=>{hint.style.opacity=0;},9000);
+  // Room preview (?demo): no panel or hint, and a slow ghost hand wipes the glass now and then so the
+  // drops behind the fog show. These strokes stay on this page; they never reach the real screens.
+  if(new URLSearchParams(location.search).has('demo')){
+    hint.remove();const st=document.createElement('style');st.textContent='.ui,#snd{display:none!important}';document.head.append(st);
+    if(!RECT){const ghost=()=>{const cx=.3+Math.random()*.4,cy=.22+Math.random()*.4,w=.12+Math.random()*.1;let i=0;last=null;
+        const id=setInterval(()=>{wipeTo(cx+w*Math.sin(i*.45),cy+i*.007,.085);if(++i>34){clearInterval(id);last=null;}},35);};
+      setTimeout(ghost,600);setInterval(ghost,3200);}
+  }
 
   // Phones: the same wipe protocol as the main site (src/wipe.js). This page answers to one
   // screen id (?screen=plaza by default, so it can stand in for Circular LED 1).

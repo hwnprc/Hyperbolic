@@ -27,9 +27,35 @@ a{color:var(--sand)}
 figcaption{text-align:center;font-size:13px;color:var(--dim);margin-top:6px}
 .tag{font-size:12px;color:var(--dim);margin:6px 0 0}
 @media(max-width:640px){.circles{grid-template-columns:1fr}}
+.join{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin-top:clamp(28px,4vw,56px);padding-top:clamp(20px,3vw,36px);border-top:1px solid var(--line)}
+.join h2{font:400 clamp(1.8rem,3vw,2.6rem)/1 "Instrument Serif",Georgia,serif;margin:0 0 10px}
+@media(max-width:640px){.join{grid-template-columns:1fr}}
+/* The QR is one of the round windows: the Warm street behind fogged glass, with the code
+   wiped into the fog by a finger. Dark modules are where the glass is clear and the night shows. */
+.wipe-window { --img: url(01-warm.jpg); position: relative; display: block; width: clamp(220px, 26vw, 320px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; isolation: isolate; box-shadow: 0 0 0 1px #dac6a23d, 0 24px 60px -20px #000; }
+.wipe-window > span { position: absolute; inset: 0; border-radius: inherit; }
+.ww-scene { background: var(--img) center / cover; }
+.ww-fog { inset: -12px !important; background: linear-gradient(#d4dde24d, #b9c5cc66), var(--img) center / cover; filter: blur(9px) saturate(.8);
+  -webkit-mask: radial-gradient(ellipse 34% 11% at 30% 86%, transparent 55%, #000 100%); mask: radial-gradient(ellipse 34% 11% at 30% 86%, transparent 55%, #000 100%); animation: ww-breathe 9s ease-in-out infinite; }
+.ww-drops { background:
+  radial-gradient(circle at 18% 22%, #fff9 0 1.6%, #ffffff26 2.4%, transparent 3%),
+  radial-gradient(circle at 82% 30%, #fff8 0 1.1%, #ffffff22 1.8%, transparent 2.3%),
+  radial-gradient(circle at 14% 64%, #fff8 0 1.3%, #ffffff22 2%, transparent 2.6%),
+  radial-gradient(circle at 86% 70%, #fff9 0 1.8%, #ffffff26 2.7%, transparent 3.3%),
+  radial-gradient(circle at 70% 88%, #fff7 0 1%, transparent 1.8%),
+  radial-gradient(circle at 50% 9%, #fff7 0 .9%, transparent 1.6%);
+  animation: ww-slide 14s linear infinite; }
+.ww-pane { inset: 21% !important; border-radius: 12% !important; background: #eef1efed; box-shadow: 0 0 26px 20px #eef1efb0; padding: 7%; }
+.ww-pane img { display: block; width: 100%; height: 100%; }
+.wipe-window:focus-visible { outline: 2px solid var(--sand, #ebc68a); outline-offset: 4px; }
+.ww-cap { text-align: center; width: 100%; margin: 12px 0 0 !important; font-size: 14px; color: #bdc9cb !important; max-width: none !important; }
+@keyframes ww-breathe { 50% { opacity: .92; } }
+@keyframes ww-slide { from { background-position: 0 -6px; } to { background-position: 0 14px; } }
+@media (prefers-reduced-motion: reduce) { .ww-fog, .ww-drops { animation: none; } }
+
 </style></head><body><main>
 <h1>The room</h1>
-<p>All three screens of the glass house at once: the roof above, the two round windows on either side. The roof follows the front window’s place, so the room reads as one street on one rainy night. The windows fog over and are wiped from phones; the roof stays clear. The snow meter is shared by all three.</p>
+<p>All three screens of the glass house at once: the roof above, the two round windows on either side. The roof follows the front window’s place, so the room reads as one street on one rainy night. The windows fog over and are wiped from phones (here a ghost hand wipes now and then); the roof stays clear. The snow meter is shared by all three.</p>
 <div class="bar">
   <label>Front window (Circular LED 1)<select id="front"></select></label>
   <label>Back window (Circular LED 2)<select id="back"></select></label>
@@ -41,6 +67,19 @@ figcaption{text-align:center;font-size:13px;color:var(--dim);margin-top:6px}
   <figure><iframe id="f" title="Circular LED 1"></iframe><figcaption>Circular LED 1 · plaza window</figcaption></figure>
   <figure><iframe id="b" title="Circular LED 2"></iframe><figcaption>Circular LED 2 · arcade window</figcaption></figure>
 </div>
+<section class="join" aria-labelledby="join-title">
+  <figure style="margin:0">
+    <a class="wipe-window" href="../?wipe" aria-label="Open the wipe remote">
+      <span class="ww-scene"></span><span class="ww-fog"></span><span class="ww-drops"></span>
+      <span class="ww-pane"><img src="../wipe-qr.svg" alt="QR code that opens the wipe remote" width="33" height="33"></span>
+    </a>
+    <figcaption class="ww-cap">Scan, then rub your phone to clear the window.</figcaption>
+  </figure>
+  <div>
+    <h2 id="join-title">Wipe the glass.</h2>
+    <p>Scan the code, pick a window, and rub your phone: the same patch clears on the big screen and fogs over again a few seconds later. When enough people wipe together, the drops stop in mid-air, swell into big snowflakes, and it snows on all three screens before the rain returns.</p>
+  </div>
+</section>
 </main>
 <script>
 {
@@ -54,10 +93,10 @@ fs.value=V.some(v=>v[0]===q.get('front'))?q.get('front'):'01-warm';
 bs.value=V.some(v=>v[0]===q.get('back'))?q.get('back'):'03-snowfall';
 function load(){
   const key=V.find(v=>v[0]===fs.value)[2];
-  document.getElementById('f').src=fs.value+'.html?screen=plaza';
-  document.getElementById('b').src=bs.value+'.html?screen=arcade';
+  document.getElementById('f').src=fs.value+'.html?screen=plaza&demo';
+  document.getElementById('b').src=bs.value+'.html?screen=arcade&demo';
   // The Warm street has its own roof: the same street, continued overhead.
-  document.getElementById('roof').src=(key==='warm'||key==='snowfall')?'ceiling-warm.html?screen=roof':'ceiling.html?screen=roof&scene='+encodeURIComponent(key);
+  document.getElementById('roof').src=(key==='warm'||key==='snowfall')?'ceiling-warm.html?screen=roof&demo':'ceiling.html?screen=roof&demo&scene='+encodeURIComponent(key);
   history.replaceState(null,'','?front='+fs.value+'&back='+bs.value);
 }
 fs.addEventListener('change',load);bs.addEventListener('change',load);load();
