@@ -56,7 +56,8 @@ function load(){
   const key=V.find(v=>v[0]===fs.value)[2];
   document.getElementById('f').src=fs.value+'.html?screen=plaza';
   document.getElementById('b').src=bs.value+'.html?screen=arcade';
-  document.getElementById('roof').src='ceiling.html?screen=roof&scene='+encodeURIComponent(key);
+  // The Warm street has its own roof: the same street, continued overhead.
+  document.getElementById('roof').src=(key==='warm'||key==='snowfall')?'ceiling-warm.html?screen=roof':'ceiling.html?screen=roof&scene='+encodeURIComponent(key);
   history.replaceState(null,'','?front='+fs.value+'&back='+bs.value);
 }
 fs.addEventListener('change',load);bs.addEventListener('change',load);load();
