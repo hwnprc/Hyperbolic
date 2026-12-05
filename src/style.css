@@ -171,3 +171,9 @@ body.wipe-mode #venue-label, body.wipe-mode #back-to-screens { display: none; }
 .wipe-stage[data-shape='rectangle'] { border-radius: 10px; }
 .wipe-pane { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .wipe-status { color: var(--subtle); font-size: .85rem; margin: 0; min-height: 1.3em; }
+
+/* Wipe the glass: QR section on the brief */
+.wipe-section { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(20px, 5vw, 64px); align-items: center; }
+.wipe-section .brief-link { margin-right: 18px; }
+.wipe-qr { width: clamp(180px, 22vw, 260px); height: auto; border-radius: 12px; display: block; }
+@media (max-width: 700px) { .wipe-section { grid-template-columns: 1fr; } .wipe-qr { justify-self: start; } }
