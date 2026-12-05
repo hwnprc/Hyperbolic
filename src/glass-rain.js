@@ -1,10 +1,11 @@
 import * as T from 'three';
 import heartfeltDrops from './shaders/heartfelt-drops.glsl?raw';
+import ornamentReflections from './shaders/ornament-reflections.glsl?raw';
 import rainRefraction from './shaders/rain-refraction.glsl?raw';
 
 const rainLayer = 1;
 
-const fragmentShader = heartfeltDrops + '\n' + rainRefraction;
+const fragmentShader = [heartfeltDrops, ornamentReflections, rainRefraction].join('\n');
 
 export function createGlassRain() {
   const textures = new WeakMap();
@@ -28,12 +29,20 @@ export function createGlassRain() {
           uDropSize: { value: new T.Vector2(...profile.dropSize) },
           uRunoff: { value: profile.runoff },
           uBend: { value: profile.bend },
+          uDispersion: { value: profile.dispersion },
+          uGlint: { value: profile.glint },
           uSmallDrops: { value: profile.smallDrops ?? false }
         },
         vertexShader: `
           varying vec2 vPaneUV;
+          varying vec3 vPanePosition;
+          varying vec3 vPaneU;
+          varying vec3 vPaneV;
           void main() {
             vPaneUV = uv;
+            vPanePosition = (modelMatrix * vec4(position, 1.0)).xyz;
+            vPaneU = normalize(modelMatrix[0].xyz);
+            vPaneV = normalize(modelMatrix[1].xyz);
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           }
         `,

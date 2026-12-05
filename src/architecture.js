@@ -64,10 +64,11 @@ function glass(parent, name, width, height, position, rotation, color) {
 }
 
 const windowRain = {
-  fieldUnit: 2.05, dropSize: [.79, 1], runoff: .31, bend: .52
+  fieldUnit: 4.10, dropSize: [.79, 1], runoff: .31, bend: .52, dispersion: .24, glint: 1.15
 };
 const roofRain = {
-  fieldUnit: 1.25, dropSize: [.51, 1.68], runoff: .22, bend: .075, smallDrops: true
+  fieldUnit: 1.25, dropSize: [.51, 1.68], runoff: .22, bend: .075, dispersion: .27, glint: .65,
+  smallDrops: true
 };
 
 export function glassHouse(scene, rain) {
@@ -164,6 +165,35 @@ function stoneMap() {
   return map;
 }
 
+function boardwalkMap() {
+  const random = seededRandom(254);
+  const map = paintedTexture(512, (c, w, h) => {
+    c.fillStyle = '#302d35';
+    c.fillRect(0, 0, w, h);
+    for (let row = 0; row < 24; row++) {
+      for (let bay = -1; bay < 4; bay++) {
+        const x = bay * w / 4 + row % 4 * w / 16, y = row * h / 24;
+        const tone = 66 + Math.floor(random() * 26);
+        c.fillStyle = `rgb(${tone + 13},${tone + 3},${tone})`;
+        c.fillRect(x + 1, y + 1, w / 4 - 2, h / 24 - 2);
+        c.fillStyle = '#d3a97a45';
+        c.fillRect(x + 1, y + 2, w / 4 - 2, 1);
+        c.fillStyle = '#211c2490';
+        c.fillRect(x + 5, y + 7, 2, 2);
+        c.fillRect(x + 5, y + 14, 2, 2);
+        for (let i = 0; i < 19; i++) {
+          c.fillStyle = i % 2 ? '#c0906124' : '#261c253b';
+          c.fillRect(x + 3 + random() * 95, y + 3 + random() * 14, 4 + random() * 24, 1);
+        }
+      }
+    }
+  });
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.repeat.set(3, 3);
+  map.anisotropy = 8;
+  return map;
+}
+
 export function wetPaving(root) {
   const material = standard(0xe5eaf3, .48, .15);
   material.map = stoneMap();
@@ -171,6 +201,15 @@ export function wetPaving(root) {
   paving.rotation.x = -Math.PI / 2;
   paving.frustumCulled = false;
   root.add(paving);
+  const decking = standard(0xc4b8b3, .32, .11);
+  decking.map = boardwalkMap();
+  const deck = new T.PlaneGeometry(36, 22, 60, 36);
+  for (const z of [-17, 17]) {
+    const boards = new T.Mesh(deck, decking);
+    boards.position.set(0, .006, z);
+    boards.rotation.x = -Math.PI / 2;
+    root.add(boards);
+  }
   const random = seededRandom(147);
   const reflection = paintedTexture(128, (c, w, h) => {
     const shape = c.createRadialGradient(w / 2, h * .47, 0, w / 2, h / 2, w / 2);
@@ -181,9 +220,9 @@ export function wetPaving(root) {
     c.fillStyle = shape;
     c.fillRect(0, 0, w, h);
     c.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 43; i++) {
-      c.fillStyle = `rgba(0,0,0,${random() * .73})`;
-      c.fillRect(10 + random() * 43, random() * h, w * random(), 1 + 3 * random());
+    for (let i = 0; i < 75; i++) {
+      c.fillStyle = `rgba(0,0,0,${random() * .58})`;
+      c.fillRect(random() * w, random() * h, 2 + 38 * random(), 1 + random() * 2);
     }
   });
   return (x, z, width, length, color = 0xffa758, opacity = .46) => {
@@ -356,30 +395,44 @@ export function evergreen(root, x, z, height, decorated, halo, reflect) {
   tree.position.set(x, 0, z);
   root.add(tree);
   const random = seededRandom(Math.floor(78 + x * 44 + z * 71));
-  const cone = new T.ConeGeometry(1, 1, 11, 2);
-  const greens = [standard(0x154536), standard(0x23684a), standard(0x337f52)];
+  const cone = new T.ConeGeometry(1, 1, 14, 2);
+  const foliage = new T.ConeGeometry(1, 1, 6, 1);
+  const greens = [standard(0x0e342a), standard(0x174c38), standard(0x235e42)];
   const layer = [[], [], []];
+  const boughs = [[], [], []];
   box(tree, standard(0x462f20), 0, .31, 0, .25, .64, .22);
-  for (let i = 0; i < 11; i++) {
-    const t = i / 11, width = height * (.28 * (1 - t) + .026);
-    layer[i % 3].push([.18 * (random() - .5), height * (.25 + .67 * t), .17 * (random() - .5), width,
-      height * (.47 - .20 * t), width, random() * 6.28]);
+  for (let i = 0; i < 17; i++) {
+    const t = i / 17, width = height * (.25 * (1 - t) + .012);
+    layer[i % 3].push([0, height * (.196 + .79 * t), 0, width, height * (.26 - .20 * t), width, random() * 6.28]);
+    for (let j = 0; j < 22; j++) {
+      const angle = j * Math.PI / 11 + i * .40 + random() * .17;
+      const reach = width * (.72 + random() * .28);
+      const tip = width * (.12 + random() * .14);
+      boughs[j % 3].push([Math.cos(angle) * reach, height * (.146 + .81 * t) - tip * .26,
+        Math.sin(angle) * reach, tip, tip * (1.6 + random()), tip * .82, angle]);
+    }
   }
-  greens.forEach((color, i) => instances(tree, cone, color, layer[i]));
+  greens.forEach((color, i) => {
+    instances(tree, cone, color, layer[i]);
+    instances(tree, foliage, color, boughs[i]);
+  });
   if (!decorated) return;
   const gold = [], ruby = [];
-  for (let i = 0; i < 126; i++) {
-    const t = i / 126, a = i * 2.39996, radius = (1 - t) * height * .23;
+  const count = Math.floor(height * 89);
+  for (let i = 0; i < count; i++) {
+    const t = i / count, a = i * 2.39996, radius = height * (.25 * (1 - t) + .014) * (.88 + random() * .24);
     const px = Math.cos(a) * radius, pz = Math.sin(a) * radius;
-    const y = .5 + t * (height - .5), size = .73 + .47 * random();
-    (i % 6 === 0 ? ruby : gold).push([px, y, pz, size, size, size]);
-    if (i % 3 === 0) halo.add(x + px, y, z + pz);
+    const y = height * (.125 + t * .835), size = .49 + .54 * random();
+    const ornament = i % 17 === 0;
+    const scale = ornament ? size * 2.03 : size;
+    (ornament ? ruby : gold).push([px, y, pz, scale, scale, scale]);
+    if (i % 5 === 0) halo.add(x + px, y, z + pz);
   }
   instances(tree, lightBead, fairy, gold);
   instances(tree, lightBead, redBulb, ruby);
   const star = new T.Mesh(starGeometry(), bulb);
-  star.position.y = height + .18;
+  star.position.y = height + .37;
   tree.add(star);
-  halo.add(x, height + .18, z);
+  halo.add(x, height + .37, z);
   reflect(x, z - .26, 2.7, 5.7, 0xfdb478, .36);
 }

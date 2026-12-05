@@ -1,6 +1,6 @@
 // Rain refraction from Heartfelt by Martijn Steinrucken (BigWings), 2017.
 // SPDX-License-Identifier: CC-BY-NC-SA-3.0
-// Hyperbolic adaptation: pane UVs, rendered plaza input, and unblurred sampling.
+// Hyperbolic adaptation: pane UVs, plaza refraction, and moving reflections.
 
 uniform sampler2D uPlaza;
 uniform vec2 uCaptureOrigin;
@@ -12,8 +12,13 @@ uniform float uTime;
 uniform float uSeed;
 uniform float uRunoff;
 uniform float uBend;
+uniform float uDispersion;
+uniform float uGlint;
 uniform bool uSmallDrops;
 varying vec2 vPaneUV;
+varying vec3 vPanePosition;
+varying vec3 vPaneU;
+varying vec3 vPaneV;
 
 void main() {
   vec2 uv = vPaneUV * uPaneSize / uFieldUnit + uSeed * vec2(.312, .475);
@@ -49,15 +54,30 @@ void main() {
   float shortSide = min(uCaptureSize.x, uCaptureSize.y);
   vec2 UV = (gl_FragCoord.xy - uCaptureOrigin) / uCaptureSize;
   vec2 offset = cameraNormal * (uBend * shortSide) / uCaptureSize;
-  vec3 col = texture2D(uPlaza, UV + offset).rgb;
+  vec3 col = vec3(
+    texture2D(uPlaza, UV + offset * (1.0 - uDispersion)).r,
+    texture2D(uPlaza, UV + offset).g,
+    texture2D(uPlaza, UV + offset * (1.0 + uDispersion)).b
+  );
+  float edge = smoothstep(.035, .20, length(n));
   if (uSmallDrops) {
     // A small reflected sky highlight and its shaded rim make the original
     // drop profile readable even over an otherwise uniform blue sky.
-    float edge = smoothstep(.035, .20, length(n));
     vec2 normalDir = cameraNormal / max(length(cameraNormal), .001);
     float highlight = smoothstep(-.05, .83, dot(normalDir, vec2(.55, -.83)));
     col *= 1.0 - .25 * edge * (1.0 - highlight);
     col = mix(col, vec3(.88, .95, 1.0), .55 * edge * highlight);
+  } else {
+    col *= 1.0 - .22 * edge;
   }
+
+  vec3 view = normalize(cameraPosition - vPanePosition);
+  vec3 paneNormal = cross(vPaneU, vPaneV);
+  if (dot(paneNormal, view) < 0.0) paneNormal = -paneNormal;
+  vec3 lensNormal = normalize(paneNormal - 9.0 * (n.x * vPaneU + n.y * vPaneV));
+  vec3 reflected = ornamentReflections(vPanePosition, view, lensNormal, uTime);
+  float peak = max(reflected.r, max(reflected.g, reflected.b));
+  col = mix(col, reflected / max(peak, .001), .88 * (1.0 - exp2(-peak * uGlint)));
+
   gl_FragColor = vec4(col, smoothstep(.012, .12, c.x) * pixelCoverage);
 }

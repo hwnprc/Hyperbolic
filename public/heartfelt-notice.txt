@@ -6,10 +6,12 @@ to physical pane UVs. It adds separate window and roof sizes, defines
 reversed smoothstep transitions for WebGL portability, and supplies a
 scene-refraction pass using Heartfelt’s finite-difference normal and base-level
 scene sampling. Small roof droplets use a pixel footprint and directional
-highlights from the same droplet normal.
+highlights from the same droplet normal. The refraction separates RGB samples,
+and virtual moving lights add colored reflections to the droplet surfaces.
 
-The combined rain shader (src/shaders/heartfelt-drops.glsl and
-src/shaders/rain-refraction.glsl) is distributed under the Creative Commons
+The combined rain shader (src/shaders/heartfelt-drops.glsl,
+src/shaders/rain-refraction.glsl, and src/shaders/ornament-reflections.glsl)
+is distributed under the Creative Commons
 Attribution-NonCommercial-ShareAlike 3.0 Unported license:
 https://creativecommons.org/licenses/by-nc-sa/3.0/
 

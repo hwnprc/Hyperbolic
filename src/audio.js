@@ -32,37 +32,48 @@ function rainBuffer(context) {
   return buffer;
 }
 
+function sleighBellsBuffer(context) {
+  const rate = context.sampleRate;
+  const buffer = context.createBuffer(1, Math.ceil(rate * 1.55), rate);
+  const samples = buffer.getChannelData(0);
+  const modes = [[1, .47, .14], [1.49, .26, .083], [2.18, .18, .052], [2.82, .09, .029]];
+  const strikes = [
+    [0, 1640, .035], [.034, 2110, .024], [.089, 1815, .031], [.146, 2400, .022],
+    [.38, 1720, .031], [.418, 2020, .025], [.49, 2230, .020], [.572, 1575, .025], [.659, 2060, .012]
+  ];
+  for (const [offset, pitch, amplitude] of strikes) {
+    const start = Math.round(offset * rate);
+    for (const [ratio, gain, decay] of modes) {
+      const step = 2 * Math.PI * pitch * ratio / rate;
+      const span = Math.min(samples.length - start, Math.ceil(rate * decay * 6));
+      for (let i = 0; i < span; i++) {
+        const t = i / rate;
+        samples[start + i] += amplitude * gain * Math.min(1, t / .002) * Math.exp(-t / decay) * Math.sin(i * step);
+      }
+    }
+  }
+  return buffer;
+}
+
 export function createSceneAudio(onState) {
-  let context, master, jingleTimer, suspendTimer;
+  let context, master, bells, jingleTimer, suspendTimer;
   let playing = false;
   let revision = 0;
 
   function jingle() {
     if (!playing || context.state !== 'running') return;
-    for (const [offset, pitch] of [[0, 1318.5], [.092, 1760], [.24, 1568]]) {
-      const start = context.currentTime + offset;
-      const level = context.createGain();
-      level.gain.setValueAtTime(.0001, start);
-      level.gain.exponentialRampToValueAtTime(.016, start + .015);
-      level.gain.exponentialRampToValueAtTime(.0001, start + .83);
-      level.connect(master);
-
-      for (const [multiple, gain] of [[1, 1], [2.39, .24]]) {
-        const tone = context.createOscillator();
-        const overtone = context.createGain();
-        tone.frequency.value = pitch * multiple;
-        overtone.gain.value = gain;
-        tone.connect(overtone).connect(level);
-        tone.start(start);
-        tone.stop(start + .85);
-        tone.onended = () => {
-          tone.disconnect();
-          overtone.disconnect();
-          if (multiple === 2.39) level.disconnect();
-        };
-      }
-    }
-    jingleTimer = window.setTimeout(jingle, 23000 + Math.random() * 15000);
+    const source = context.createBufferSource();
+    source.buffer = bells;
+    source.playbackRate.value = .89 + Math.random() * .22;
+    const pan = context.createStereoPanner();
+    pan.pan.value = (Math.random() - .5) * .8;
+    source.connect(pan).connect(master);
+    source.onended = () => {
+      source.disconnect();
+      pan.disconnect();
+    };
+    source.start();
+    jingleTimer = window.setTimeout(jingle, 13000 + Math.random() * 12000);
   }
 
   function initialize() {
@@ -74,6 +85,7 @@ export function createSceneAudio(onState) {
     master.connect(context.destination);
     const noise = context.createBufferSource();
     noise.buffer = rainBuffer(context);
+    bells = sleighBellsBuffer(context);
     noise.loop = true;
     noise.connect(master);
     noise.start();

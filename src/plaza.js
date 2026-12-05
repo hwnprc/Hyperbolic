@@ -4,16 +4,17 @@ import {
   seededRandom, stringLights, wetPaving
 } from './architecture.js';
 import { reversePerspective } from './cameras.js';
+import { carousel, giftCircle, harborShop, wreath } from './harbor.js';
 
 function blueHourSky(scene) {
   const material = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
     uniforms: {
-      darkness: { value: new T.Color(0x477fae) },
-      horizon: { value: new T.Color(0xacc9e5) },
-      blue: { value: new T.Color(0x819fce) },
-      cloudLight: { value: new T.Color(0xedadab) }
+      darkness: { value: new T.Color(0x263856) },
+      horizon: { value: new T.Color(0x96abc8) },
+      blue: { value: new T.Color(0x3b547c) },
+      cloudLight: { value: new T.Color(0xc68898) }
     },
     vertexShader: `
       varying vec3 vSky;
@@ -27,16 +28,25 @@ function blueHourSky(scene) {
       uniform vec3 blue;
       uniform vec3 cloudLight;
       varying vec3 vSky;
+      float noise(vec3 p) {
+        vec3 cell = floor(p);
+        vec3 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float n = dot(cell, vec3(1.0, 57.0, 113.0));
+        vec4 a = fract(sin(n + vec4(0.0, 1.0, 57.0, 58.0)) * 43758.5453);
+        vec4 b = fract(sin(n + vec4(113.0, 114.0, 170.0, 171.0)) * 43758.5453);
+        vec4 v = mix(a, b, f.z);
+        return mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.y);
+      }
       void main() {
         vec3 direction = normalize(vSky);
         float height = max(direction.y, 0.0);
-        vec3 color = mix(horizon, darkness, smoothstep(0.0, .75, height));
-        float clouds = sin(direction.x * 8.0 + sin(direction.z * 9.0)) *
-          sin(direction.z * 8.3 - direction.y * 4.4) * .5 + .5;
-        float wisps = sin(direction.z * 24.0 + direction.x * 10.0 - height * 14.0) * .5 + .5;
-        color = mix(color, blue, clouds * .30 + .10 * wisps);
-        float sunset = (1.0 - smoothstep(.04, .48, height)) * smoothstep(.53, .96, clouds * wisps);
-        color = mix(color, cloudLight, sunset * .52);
+        vec3 color = mix(horizon, darkness, smoothstep(0.0, .74, sqrt(height)));
+        vec3 cloudSpace = direction * vec3(10.0, 19.0, 8.0);
+        float clouds = .60 * noise(cloudSpace) + .27 * noise(cloudSpace * 2.12) + .13 * noise(cloudSpace * 4.3);
+        color = mix(color, blue, smoothstep(.37, .76, clouds) * .66);
+        float sunset = (1.0 - smoothstep(.055, .39, height)) * smoothstep(.39, .72, clouds);
+        color = mix(color, cloudLight, sunset * .57);
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -154,22 +164,22 @@ function pedestrian(root, index, path, phase, seconds) {
 function walkingPaths(root) {
   const path = (points) => new T.CatmullRomCurve3(points.map(([x, z]) => new T.Vector3(x, .045, z)), true);
   const paths = [
-    path([[-14, 7.5], [-4, 6.5], [7, 7.6], [12, 12], [2, 17], [-10, 14]]),
-    path([[-13, 10], [-5, 8], [4, 8.9], [13, 11], [11, 17], [-5, 18]]),
-    path([[15, -9.3], [7, -6.5], [-5, -6.3], [-12, -9.4], [-9, -16], [7, -15]]),
-    path([[-16, -13.6], [-4, -11.8], [8, -10.7], [14, -12], [13, -18], [-12, -19]])
+    path([[-10, 6.9], [-4, 6.5], [7, 7.2], [9.7, 8.2], [5.3, 9.6], [-4.5, 9.7]]),
+    path([[-12.5, 18.3], [-5, 19.1], [4.2, 19.2], [10.8, 16.4], [9.2, 20.4], [-8.4, 21.2]]),
+    path([[10.6, -8.35], [6, -6.5], [-5, -6.3], [-11.2, -7.4], [-5, -9.3], [3.8, -9.95]]),
+    path([[-4.3, -13.5], [-0.9, -11.15], [3.35, -12.1], [4.02, -16.2], [.88, -18.5], [-3.22, -17.1]])
   ];
-  const walkers = Array.from({ length: 10 }, (_, i) =>
-    pedestrian(root, i, paths[i % 4], (i * .285 + .12) % 1, [56, 63, 52, 62][i % 4]));
+  const walkers = Array.from({ length: 18 }, (_, i) =>
+    pedestrian(root, i, paths[i % 4], (i * .287 + .12) % 1, [56, 63, 52, 62][i % 4]));
   return (time) => walkers.forEach((walk) => walk(time));
 }
 
 function setupLights(scene) {
-  scene.add(new T.HemisphereLight(0xb9d5fc, 0x9ba3aa, 2.35));
-  const twilight = new T.DirectionalLight(0xc4d8f9, 1.85);
+  scene.add(new T.HemisphereLight(0xa5c9ff, 0x625468, 1.70));
+  const twilight = new T.DirectionalLight(0xc1d4fa, 1.15);
   twilight.position.set(-9, 14, 6);
   scene.add(twilight);
-  for (const [x, z, energy] of [[-7, 7, 80], [4.9, 6.1, 88], [5.3, -6.8, 94], [-5.8, -9, 80]]) {
+  for (const [x, z, energy] of [[-7, 8, 110], [5.1, 12, 155], [6.9, -10, 124], [-5.8, -9, 94], [-1.5, -16, 100]]) {
     const light = new T.PointLight(0xffbf7a, energy * 1.20, 21, 2);
     light.position.set(x, 3.4, z);
     scene.add(light);
@@ -178,18 +188,15 @@ function setupLights(scene) {
 
 function plazaBuildings(outdoor, reflect) {
   const design = [
-    { x: -19.5, z: 19, w: 12, h: 11, d: 4, color: 0x778ca2, floors: 4 },
-    { x: 0.8, z: 27, w: 14, h: 16.5, d: 5.2, color: 0x718aa1, trim: 0x9aadb7, floors: 5 },
-    { x: 19, z: 18, w: 11, h: 9.7, d: 3.8, color: 0x866b64, floors: 4 },
-    { x: 24, z: 1, w: 15, h: 7.6, d: 4, color: 0x525153, floors: 3 },
-    { x: 16, z: -19, w: 12, h: 12, d: 4.2, color: 0x8d8291, floors: 4 },
-    { x: 6.8, z: -27, w: 13, h: 12.9, d: 4.5, color: 0x7690a6, trim: 0x9baeb5, floors: 5 },
-    { x: -15, z: -23, w: 13, h: 10.2, d: 5, color: 0x958274, floors: 4 },
-    { x: -22, z: -4.4, w: 14, h: 8.6, d: 4, color: 0x7892a1, floors: 3 },
-    { x: -9.4, z: 9, w: 5.5, h: 2.95, d: 2.9, color: 0x795442, trim: 0xa88760, floors: 1 },
-    { x: 10.8, z: 8.2, w: 5.9, h: 3.15, d: 3.1, color: 0x5d493f, floors: 1 },
-    { x: -10.8, z: -7.3, w: 5.9, h: 3.12, d: 2.8, color: 0x67534c, floors: 1 },
-    { x: 10, z: -10.1, w: 6.0, h: 3.08, d: 2.8, color: 0x605843, floors: 1 }
+    { x: -14.1, z: 20, w: 9, h: 5.7, d: 4, color: 0x6c776f, trim: 0xb3a181, floors: 2 },
+    { x: 14.1, z: 20, w: 9, h: 6.45, d: 4, color: 0x775e61, trim: 0xb6a092, floors: 2 },
+    { x: -14.4, z: -22, w: 10.5, h: 5.08, d: 5, color: 0x685464, trim: 0xa59290, floors: 2 },
+    { x: 14.2, z: -22, w: 10, h: 6.40, d: 4.2, color: 0x456077, trim: 0x96a6a3, floors: 2 },
+    { x: -3.6, z: 29, w: 7.6, h: 3.55, d: 5, color: 0x526477, floors: 1 },
+    { x: 5.3, z: 32, w: 7, h: 4.55, d: 4, color: 0x535873, floors: 2 },
+    { x: 0.2, z: -30, w: 12, h: 3.05, d: 4, color: 0x5b5c6b, floors: 1 },
+    { x: -7.4, z: -34, w: 4.45, h: 7.6, d: 4, color: 0x344057, floors: 4 },
+    { x: 5.0, z: -35, w: 4.7, h: 6.3, d: 4, color: 0x4b5266, floors: 3 }
   ];
   design.forEach((buildingDesign) => {
     const { x, z, w, d } = buildingDesign;
@@ -201,7 +208,7 @@ function plazaBuildings(outdoor, reflect) {
 export function createPlaza(rain) {
   const scene = new T.Scene();
   scene.background = new T.Color(0x0a1217);
-  scene.fog = new T.FogExp2(0x89abc7, .013);
+  scene.fog = new T.FogExp2(0x687e9a, .012);
   blueHourSky(scene);
   setupLights(scene);
   const outdoor = new T.Group();
@@ -211,29 +218,27 @@ export function createPlaza(rain) {
   const halo = createHalo(outdoor);
   plazaBuildings(outdoor, mirror);
   glassHouse(scene, rain);
-  evergreen(outdoor, -2.8, 12.6, 5.1, true, halo, mirror);
-  evergreen(outdoor, -5.8, -13.1, 4.7, true, halo, mirror);
-  // Low copper awnings frame the arcade corridor at ground level.
-  const copper = new T.MeshStandardMaterial({ color: 0x82544e, roughness: .86 });
-  const edging = new T.MeshStandardMaterial({ color: 0xab8755, roughness: .58 });
-  for (const x of [-7.4, -4.95, -2.5]) {
-    const canopy = box(outdoor, copper, x, 2.76, -10.4, 2.37, .13, 1.32);
-    canopy.rotation.x = -.18;
-    box(outdoor, edging, x, 2.64, -9.76, 2.36, .085, .075);
-    box(outdoor, edging, x - 1.13, 1.31, -9.8, .08, 2.62, .08);
-    box(outdoor, edging, x + 1.13, 1.31, -9.8, .08, 2.62, .08);
-    mirror(x, -8.2, 1.9, 2.7, 0xa97247, .35);
-  }
-  for (const [x, z, h] of [[-12.6, 10.8, 4.7], [-16, -6, 5.4], [15.4, 2, 4.1], [11, -13, 5.9], [-10, -14.8, 5.1]]) {
+  const moveCarousel = carousel(outdoor, 1.55, 14.0, halo, mirror);
+  evergreen(outdoor, -5.6, 15.5, 5.8, true, halo, mirror);
+  evergreen(outdoor, .55, -14.9, 6.6, true, halo, mirror);
+  giftCircle(outdoor, .55, -14.9, 2.22, 723);
+  for (const [x, z, width, name, paint] of [
+    [-7.2, 11.8, 4.6, 'LANTERN PIER', 0x536f7b], [8.1, 11.4, 4.65, 'WINTER ARCADE', 0x925d5b],
+    [-6.1, -12.3, 4.3, 'COCOA', 0x925d5b], [7.1, -11.8, 4.45, 'HARBOR LIGHTS', 0x536f7b]
+  ]) harborShop(outdoor, x, z, width, name, paint, halo, mirror);
+  for (const [x, z, h] of [[-10.7, 16.6, 6.9], [11.2, 15.4, 8.3], [-9.6, -15.6, 7.3],
+    [11, -14, 8.2], [-9.3, -1.08, 8.5], [9.6, 1.6, 9.0]]) {
     evergreen(outdoor, x, z, h, false, halo, mirror);
   }
-  for (const [x, z] of [[-7.6, 5.8], [7.2, 6.85], [-8.3, -7.1], [7.4, -7.5], [-9, 15.6],
-    [8.4, 15.2], [-8, -16.2], [9, -17], [15.5, .6], [-16, 0.9]]) {
+  for (const [x, z] of [[-3.35, 7.7], [4.0, 7.8], [-3.9, -7.8], [4.6, -7.9], [-9, 16.6],
+    [8.4, 16.2], [-8, -16.2], [9, -17]]) {
     lantern(outdoor, x, z, halo, mirror);
+    wreath(outdoor, x, 3.24, z - Math.sign(z) * .185, z < 0 ? 0 : Math.PI);
   }
-  for (const z of [-15, -10, 9.7, 14.5]) stringLights(outdoor, [-12, 5.0, z], [12, 5.1, z + 1.6], .81, halo);
-  stringLights(outdoor, [-11, 7.7, -5.9], [11, 7.5, 1.8], 1.15, halo);
-  stringLights(outdoor, [-12, 7.3, 5.1], [11, 7.65, -1.3], 1.02, halo);
+  for (const z of [-15, -9.5, 10.3, 16]) stringLights(outdoor, [-11, 4.6, z], [11, 5.1, z + 1.6], .81, halo);
+  stringLights(outdoor, [-10.8, 7.4, -4], [10.4, 7.9, -1.5], .84, halo);
+  stringLights(outdoor, [-10.5, 7.6, 3.0], [10.6, 8.4, 1.25], 1.12, halo);
+  stringLights(outdoor, [-9.8, 8.1, -6.6], [9, 8.5, 4.9], .94, halo);
   mirror(-4.9, 4.7, 3.1, 6.1, 0xeead63, .30);
   mirror(4.5, -4.95, 2.7, 5.8, 0x78a9df, .40);
   mirror(-3.0, 9.2, 2.0, 9.2, 0x72a2e7, .32);
@@ -248,6 +253,7 @@ export function createPlaza(rain) {
     scene, lens,
     update(time) {
       movePeople(time);
+      moveCarousel(time);
       moveRain(time % 100);
     }
   };
