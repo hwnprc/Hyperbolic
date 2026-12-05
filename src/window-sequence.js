@@ -34,8 +34,8 @@ function pickRandomStartIndex() {
 
 export const sceneDuration = readSceneDuration();
 
-export function createWindowSequence(onError, onLocalStroke = () => {}) {
-  const channel = new BroadcastChannel('hyperbolic-window-sequence');
+export function createWindowSequence(onError, onLocalStroke = () => {}, { standalone = false } = {}) {
+  const channel = standalone ? null : new BroadcastChannel('hyperbolic-window-sequence');
   const composite = document.createElement('canvas');
   composite.width = composite.height = SIZE;
   const context = composite.getContext('2d');
@@ -45,6 +45,9 @@ export function createWindowSequence(onError, onLocalStroke = () => {}) {
   const lastFrame = document.createElement('canvas');
   lastFrame.width = lastFrame.height = SIZE;
   const lastContext = lastFrame.getContext('2d');
+  const preview = document.createElement('canvas');
+  preview.width = preview.height = 480;
+  const previewContext = preview.getContext('2d');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   // Fresh random starting scene on every load/refresh, advancing every 3 minutes with a zoom transition.
@@ -52,7 +55,8 @@ export function createWindowSequence(onError, onLocalStroke = () => {}) {
   let sessionStart = Date.now();
   let views = [], current = null, incoming = null;
   let controller = null, release = null, rafId = 0, lastFrameAt = 0, leading = false;
-  let publishing = false, frameStep = null, lastName = '';
+  let publishing = false, frameStep = null, lastName = '', lastStreamAt = 0;
+  let streamHandler = null, streamActive = false, streamDirty = false;
 
   function stepState(now) {
     const sinceStart = Math.max(0, now - sessionStart);
@@ -73,11 +77,13 @@ export function createWindowSequence(onError, onLocalStroke = () => {}) {
     }
   }
 
-  channel.onmessage = ({ data }) => {
-    if (data.type !== 'frame') return;
-    if (views.length && !leading) present(data.image, data.slot, data.name);
-    data.image.close();
-  };
+  if (channel) {
+    channel.onmessage = ({ data }) => {
+      if (data.type !== 'frame') return;
+      if (views.length && !leading) present(data.image, data.slot, data.name);
+      data.image.close();
+    };
+  }
 
   function loadScene(step) {
     const index = (startIndex + step) % windowScenes.length;
@@ -160,7 +166,18 @@ export function createWindowSequence(onError, onLocalStroke = () => {}) {
       }
       const name = windowScenes[current.index][1];
       present(composite, current.step, name);
-      if (!publishing) {
+      if (streamActive && streamHandler && (streamDirty || now - lastStreamAt >= 180)) {
+        lastStreamAt = now;
+        streamDirty = false;
+        previewContext.drawImage(composite, 0, 0, preview.width, preview.height);
+        streamHandler({
+          screen: 'plaza',
+          index: current.index,
+          name,
+          dataUrl: preview.toDataURL('image/jpeg', 0.72)
+        });
+      }
+      if (channel && !publishing) {
         publishing = true;
         try {
           const image = await createImageBitmap(composite);
@@ -208,7 +225,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}) {
   function coordinate() {
     if (!views.length || document.hidden) { stop(); return; }
     if (controller || leading) return;
-    if (!navigator.locks) {
+    if (standalone || !navigator.locks) {
       startLeading();
       return;
     }
@@ -294,6 +311,12 @@ export function createWindowSequence(onError, onLocalStroke = () => {}) {
       for (const entry of [current, incoming]) {
         entry?.iframe.contentWindow.wipeVariant?.({ ...stroke, type: 'wipe', screen: targetScreen });
       }
+      if (streamActive) streamDirty = true;
+    },
+    setFrameStream(active, handler) {
+      streamActive = Boolean(active);
+      if (handler) streamHandler = handler;
+      if (streamActive) streamDirty = true;
     }
   };
 }

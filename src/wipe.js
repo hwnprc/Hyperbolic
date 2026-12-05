@@ -100,24 +100,32 @@ export function createWipeMasks(surfaces) {
   };
 }
 
+const DEFAULT_PAGES_RELAY = 'wss://hyperbolic-node.dalrae-jin-work.workers.dev/ws?room=node';
+
 // Relay address: ?relay=wss://… overrides the build-time VITE_WIPE_RELAY.
 // "same-origin" means the site and relay are one Worker (npm run deploy:worker).
-export function relayUrl() {
+// When deployed on Cloudflare Pages (hyperbolic-node.pages.dev), automatically
+// connect to our shared Durable Object relay so phones and screens share one room.
+export function relayUrl(role = 'screen') {
   const fromQuery = new URLSearchParams(location.search).get('relay');
-  const url = fromQuery || import.meta.env.VITE_WIPE_RELAY || '';
+  let url = fromQuery || import.meta.env.VITE_WIPE_RELAY || '';
   if (url === 'same-origin') {
-    return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws?room=node';
+    url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws?room=node';
+  } else if (!url && location.hostname.endsWith('.pages.dev')) {
+    url = DEFAULT_PAGES_RELAY;
   }
-  return /^wss?:\/\//.test(url) ? url : '';
+  if (!/^wss?:\/\//.test(url)) return '';
+  const joiner = url.includes('?') ? '&' : '?';
+  return url + joiner + 'role=' + encodeURIComponent(role);
 }
 
 // One transport for both sides. Same-browser tabs talk over BroadcastChannel,
 // which needs no server; other devices go through the WebSocket relay.
-export function connectWipe(onMessage, onStatus = () => {}) {
+export function connectWipe(onMessage, onStatus = () => {}, role = 'screen') {
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel(WIPE_CHANNEL) : null;
   if (channel) channel.onmessage = ({ data }) => onMessage(data);
   let socket = null, retry = 0, closed = false;
-  const url = relayUrl();
+  const url = relayUrl(role);
 
   function open() {
     if (!url || closed) return;
