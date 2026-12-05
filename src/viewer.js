@@ -3,20 +3,21 @@ import { studioCameras } from './cameras.js';
 import { createGlassRain } from './glass-rain.js';
 import { createPlaza } from './plaza.js';
 
-export function createViewer(canvas, surfaces, onReady) {
+export function createViewer(canvas, surfaces, onReady, wipeMasks = null) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.16;
   renderer.autoClear = false;
 
-  const rain = createGlassRain();
+  const rain = createGlassRain(wipeMasks);
   const { scene, lens, halo, update } = createPlaza(rain);
   const cameras = studioCameras(surfaces);
   lens.strength.value = .70;
   let views = [];
   let width = 0, height = 0, density = 0;
   let ready = false;
+  let lastSeconds = 0;
 
   function draw(frameTime) {
     if (document.hidden) return;
@@ -31,6 +32,8 @@ export function createViewer(canvas, surfaces, onReady) {
 
     const seconds = (performance.timeOrigin + frameTime) / 1000;
     update(seconds);
+    if (wipeMasks) wipeMasks.update(lastSeconds ? Math.min(.1, seconds - lastSeconds) : 0);
+    lastSeconds = seconds;
     renderer.setScissorTest(false);
     renderer.setClearColor(views.length === 1 ? 0x000000 : 0x0a1217);
     renderer.clear();
@@ -50,7 +53,7 @@ export function createViewer(canvas, surfaces, onReady) {
       renderer.setScissor(x, y, right - x, top - y);
       renderer.clearDepth();
       renderer.render(scene, camera);
-      rain.composite(renderer, scene, camera, x, y, right - x, top - y, seconds);
+      rain.composite(renderer, scene, camera, x, y, right - x, top - y, seconds, surface.id);
     }
     renderer.setScissorTest(false);
     if (!ready) {

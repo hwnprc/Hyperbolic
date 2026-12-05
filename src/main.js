@@ -1,5 +1,6 @@
 import './style.css';
 import { createSceneAudio } from './audio.js';
+import { connectWipe, createWipeMasks, readStroke } from './wipe.js';
 import prdUrl from '../PRD.md?url';
 
 document.querySelector('.brief-link').href = prdUrl;
@@ -9,6 +10,8 @@ const surfaces = [
   { id: 'arcade', label: 'Arcade window', width: 1920, height: 1904, shape: 'circle' },
   { id: 'roof', label: 'Glass roof', width: 3840, height: 1560, shape: 'rectangle' }
 ];
+const surfaceIds = surfaces.map(({ id }) => id);
+const remoteMode = new URLSearchParams(location.search).has('wipe');
 const brief = document.querySelector('#brief');
 const canvas = document.querySelector('#scene');
 const screenBoard = document.querySelector('#screens');
@@ -33,8 +36,25 @@ audioToggle.addEventListener('click', () => {
   audio.setPlaying(audioRequested);
 });
 
+// Visitors' phones wipe the glass (see wipe.js). Screens listen; the phone page sends.
+const wipeMasks = createWipeMasks(surfaces);
+if (!remoteMode) {
+  connectWipe((message) => {
+    const stroke = readStroke(message, surfaceIds);
+    if (!stroke) return;
+    wipeMasks.stroke(stroke.screen, stroke.points, stroke.radius);
+    audio.ring();
+  });
+}
+
 const screenSize = ({ width, height }) => width.toLocaleString('en-US') + ' × ' + height.toLocaleString('en-US');
-const screenUrl = (id) => '?screen=' + encodeURIComponent(id);
+// Projector windows keep the fog and relay settings of the page that opened them.
+const carriedParams = () => {
+  const params = new URLSearchParams(location.search);
+  return ['fog', 'relay'].filter((key) => params.has(key))
+    .map((key) => '&' + key + '=' + encodeURIComponent(params.get(key))).join('');
+};
+const screenUrl = (id) => '?screen=' + encodeURIComponent(id) + carriedParams();
 const viewportAspect = ({ width, height }) => width + ' / ' + height;
 
 function viewportFor(surface) {
@@ -81,7 +101,7 @@ function syncViewer() {
   renderStatus.textContent = 'Loading camera feeds…';
   renderStatus.hidden = false;
   viewerTask = import('./viewer.js').then(({ createViewer }) => {
-    viewer = createViewer(canvas, surfaces, () => { renderStatus.hidden = true; });
+    viewer = createViewer(canvas, surfaces, () => { renderStatus.hidden = true; }, wipeMasks);
     viewer.setViews(activeViews);
   }).catch((error) => {
     viewerTask = null;
@@ -122,7 +142,8 @@ function updateMode() {
 }
 
 function navigateTo(search) {
-  history.pushState(null, '', location.pathname + search);
+  const carried = carriedParams();
+  history.pushState(null, '', location.pathname + (search ? search + carried : carried.replace('&', '?')));
   window.scrollTo(0, 0);
   updateMode();
 }
@@ -167,6 +188,12 @@ document.querySelector('#launch-screens').addEventListener('click', () => {
   }
 });
 
+if (remoteMode) {
+  document.body.classList.add('wipe-mode');
+  brief.hidden = screenBoard.hidden = projection.hidden = true;
+  import('./wipe-remote.js').then(({ startRemote }) => startRemote(surfaces));
+}
+
 fullscreenButton.hidden = !document.fullscreenEnabled;
 fullscreenButton.addEventListener('click', async () => {
   try {
@@ -177,4 +204,4 @@ fullscreenButton.addEventListener('click', async () => {
   }
 });
 document.addEventListener('fullscreenchange', () => { renderStatus.hidden = true; });
-updateMode();
+if (!remoteMode) updateMode();
