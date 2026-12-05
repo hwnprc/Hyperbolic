@@ -372,7 +372,7 @@ if(canvas){
   const fog=document.createElement('div');fog.className='wipe-fog';fog.setAttribute('role','img');
   fog.setAttribute('aria-label','Fogged glass. Rub to wipe it clear.');
   canvas.after(fog);
-  const hint=document.createElement('div');hint.className='wipe-hint';hint.textContent='Rub the glass, or scan the QR code and wipe from your phone · W: fog on/off';
+  const hint=document.createElement('div');hint.className='wipe-hint';hint.textContent='Rub the glass or wipe from your phone · touch to start sound · W: fog on/off';
   document.body.append(hint);
   const N=192,clear=new Float32Array(N*N),age=new Float32Array(N*N).fill(1e3);
   const mc=document.createElement('canvas');mc.width=mc.height=N;const mx=mc.getContext('2d');const img=mx.createImageData(N,N);
@@ -386,8 +386,10 @@ if(canvas){
     dirty=true;}
   function wipeTo(x,y,rr=.075){if(last){const n=Math.ceil(Math.hypot(x-last[0],y-last[1])/(rr*.27));for(let s=1;s<n;s++){const t=s/n;stamp(last[0]+(x-last[0])*t,last[1]+(y-last[1])*t,rr);}}stamp(x,y,rr);last=[x,y];}
   const norm=e=>{const r=fog.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];};
-  fog.addEventListener('pointerdown',e=>{fog.setPointerCapture(e.pointerId);last=null;wipeTo(...norm(e));hint.style.opacity=0;});
-  fog.addEventListener('pointermove',e=>{if(!fog.hasPointerCapture(e.pointerId))return;for(const c of (e.getCoalescedEvents?.()||[e]))wipeTo(...norm(c));});
+  let rubT=0,rubP=null;
+  fog.addEventListener('pointerdown',e=>{startAudio();fog.setPointerCapture(e.pointerId);last=null;const p=norm(e);wipeTo(...p);rubP=p;rubT=performance.now();rubSound(0,true);hint.style.opacity=0;});
+  fog.addEventListener('pointermove',e=>{if(!fog.hasPointerCapture(e.pointerId))return;for(const c of (e.getCoalescedEvents?.()||[e]))wipeTo(...norm(c));
+    const p=norm(e),t=performance.now();if(rubP){const dt=Math.max(.008,(t-rubT)/1000);rubSound(Math.hypot(p[0]-rubP[0],p[1]-rubP[1])/dt,false);}rubP=p;rubT=t;});
   fog.addEventListener('pointerup',()=>last=null);fog.addEventListener('pointercancel',()=>last=null);
   addEventListener('keydown',e=>{if(e.key==='w'||e.key==='W'){on=!on;fog.classList.toggle('off',!on);}});
   setTimeout(()=>{hint.style.opacity=0;},9000);
@@ -399,7 +401,7 @@ if(canvas){
     if(!m||m.type!=='wipe'||m.screen!==screenId||!Array.isArray(m.points))return;
     const rr=Math.min(.2,Math.max(.02,+m.radius||.07));const keep=last;last=null;
     for(const p of m.points.slice(0,64)){const x=+(p&&p[0]),y=+(p&&p[1]);if(isFinite(x)&&isFinite(y))wipeTo(x,y,rr);}
-    last=keep;hint.style.opacity=0;
+    last=keep;hint.style.opacity=0;rubSound(1.4,true);
   }
   try{const bc=new BroadcastChannel('hyperbolic-wipe');bc.onmessage=e=>remoteStroke(e.data);}catch(e){}
   let retry=0;
@@ -409,10 +411,62 @@ if(canvas){
     ws.onmessage=e=>{try{remoteStroke(JSON.parse(e.data));}catch(err){}};
     ws.onclose=()=>setTimeout(open,Math.min(8000,500*2**retry++));
   })();
+
+  // ---------- sound ----------
+  // Browsers only allow audio after a gesture, so the first touch or wipe starts it.
+  // Variants with their own soundtrack (#snd) get it switched on; the rest get rain,
+  // distant carol bells and a foghorn. Every wipe adds a glass squeak and a sleigh bell.
+  const own=document.getElementById('snd');
+  let ac=null,master=null,swishG=null,swishBP=null,ambientG=null,lastBell=0,lastRub=0,muted=false;
+  function bell(f,t0,g,dec,dest){
+    for(const [m,a] of [[1,1],[2,.5],[2.76,.3],[5.4,.12]]){if(f*m>14000)continue;
+      const o=ac.createOscillator(),e=ac.createGain();o.frequency.value=f*m;
+      e.gain.setValueAtTime(0,t0);e.gain.linearRampToValueAtTime(g*a,t0+.006);e.gain.exponentialRampToValueAtTime(1e-4,t0+dec/(m*.6+.4));
+      o.connect(e);e.connect(dest);o.start(t0);o.stop(t0+dec+.1);}
+  }
+  function noiseBuffer(sec,smooth){const b=ac.createBuffer(1,ac.sampleRate*sec,ac.sampleRate),d=b.getChannelData(0);let l=0;
+    for(let i=0;i<d.length;i++){l=smooth*l+(1-smooth)*(Math.random()*2-1);d[i]=smooth?l*5:Math.random()*2-1;}return b;}
+  function startAmbient(){
+    ambientG=ac.createGain();ambientG.gain.value=1;ambientG.connect(master);
+    const rain=ac.createBufferSource();rain.buffer=noiseBuffer(4,.96);rain.loop=true;
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;const rg=ac.createGain();rg.gain.value=.13;
+    rain.connect(lp).connect(rg).connect(ambientG);rain.start();
+    const win=ac.createBiquadFilter();win.type='lowpass';win.frequency.value=1400;const wg=ac.createGain();wg.gain.value=.05;win.connect(wg).connect(ambientG);
+    const N={C:261.63,D:293.66,E:329.63,F:349.23,G:392,A:440,B:493.88,c:523.25,d:587.33,e:659.25,f:698.46};
+    const carol='G3A1G2E6G3A1G2E6d4d2B6c4c2G6A4A2c3B1A2G3A1G2E6'.match(/[A-Ga-f]\d+/g).map(x=>[N[x[0]],+x.slice(1)]);
+    let next=ac.currentTime+3,horn=ac.currentTime+12;
+    setInterval(()=>{const now=ac.currentTime;
+      if(now>next-1){let t=next;for(const [f,d] of carol){bell(f*2,t,.9,2.2,win);t+=d*.34;}next=t+16+Math.random()*10;}
+      if(now>horn){for(const [f,o,dur] of [[146,0,2.2],[110,2.3,2.6]]){const s=ac.createOscillator(),l=ac.createBiquadFilter(),g=ac.createGain();
+        s.type='sawtooth';s.frequency.value=f;l.type='lowpass';l.frequency.value=320;
+        g.gain.setValueAtTime(0,now+o);g.gain.linearRampToValueAtTime(.16,now+o+.25);g.gain.setValueAtTime(.16,now+o+dur-.4);g.gain.linearRampToValueAtTime(0,now+o+dur);
+        s.connect(l).connect(g).connect(ambientG);s.start(now+o);s.stop(now+o+dur+.1);}horn=now+30+Math.random()*15;}
+    },500);
+  }
+  function startAudio(){
+    if(ac){if(ac.state!=='running')ac.resume();return;}
+    try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
+    master=ac.createGain();master.gain.value=.9;master.connect(ac.destination);
+    const src=ac.createBufferSource();src.buffer=noiseBuffer(2,0);src.loop=true;
+    swishBP=ac.createBiquadFilter();swishBP.type='bandpass';swishBP.frequency.value=2200;swishBP.Q.value=2.2;
+    swishG=ac.createGain();swishG.gain.value=0;src.connect(swishBP).connect(swishG).connect(master);src.start();
+    if(own){if(own.textContent.trim()==='On')own.click();}else startAmbient();
+  }
+  // speed: normalized distance per second of the current stroke
+  function rubSound(speed,starting){
+    if(!ac||ac.state!=='running')return;const now=ac.currentTime;lastRub=performance.now();
+    const v=Math.min(1,speed/2.5);
+    swishG.gain.setTargetAtTime(muted?0:.05+.3*v,now,.03);
+    swishBP.frequency.setTargetAtTime(1700+2600*v,now,.05);
+    if(starting&&!muted&&performance.now()-lastBell>3500){lastBell=performance.now();
+      for(let i=0;i<5;i++)bell(1650+Math.random()*700,now+i*.06+Math.random()*.02,.35,.5,master);}
+  }
+  if(!own)addEventListener('keydown',e=>{if((e.key==='s'||e.key==='S')&&ac){muted=!muted;master.gain.setTargetAtTime(muted?0:.9,ac.currentTime,.05);}});
   let prev=performance.now(),acc=0;
   (function tick(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
     if(level<FOG){level=Math.min(FOG,level+dt/4);dirty=true;}
     for(let k=0;k<clear.length;k++){if(clear[k]<=0)continue;age[k]+=dt;if(age[k]>DELAY){clear[k]=Math.max(0,clear[k]-dt/REFOG);}dirty=true;}
+    if(ac&&swishG&&performance.now()-lastRub>90)swishG.gain.setTargetAtTime(0,ac.currentTime,.06);
     acc+=dt;
     if(dirty&&acc>1/20&&!busy){acc=0;dirty=false;busy=true;
       const d=img.data;for(let k=0;k<clear.length;k++){d[k*4]=d[k*4+1]=d[k*4+2]=255;d[k*4+3]=255*level*(1-clear[k]);}
