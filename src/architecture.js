@@ -72,7 +72,7 @@ function glass(parent, name, width, height, position, rotation, color) {
 }
 
 const windowRain = {
-  fieldUnit: 4.15, dropSize: [.74, .96], runoff: .30, bend: .46, dispersion: .22, glint: 1.25
+  fieldUnit: 3.45, dropSize: [.72, .96], runoff: .32, bend: .42, dispersion: .22, glint: 1.25
 };
 const roofRain = {
   fieldUnit: 1.32, dropSize: [.54, 1.72], runoff: .23, bend: .135, dispersion: .28, glint: .95,
@@ -99,10 +99,11 @@ export function glassHouse(scene, rain) {
   }
   const glazingHeight = eave - floorHeight;
   const glazingCenter = floorHeight + glazingHeight / 2;
-  const plazaPane = glass(house, 'glass_window_plaza', w, glazingHeight, [0, glazingCenter, d / 2], [0, 0, 0], 0x8ac5c9);
-  const arcadePane = glass(house, 'glass_window_arcade', w, glazingHeight, [0, glazingCenter, -d / 2], [0, Math.PI, 0], 0x8ac5c9);
-  rain.attach(plazaPane, w, glazingHeight, 2, windowRain);
-  rain.attach(arcadePane, w, glazingHeight, 5, windowRain);
+  // Wide frameless flat street window spanning beyond the ultra-wide 32:13 horizontal FOV
+  const plazaPane = glass(house, 'glass_window_plaza', w + 4.4, glazingHeight + .6, [0, glazingCenter + .15, d / 2], [0, 0, 0], 0x8ac5c9);
+  const arcadePane = glass(house, 'glass_window_arcade', w + 4.4, glazingHeight + .6, [0, glazingCenter + .15, -d / 2], [0, Math.PI, 0], 0x8ac5c9);
+  rain.attach(plazaPane, w + 4.4, glazingHeight + .6, 2, windowRain);
+  rain.attach(arcadePane, w + 4.4, glazingHeight + .6, 5, windowRain);
 
   const roof = new T.Group();
   roof.name = 'glass_roof';

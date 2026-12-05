@@ -7,7 +7,7 @@ const BRUSH = .085;        // fraction of the pane's short side
 const SEND_EVERY = 45;     // ms between batches
 const REFOG_ALPHA = .010;  // how fast the little pane fogs over again, per frame
 
-const labels = { plaza: 'Plaza window', arcade: 'Arcade window', roof: 'Glass roof' };
+const labels = { plaza: 'Window 1', arcade: 'Window 2', roof: 'Street window' };
 
 export function startRemote(surfaces) {
   const root = document.createElement('main');

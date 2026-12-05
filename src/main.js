@@ -9,7 +9,7 @@ document.querySelector('.brief-link').href = prdUrl;
 const surfaces = [
   { id: 'plaza', label: 'Window 1', width: 1920, height: 1904, shape: 'circle' },
   { id: 'arcade', label: 'Window 2', width: 1920, height: 1904, shape: 'circle' },
-  { id: 'roof', label: 'Glass roof', width: 3840, height: 1560, shape: 'rectangle' }
+  { id: 'roof', label: 'Street window', width: 3840, height: 1560, shape: 'rectangle' }
 ];
 const surfaceIds = surfaces.map(({ id }) => id);
 const remoteMode = new URLSearchParams(location.search).has('wipe');
@@ -40,15 +40,15 @@ audioToggle.addEventListener('click', () => {
 
 // Visitors' phones wipe the glass (see wipe.js). Screens listen; the phone page sends.
 const wipeMasks = createWipeMasks(surfaces);
-if (!remoteMode) {
-  connectWipe((message) => {
-    const stroke = readStroke(message, surfaceIds);
-    if (!stroke) return;
-    wipeMasks.stroke(stroke.screen, stroke.points, stroke.radius);
-    windowSequence?.stroke(stroke);
-    audio.ring();
-  });
-}
+const transport = !remoteMode
+  ? connectWipe((message) => {
+      const stroke = readStroke(message, surfaceIds);
+      if (!stroke) return;
+      wipeMasks.stroke(stroke.screen, stroke.points, stroke.radius);
+      windowSequence?.stroke(stroke);
+      audio.ring();
+    })
+  : null;
 
 const screenSize = ({ width, height }) => width.toLocaleString('en-US') + ' × ' + height.toLocaleString('en-US');
 // Projector windows keep the fog and relay settings of the page that opened them.
@@ -97,10 +97,18 @@ let viewerTask;
 function syncViewer() {
   const windowViews = activeViews.filter(({ surface }) => surface.shape === 'circle');
   if (windowViews.length && !windowSequence) {
-    windowSequence = createWindowSequence(message => {
-      renderStatus.textContent = message;
-      renderStatus.hidden = false;
-    });
+    windowSequence = createWindowSequence(
+      (message) => {
+        renderStatus.textContent = message;
+        renderStatus.hidden = false;
+      },
+      (screen, points, radius) => {
+        const message = { type: 'wipe', screen, points, radius };
+        windowSequence?.stroke(message);
+        transport?.send(message);
+        audio.ring();
+      }
+    );
   }
   windowSequence?.setViews(windowViews);
   const roofViews = activeViews.filter(({ surface }) => surface.id === 'roof');
@@ -139,6 +147,7 @@ function updateMode() {
   document.querySelector('#venue-label').hidden = Boolean(surface);
   document.querySelector('#back-to-screens').hidden = !surface;
   document.body.classList.toggle('projection-mode', Boolean(surface));
+  document.body.classList.toggle('kiosk-mode', Boolean(surface) && (params.has('kiosk') || params.has('full')));
   document.body.classList.toggle('camera-mode', brief.hidden);
 
   if (surface) {

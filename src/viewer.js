@@ -48,9 +48,8 @@ export function createViewer(canvas, surfaces, onReady, wipeMasks = null) {
       if (right <= x || top <= y) continue;
 
       const camera = cameras.get(surface.id);
-      const isRoof = surface.id === 'roof';
-      lens.strength.value = isRoof ? .24 : .88;
-      lens.groundHeight.value = isRoof ? 0 : camera.position.y;
+      lens.strength.value = .88;
+      lens.groundHeight.value = camera.position.y;
       halo.setViewportScale(height > 0 ? rect.height / height : 1);
       renderer.setViewport(rect.left, height - rect.bottom, rect.width, rect.height);
       renderer.setScissor(x, y, right - x, top - y);

@@ -55,7 +55,8 @@ export function studioCameras(surfaces) {
   const poses = {
     plaza: { fov: 62, position: [0, 1.66, 1.72], target: [-.15, 1.77, 20] },
     arcade: { fov: 65, position: [.28, 1.66, -1.78], target: [.8, 1.77, -20] },
-    roof: { fov: 72, position: [0, 1.92, 0], target: [0, 15, 0], up: [0, 0, -1] }
+    // Wide panoramic flat window looking straight out onto the rainy Christmas street
+    roof: { fov: 50, position: [0, 1.72, 1.65], target: [0, 1.92, 20] }
   };
   return new Map(surfaces.map(({ id, width, height }) => {
     const { fov, position, target, up = [0, 1, 0] } = poses[id];

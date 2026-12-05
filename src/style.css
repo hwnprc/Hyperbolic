@@ -92,7 +92,7 @@ button { cursor: pointer; }
 }
 .screen-well { min-height: 0; display: grid; align-items: center; }
 .feed { position: relative; overflow: hidden; aspect-ratio: var(--aspect); width: 100%; }
-.window-film { display: block; width: 100%; height: 100%; background: #000; border-radius: 50%; }
+.window-film { display: block; width: 100%; height: 100%; background: #000; border-radius: 50%; touch-action: none; cursor: crosshair; }
 .variant-source {
   position: fixed; left: 0; top: 0; width: 1920px; height: 1920px;
   opacity: 0; pointer-events: none; border: 0; z-index: -1;
@@ -118,9 +118,10 @@ button { cursor: pointer; }
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .projection-controls h1 { font-size: 1rem; margin: 0 0 4px; }
-body:fullscreen .site-header, body:fullscreen .projection-controls { display: none; }
-body:fullscreen .projection { padding: 0; }
-body:fullscreen .projection-screen { width: min(100vw, calc(100svh * var(--aspect))); }
+body:fullscreen .site-header, body:fullscreen .projection-controls,
+body.kiosk-mode .site-header, body.kiosk-mode .projection-controls { display: none; }
+body:fullscreen .projection, body.kiosk-mode .projection { padding: 0; }
+body:fullscreen .projection-screen, body.kiosk-mode .projection-screen { width: min(100vw, calc(100svh * var(--aspect))); }
 body.projection-mode { --ink: #000; }
 .render-status {
   position: fixed; z-index: 4; inset: auto 18px 28px; width: fit-content; max-width: calc(100% - 36px);

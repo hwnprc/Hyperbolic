@@ -4,7 +4,7 @@ import {
   seededRandom, stringLights, wetPaving
 } from './architecture.js';
 import { reversePerspective } from './cameras.js';
-import { lushEvergreen, roofCanopy } from './foliage.js';
+import { lushEvergreen } from './foliage.js';
 import { carousel, giftCircle, harborShop, wreath } from './harbor.js';
 
 function blueHourSky(scene) {
@@ -335,22 +335,22 @@ export function createPlaza(rain) {
   plazaBuildings(outdoor, mirror, halo);
   glassHouse(scene, rain);
 
-  // Overhanging redwood/cedar canopy with golden fairy lights framing the glass roof
-  const moveCanopy = roofCanopy(outdoor, halo);
-
   // Hero carousel, Christmas trees, gifts, storefronts, and surrounding evergreens
   const moveCarousel = carousel(outdoor, 1.55, 14.0, halo, mirror);
-  lushEvergreen(outdoor, -5.6, 15.5, 6.0, true, halo, mirror);
+  lushEvergreen(outdoor, -5.6, 15.5, 6.4, true, halo, mirror);
+  lushEvergreen(outdoor, 8.8, 16.5, 6.2, true, halo, mirror);
   lushEvergreen(outdoor, .55, -14.9, 6.8, true, halo, mirror);
+  giftCircle(outdoor, -5.6, 15.5, 1.9, 517);
   giftCircle(outdoor, .55, -14.9, 2.25, 723);
   for (const [x, z, width, name, paint] of [
-    [-7.2, 11.8, 4.6, 'LANTERN PIER', 0x4d6b78], [8.1, 11.4, 4.65, 'WINTER ARCADE', 0x8e5656],
+    [-7.4, 11.8, 4.6, 'LANTERN PIER', 0x4d6b78], [8.2, 11.6, 4.65, 'WINTER ARCADE', 0x8e5656],
+    [-12.6, 12.8, 4.4, 'BAY BAKERY', 0x8e5656], [13.4, 12.6, 4.4, 'PINE & CO', 0x4d6b78],
     [-6.1, -12.3, 4.3, 'COCOA', 0x8e5656], [7.1, -11.8, 4.45, 'HARBOR LIGHTS', 0x4d6b78]
   ]) harborShop(outdoor, x, z, width, name, paint, halo, mirror);
 
   for (const [x, z, h] of [
     [-10.7, 16.6, 7.2], [11.2, 15.4, 8.5], [-9.6, -15.6, 7.5],
-    [11, -14, 8.4], [-9.8, -1.0, 9.2], [9.9, 1.5, 9.4]
+    [11, -14, 8.4], [-13.5, -2.5, 9.2], [13.5, -2.0, 9.4]
   ]) {
     lushEvergreen(outdoor, x, z, h, false, halo, mirror);
   }
@@ -383,7 +383,6 @@ export function createPlaza(rain) {
     scene, lens, halo,
     update(time) {
       moveSky(time);
-      moveCanopy(time);
       movePeople(time);
       moveCarousel(time);
       moveRain(time % 100);

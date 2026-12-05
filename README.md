@@ -6,25 +6,23 @@ Team Hyperbolic · Rae Jin and Haewon Park
 
 Christmas in the Bay Area comes with raindrops. What could be more romantic? We’re bringing a rainy Christmas evening to NODE. From inside an empty glass house, watch a carousel turn, people pass glowing storefronts, and fairy-lit coastal evergreen branches sway above a rain-streaked glass roof. The plaza takes its cues from the holiday boardwalk at San Francisco’s Pier 39.
 
-![Three-screen camera wall showing the Plaza window, Arcade window, and Glass roof](docs/camera-wall.png)
+![Three-screen camera wall showing Window 1, Window 2, and the flat Street window](docs/camera-wall.png)
 
 ## View the installation
 
-The live site opens on the brief. Choose **Open camera screens** to start the three views and a shared soundscape of rain tapping the glass and soft sleigh bells. If you enter via the camera wall link, use **Enable sound**. Use **Open all three windows** to move the feeds to individual displays, then use each window’s fullscreen control. The individual feeds are silent so the room plays one audio mix.
+The live site opens on the brief. Choose **Open camera screens** to start the three views and a shared soundscape of rain tapping the glass and soft sleigh bells. If you enter via the camera wall link, use **Enable sound**. Use **Open all three windows** to move the feeds to individual displays, then use each window’s fullscreen control (or add `&kiosk` for a frameless edge-to-edge feed). The individual feeds are silent so the room plays one audio mix.
 
 | NODE surface | Live feed | Delivery size | View |
 | --- | --- | --- | --- |
-| Circular LED 1 | [Window 1](https://hyperbolic-node.pages.dev/?screen=plaza) | 1,920 × 1,904 | Ten scenes in a synchronized rotation |
-| Circular LED 2 | [Window 2](https://hyperbolic-node.pages.dev/?screen=arcade) | 1,920 × 1,904 | Identical playback of Window 1 |
-| Ceiling LED | [Glass roof](https://hyperbolic-node.pages.dev/?screen=roof) | 3,840 × 1,560 | Two slopes of the glass roof framed by fairy-lit evergreen boughs under a rainy blue-hour sky |
+| Circular LED 1 | [Window 1](https://hyperbolic-node.pages.dev/?screen=plaza&kiosk) | 1,920 × 1,904 | Ten interactive scenes in synchronized zoom rotation |
+| Circular LED 2 | [Window 2](https://hyperbolic-node.pages.dev/?screen=arcade&kiosk) | 1,920 × 1,904 | Identical synchronized playback of Window 1 |
+| Ceiling LED | [Street window](https://hyperbolic-node.pages.dev/?screen=roof&kiosk) | 3,840 × 1,560 | Wide flat window looking out onto the hyperbolic rainy Christmas street |
 
-![Glass roof (Ceiling LED)](docs/glass-roof.png)
+![Street window (Ceiling LED)](docs/glass-roof.png)
 
 ### Window rotation
 
-Both windows play Warm, Circle Limit Rain, Snowfall, Puddle Mirror, Powell Street, Embarcadero, Chinatown Lanterns, Painted Ladies, Ice Rink, and Train Window in that order. Each scene occupies three minutes of a repeating 30-minute cycle. A 2.4-second zoom and dissolve opens the next scene. Reduced-motion playback uses the dissolve.
-
-The schedule follows wall-clock time, so a newly opened feed joins the current scene. On one browser, a single renderer shares the completed image with both windows and the camera wall, including wipe marks. Keep the displays on the same browser and origin for identical frames. Separate computers follow the same scene schedule using their system clocks.
+Both circular windows cycle through Warm, Circle Limit Rain, Snowfall, Puddle Mirror, Powell Street, Embarcadero, Chinatown Lanterns, Painted Ladies, Ice Rink, and Train Window. Each fresh page load or refresh picks a random starting scene and transitions to the next scene every three minutes with a smooth 2.6-second zoom crossfade (reduced-motion uses a gentle dissolve). On one browser, a single renderer shares the completed frame—including fog wipes, writing traces, frost, and morphing snowflakes—with both windows and the camera wall.
 
 Edit the sequence and timing in [window-sequence.js](src/window-sequence.js). The authored scenes are in [public/variants](public/variants/), and [embed.js](public/variants/embed.js) lets the installation drive their animation. The existing 3D roof renders continuously alongside the circular sequence.
 

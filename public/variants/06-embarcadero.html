@@ -665,25 +665,49 @@ if(canvas){
   const fog=document.createElement('div');fog.className='wipe-fog';fog.setAttribute('role','img');
   fog.setAttribute('aria-label','Fogged glass. Rub to wipe it clear.');
   canvas.after(fog);
-  const hint=document.createElement('div');hint.className='wipe-hint';hint.textContent='Rub the glass or wipe from your phone · touch to start sound · W: fog on/off';
+  // Behind the fog: a warm ring that fills as the room wipes together, and the snow it brings.
+  const sc=document.createElement('canvas');sc.style.cssText='position:fixed;border-radius:50%;pointer-events:none';fog.before(sc);
+  const sx=sc.getContext('2d');
+  const rc=document.createElement('canvas');rc.style.cssText='position:fixed;border-radius:50%;pointer-events:none';fog.after(rc);
+  const rx=rc.getContext('2d');
+  const hint=document.createElement('div');hint.className='wipe-hint';hint.textContent='Rub the glass or wipe from your phone · wipe together to make it snow · W: fog';
   document.body.append(hint);
-  const N=192,clear=new Float32Array(N*N),age=new Float32Array(N*N).fill(1e3);
+  const N=192,clear=new Float32Array(N*N),age=new Float32Array(N*N).fill(1e3),trace=new Float32Array(N*N);
   const mc=document.createElement('canvas');mc.width=mc.height=N;const mx=mc.getContext('2d');const img=mx.createImageData(N,N);
-  window.variantGlass = { mask: mc, fog };
+  window.variantGlass = { mask: mc, fog, behind: sc, overlay: rc };
   const FOG=.86,DELAY=2.2,REFOG=9;let level=0,on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
-    Object.assign(fog.style,{left:r.left+(r.width-s)/2+'px',top:r.top+(r.height-s)/2+'px',width:s+'px',height:s+'px'});}
+    const box={left:r.left+(r.width-s)/2+'px',top:r.top+(r.height-s)/2+'px',width:s+'px',height:s+'px'};
+    Object.assign(fog.style,box);Object.assign(sc.style,box);Object.assign(rc.style,box);const px=Math.round(Math.min(900,s*Math.min(2,devicePixelRatio||1)));sc.width=sc.height=rc.width=rc.height=px;}
   addEventListener('resize',place);place();setTimeout(place,300);
   function stamp(x,y,rr=.075){const r=N*rr,cx=x*N,cy=y*N;
     for(let j=Math.max(0,cy-r|0);j<=Math.min(N-1,cy+r);j++)for(let i=Math.max(0,cx-r|0);i<=Math.min(N-1,cx+r);i++){
-      const d=Math.hypot(i+.5-cx,j+.5-cy)/r;if(d>=1)continue;const k=j*N+i;clear[k]=Math.min(1,clear[k]+(1-d*d)*.9);age[k]=0;}
+      const d=Math.hypot(i+.5-cx,j+.5-cy)/r;if(d>=1)continue;const k=j*N+i;clear[k]=Math.min(1,clear[k]+(1-d*d)*.9);age[k]=0;trace[k]=Math.max(trace[k],1-d*d*d);}
     dirty=true;}
   function wipeTo(x,y,rr=.075){if(last){const n=Math.ceil(Math.hypot(x-last[0],y-last[1])/(rr*.27));for(let s=1;s<n;s++){const t=s/n;stamp(last[0]+(x-last[0])*t,last[1]+(y-last[1])*t,rr);}}stamp(x,y,rr);last=[x,y];}
+  // Everyone's wiping fills one shared meter. Full meter: the rain turns to snow for a while.
+  let energy=0,snowUntil=0,snowAmt=0;
+  // Each particle starts as a clear glass drop and swells into a fluffy snowflake (함박눈).
+  const flakes=Array.from({length:80},(_,i)=>{const big=i<34;return {x:.08+Math.random()*.84,y:.05+Math.random()*.9,
+    r:big?.02+Math.random()*.018:.009+Math.random()*.007,v:big?.035+Math.random()*.03:.05+Math.random()*.05,
+    p:Math.random()*6.3,rot:Math.random()*6.3,spin:(Math.random()-.5)*.6,spr:i%8,delay:Math.random()*.6};});
+  function sprite(draw){const c=document.createElement('canvas');c.width=c.height=128;draw(c.getContext('2d'));return c;}
+  const dropSprite=sprite(c=>{const g=c.createRadialGradient(64,64,10,64,64,62);g.addColorStop(0,'rgba(255,255,255,.04)');g.addColorStop(.7,'rgba(220,235,255,.10)');
+    g.addColorStop(.92,'rgba(240,248,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.beginPath();c.arc(64,64,62,0,6.283);c.fill();
+    c.fillStyle='rgba(255,255,255,.85)';c.beginPath();c.ellipse(46,42,13,8,-.6,0,6.283);c.fill();
+    c.fillStyle='rgba(255,210,150,.35)';c.beginPath();c.ellipse(80,96,14,5,.3,0,6.283);c.fill();});
+  const flakeSprites=Array.from({length:8},()=>sprite(c=>{const n=6+Math.floor(Math.random()*5);
+    for(let k=0;k<n;k++){const a=Math.random()*6.283,d=Math.random()*26,x=64+Math.cos(a)*d,y=64+Math.sin(a)*d,r=18+Math.random()*16;
+      const g=c.createRadialGradient(x-r*.2,y-r*.25,1,x,y,r);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.55,'rgba(245,249,255,.75)');
+      g.addColorStop(.85,'rgba(215,228,245,.35)');g.addColorStop(1,'rgba(210,225,245,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,6.283);c.fill();}}));
+  function addEnergy(len){const now=performance.now();if(now<snowUntil)return;energy=Math.min(1,energy+len*.13);
+    if(energy>=1){energy=0;snowUntil=now+60000;storyAt=now;rang={snow:false,thaw:false};saved=base||{fall:fallEl?.value,drop:dropEl?.value};freezeSound();}}
+  const pathLen=pts=>{let L=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(a&&b)L+=Math.hypot((+b[0]||0)-(+a[0]||0),(+b[1]||0)-(+a[1]||0));}return Math.min(L,3);};
   const norm=e=>{const r=fog.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];};
   let rubT=0,rubP=null;
   fog.addEventListener('pointerdown',e=>{startAudio();fog.setPointerCapture(e.pointerId);last=null;const p=norm(e);wipeTo(...p);rubP=p;rubT=performance.now();rubSound(0,true);hint.style.opacity=0;});
   fog.addEventListener('pointermove',e=>{if(!fog.hasPointerCapture(e.pointerId))return;for(const c of (e.getCoalescedEvents?.()||[e]))wipeTo(...norm(c));
-    const p=norm(e),t=performance.now();if(rubP){const dt=Math.max(.008,(t-rubT)/1000);rubSound(Math.hypot(p[0]-rubP[0],p[1]-rubP[1])/dt,false);}rubP=p;rubT=t;});
+    const p=norm(e),t=performance.now();if(rubP){const dt=Math.max(.008,(t-rubT)/1000);rubSound(Math.hypot(p[0]-rubP[0],p[1]-rubP[1])/dt,false);addEnergy(Math.hypot(p[0]-rubP[0],p[1]-rubP[1]));sendLocal(p);}rubP=p;rubT=t;});
   fog.addEventListener('pointerup',()=>last=null);fog.addEventListener('pointercancel',()=>last=null);
   addEventListener('keydown',e=>{if(e.key==='w'||e.key==='W'){on=!on;fog.classList.toggle('off',!on);}});
   setTimeout(()=>{hint.style.opacity=0;},9000);
@@ -697,18 +721,24 @@ if(canvas){
     for(const p of m.points.slice(0,64)){const x=+(p&&p[0]),y=+(p&&p[1]);if(isFinite(x)&&isFinite(y))wipeTo(x,y,rr);}
     last=keep;hint.style.opacity=0;rubSound(1.4,true);
   }
-  window.wipeVariant = remoteStroke;
+  // Every wipe in the room, on any screen, feeds the shared meter.
+  function onMessage(m){if(m&&m.type==='wipe'&&Array.isArray(m.points))addEnergy(pathLen(m.points));remoteStroke(m);}
+  window.wipeVariant = onMessage;
+  let bc=null,ws=null,outbox=[],outTimer=0;
   if (!new URLSearchParams(location.search).has('embedded')) {
-  try{const bc=new BroadcastChannel('hyperbolic-wipe');bc.onmessage=e=>remoteStroke(e.data);}catch(e){}
-  let retry=0;
-  (function open(){
-    let ws;try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?room=node');}catch(e){return;}
-    ws.onopen=()=>{retry=0;};
-    ws.onmessage=e=>{try{remoteStroke(JSON.parse(e.data));}catch(err){}};
-    ws.onclose=()=>setTimeout(open,Math.min(8000,500*2**retry++));
-  })();
-
+    try{bc=new BroadcastChannel('hyperbolic-wipe');bc.onmessage=e=>onMessage(e.data);}catch(e){}
+    let retry=0;
+    (function open(){
+      try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?room=node');}catch(e){return;}
+      ws.onopen=()=>{retry=0;};
+      ws.onmessage=e=>{try{onMessage(JSON.parse(e.data));}catch(err){}};
+      ws.onclose=()=>setTimeout(open,Math.min(8000,500*2**retry++));
+    })();
   }
+  // Touches on this screen are shared too, so the other screens count them.
+  function sendLocal(p){outbox.push([+p[0].toFixed(4),+p[1].toFixed(4)]);if(outTimer)return;
+    outTimer=setTimeout(()=>{outTimer=0;const msg={type:'wipe',screen:screenId,points:outbox,radius:.075};outbox=outbox.slice(-1);
+      try{bc&&bc.postMessage(msg);}catch(e){}if(ws&&ws.readyState===1)ws.send(JSON.stringify(msg));},60);}
 
   // ---------- sound ----------
   // Browsers only allow audio after a gesture, so the first touch or wipe starts it.
@@ -784,6 +814,15 @@ if(canvas){
     skate:{gap:1800,play(){swoosh();setTimeout(()=>{if(Math.random()<.5)sleigh();},120);}},
     station:{gap:4000,play(){const t=ac.currentTime+.01;bell(659.25,t,.35,1.4,master);bell(523.25,t+.38,.35,1.8,master);}}
   };
+  // First snow: a warm chord that swells and fades, no bells.
+  function snowBegins(){
+    if(!ac||ac.state!=='running'||muted)return;const t=ac.currentTime+.05;
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1100;lp.connect(master);
+    for(const [f,type,g] of [[130.81,'sine',.10],[196,'triangle',.06],[261.63,'sine',.07],[329.63,'triangle',.045],[392,'sine',.05],[587.33,'sine',.025]]){
+      for(const det of [-3,3]){const o=ac.createOscillator(),e=ac.createGain();o.type=type;o.frequency.value=f;o.detune.value=det;
+        e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g/2,t+3);e.gain.setValueAtTime(g/2,t+9);e.gain.linearRampToValueAtTime(0,t+15);
+        o.connect(e).connect(lp);o.start(t);o.stop(t+15.2);}}
+  }
   function wipeCue(){const c=CUES[CUE]||CUES.sleigh;if(performance.now()-lastBell<c.gap)return;lastBell=performance.now();c.play();}
   // speed: normalized distance per second of the current stroke
   function rubSound(speed,starting){
@@ -794,14 +833,86 @@ if(canvas){
     if(starting&&!muted)wipeCue();
   }
   if(!own)addEventListener('keydown',e=>{if((e.key==='s'||e.key==='S')&&ac){muted=!muted;master.gain.setTargetAtTime(muted?0:.9,ac.currentTime,.05);}});
+
+  // ---------- the story: rain → stillness → frost → snow → thaw ----------
+  // A full meter starts a 60 s scene. Drops slow and hang, frost creeps in from the
+  // rim (the edge at infinity), the hanging drops fade as snow begins, then it thaws.
+  let storyAt=0,rang={snow:false,thaw:false};
+  const ramp=(e,a,b)=>Math.max(0,Math.min(1,(e-a)/(b-a)));
+  function story(e){
+    const still=ramp(e,0,4)*(1-ramp(e,50,58));            // drops slow and hang
+    const frost=Math.min(ramp(e,1,7)*(1-.7*ramp(e,12,20)),1)*(1-ramp(e,50,58));
+    const glass=ramp(e,1,3)*(1-ramp(e,55,59));            // our drops fade in over the scene's own
+    const hide=ramp(e,1.5,3.5)*(1-ramp(e,54,58));         // the scene's drops step back
+    const morph=ramp(e,4,9)*(1-ramp(e,49,55));            // drop → fluffy snowflake, and back
+    const snow=morph;
+    return {still,frost,glass,hide,morph,snow};
+  }
+  // The scene's own sliders drive its drops; find them by their labels.
+  function sliderFor(re,not){for(const i of document.querySelectorAll('input[type=range]')){
+    const l=(i.closest('label')?.textContent||i.previousElementSibling?.textContent||i.getAttribute('aria-label')||'');
+    if(re.test(l)&&!(not&&not.test(l)))return i;}return null;}
+  const fallEl=sliderFor(/fall|speed/i,/train|wind|skat/i),dropEl=sliderFor(/drop/i);
+  let saved=null,base=null;
+  function setSlider(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}
+  // Frost: branching crystals grown from the rim toward the centre.
+  const frostArms=Array.from({length:64},(_,i)=>{const a=i/64*6.283+Math.random()*.08;const len=.12+Math.random()*.2;
+    const twigs=Array.from({length:5},()=>({at:.2+Math.random()*.7,ang:(Math.random()<.5?-1:1)*(.5+Math.random()*.5),len:.25+Math.random()*.35}));return {a,len,twigs};});
+  function drawFrost(c,W,f){if(f<.01)return;c.save();c.strokeStyle=`rgba(235,245,255,${.38*f})`;c.lineWidth=Math.max(1,W*.0025);c.shadowColor='rgba(220,240,255,.8)';c.shadowBlur=W*.006;
+    for(const arm of frostArms){const L=arm.len*f*W*.5,x0=W/2+Math.cos(arm.a)*W*.5,y0=W/2+Math.sin(arm.a)*W*.5,dx=-Math.cos(arm.a),dy=-Math.sin(arm.a);
+      c.beginPath();c.moveTo(x0,y0);c.lineTo(x0+dx*L,y0+dy*L);
+      for(const t of arm.twigs){const px=x0+dx*L*t.at,py=y0+dy*L*t.at,ca=Math.cos(t.ang),sa=Math.sin(t.ang),tl=L*t.len*(1-t.at*.5);
+        c.moveTo(px,py);c.lineTo(px+(dx*ca-dy*sa)*tl,py+(dx*sa+dy*ca)*tl);}
+      c.stroke();}
+    c.restore();}
+  // Stillness: the rain holds its breath, a soft airy hush.
+  function freezeSound(){if(!ac||ac.state!=='running'||muted)return;const t=ac.currentTime;
+    if(ambientG)ambientG.gain.setTargetAtTime(.25,t,1.2);
+    const src=ac.createBufferSource();src.buffer=noiseBuffer(4,.9);const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;
+    const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+1.8);g.gain.linearRampToValueAtTime(0,t+4);
+    src.connect(lp).connect(g).connect(master);src.start(t);src.stop(t+4.1);}
+  function thawSound(){if(!ac||ac.state!=='running'||muted)return;if(ambientG)ambientG.gain.setTargetAtTime(1,ac.currentTime,2.5);}
   let prev=performance.now(),acc=0;
   (function tick(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
-    if(level<FOG){level=Math.min(FOG,level+dt/4);dirty=true;}
+    const nowMs=performance.now(),snowing=nowMs<snowUntil;
+    if(!snowing)energy=Math.max(0,energy-dt*.005);
+    let st={still:0,frost:0,glass:0,hide:0,morph:0,snow:0};
+    if(!base&&nowMs>1500)base={fall:fallEl?.value,drop:dropEl?.value};
+    if(base&&!storyAt&&fallEl){const want=(+base.fall)*(1-.6*energy);if(Math.abs(want-fallEl.value)>.01)setSlider(fallEl,want);}
+    if(storyAt){const e=(nowMs-storyAt)/1000;st=story(e);
+      if(saved){if(fallEl)setSlider(fallEl,(+saved.fall)*(1-.97*st.still));if(dropEl)setSlider(dropEl,(+saved.drop)*(1-.95*st.hide));}
+      if(e>5&&!rang.snow){rang.snow=true;snowBegins();}
+      if(e>50&&!rang.thaw){rang.thaw=true;thawSound();}
+      if(e>=60){storyAt=0;if(saved){setSlider(fallEl,saved.fall);setSlider(dropEl,saved.drop);saved=null;}}}
+    snowAmt=st.snow;
+    const target=FOG*(1-.35*snowAmt);
+    if(Math.abs(level-target)>.002){level+=Math.sign(target-level)*Math.min(Math.abs(target-level),dt/4);dirty=true;}
+    for(let k=0;k<trace.length;k++)if(trace[k]>0)trace[k]=Math.max(0,trace[k]-dt/75);
+    if(((nowMs/500)|0)!==(((nowMs-dt*1000)/500)|0))dirty=true;
+    if(sc.width){const W=sc.width;let c=rx;c.clearRect(0,0,W,W);sx.clearRect(0,0,W,W);
+      const lw=W*.014,R=W/2-lw*1.6;
+      const warmth=Math.max(energy,st.snow*.6);
+      if(warmth>.01){const g=c.createRadialGradient(W/2,W/2,W*.22,W/2,W/2,W*.5);
+        g.addColorStop(0,'rgba(255,190,120,0)');g.addColorStop(.75,`rgba(255,180,105,${.10*warmth})`);g.addColorStop(1,`rgba(255,170,95,${.28*warmth})`);
+        c.fillStyle=g;c.fillRect(0,0,W,W);}
+      drawFrost(c,W,st.frost);
+      if(st.glass>.01){
+        for(const f of flakes){
+          const m=Math.max(0,Math.min(1,(st.morph-f.delay*.5)/.5));       // each drop turns at its own moment
+          const fall=Math.max(.04,m)*(1-st.still*(1-m));                   // hanging, then drifting down
+          f.y+=f.v*fall*dt;f.x+=Math.sin(nowMs/1700+f.p)*.00045*m;f.rot+=f.spin*dt*m;
+          if(f.y>1.04){f.y=-.04;f.x=.08+Math.random()*.84;}
+          const rx=f.x-.5,ry=f.y-.5;if(rx*rx+ry*ry>.25)continue;
+          const R=f.r*W*(1+.3*m),X=f.x*W,Y=f.y*W;
+          c.save();c.translate(X,Y);c.rotate(f.rot);
+          if(m<1){c.globalAlpha=st.glass*(1-m);c.drawImage(dropSprite,-R*.62,-R*.62,R*1.24,R*1.24);}
+          if(m>0){c.globalAlpha=st.glass*m*.82;c.drawImage(flakeSprites[f.spr],-R,-R,R*2,R*2);}
+          c.restore();}}}
     for(let k=0;k<clear.length;k++){if(clear[k]<=0)continue;age[k]+=dt;if(age[k]>DELAY){clear[k]=Math.max(0,clear[k]-dt/REFOG);}dirty=true;}
     if(ac&&swishG&&performance.now()-lastRub>90)swishG.gain.setTargetAtTime(0,ac.currentTime,.06);
     acc+=dt;
     if(dirty&&acc>1/20&&!busy){acc=0;dirty=false;busy=true;
-      const d=img.data;for(let k=0;k<clear.length;k++){d[k*4]=d[k*4+1]=d[k*4+2]=255;d[k*4+3]=255*level*(1-clear[k]);}
+      const d=img.data;for(let k=0;k<clear.length;k++){d[k*4]=d[k*4+1]=d[k*4+2]=255;d[k*4+3]=255*level*(1-clear[k])*(1-.4*trace[k]);}
       mx.putImageData(img,0,0);
       // data: URLs are allowed everywhere artifacts are shown (blob: may not be).
       const u='url('+mc.toDataURL('image/png')+')';fog.style.webkitMaskImage=fog.style.maskImage=u;busy=false;}
