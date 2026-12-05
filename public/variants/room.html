@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rainy Christmas · The room</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet preview of the whole room
+   IDEA: the glass house laid flat: the roof above, the two round windows below
+   PICTURE: the three live screens in their real proportions, all from one scene
+   COLOUR and TYPE: black glass, amber accent; Instrument Serif + DM Sans like the site
+   LAYOUT: controls in one row, roof band on top, two circles under it */
+:root{color-scheme:dark;--ink:#f3ecdf;--dim:#bdc9cb;--sand:#ebc68a;--line:#dac6a23d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#06090c;color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+main{width:min(100%,1400px);margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px)}
+h1{font:400 clamp(2rem,4vw,3rem)/1 "Instrument Serif",Georgia,serif;margin:0 0 6px}
+p{color:var(--dim);margin:0 0 16px;max-width:72ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin-bottom:18px}
+label{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+select{font:inherit;font-size:16px;color:var(--ink);background:#10191d;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+select:focus-visible,a:focus-visible{outline:2px solid var(--sand);outline-offset:2px}
+a{color:var(--sand)}
+.roof{width:100%;aspect-ratio:3840/1560;border:0;display:block;background:#000;border-radius:6px}
+.circles{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,3vw,40px);margin-top:clamp(12px,2vw,24px)}
+.circles figure{margin:0}
+.circles iframe{width:100%;aspect-ratio:1920/1904;border:0;display:block;background:#000;border-radius:50%}
+figcaption{text-align:center;font-size:13px;color:var(--dim);margin-top:6px}
+.tag{font-size:12px;color:var(--dim);margin:6px 0 0}
+@media(max-width:640px){.circles{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>The room</h1>
+<p>All three screens of the glass house at once: the roof above, the two round windows on either side. The roof follows the front window’s place, so the room reads as one street on one rainy night. Wipes from phones and the snow meter are shared by all three.</p>
+<div class="bar">
+  <label>Front window (Circular LED 1)<select id="front"></select></label>
+  <label>Back window (Circular LED 2)<select id="back"></select></label>
+  <a href="./">All variants</a><a href="../?wipe">Wipe remote</a>
+</div>
+<iframe class="roof" id="roof" title="Ceiling LED: the glass roof"></iframe>
+<p class="tag">Ceiling LED · 3840 × 1560</p>
+<div class="circles">
+  <figure><iframe id="f" title="Circular LED 1"></iframe><figcaption>Circular LED 1 · plaza window</figcaption></figure>
+  <figure><iframe id="b" title="Circular LED 2"></iframe><figcaption>Circular LED 2 · arcade window</figcaption></figure>
+</div>
+</main>
+<script>
+{
+const V=[['01-warm','Warm','warm'],['02-circle-limit','Circle Limit Rain','circle-limit'],['03-snowfall','Snowfall','snowfall'],['04-puddle-mirror','Puddle Mirror','puddle-mirror'],
+  ['05-powell-street','Powell Street','powell-street'],['06-embarcadero','Embarcadero','embarcadero'],['07-chinatown','Chinatown Lanterns','chinatown'],
+  ['08-painted-ladies','Painted Ladies','painted-ladies'],['09-ice-rink','Ice Rink','ice-rink'],['10-train-window','Train Window','train-window']];
+const q=new URLSearchParams(location.search);
+const fs=document.getElementById('front'),bs=document.getElementById('back');
+for(const s of [fs,bs])for(const [id,name] of V){const o=document.createElement('option');o.value=id;o.textContent=name;s.append(o);}
+fs.value=V.some(v=>v[0]===q.get('front'))?q.get('front'):'01-warm';
+bs.value=V.some(v=>v[0]===q.get('back'))?q.get('back'):'03-snowfall';
+function load(){
+  const key=V.find(v=>v[0]===fs.value)[2];
+  document.getElementById('f').src=fs.value+'.html?screen=plaza';
+  document.getElementById('b').src=bs.value+'.html?screen=arcade';
+  document.getElementById('roof').src='ceiling.html?screen=roof&scene='+encodeURIComponent(key);
+  history.replaceState(null,'','?front='+fs.value+'&back='+bs.value);
+}
+fs.addEventListener('change',load);bs.addEventListener('change',load);load();
+}
+</script>
+</body></html>

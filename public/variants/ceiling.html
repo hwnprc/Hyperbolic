@@ -114,28 +114,85 @@ function bough(ctx,x,y,len,ang,s,dir){
   for(let i=0;i<Math.max(1,Math.floor(3*s+1));i++){const t=.15+rnd()*.8;
     bulbs.push([x+Math.cos(ang)*len*t+(rnd()-.5)*len*.12,y+Math.sin(ang)*len*t+(rnd()-.5)*len*.12,WARM[Math.floor(rnd()*4)],Math.max(1.2,4.5*s),rnd()*6]);}
 }
+// The roof shows the sky above whichever place the circles show (?scene=…), so the room reads as one place.
+const SCENE=new URLSearchParams(location.search).get('scene')||'forest';
+const THEME={warm:'street',snowfall:'street','circle-limit':'street','puddle-mirror':'street','powell-street':'street',
+  chinatown:'lanterns',embarcadero:'waterfront','painted-ladies':'victorian','ice-rink':'rink','train-window':'train'}[SCENE]||SCENE;
+const SKY={street:['#05080f','#16233d','#2b4061'],forest:['#05080f','#16233d','#2b4061'],lanterns:['#0a0506','#2a1012','#4a1d1a'],
+  waterfront:['#03080d','#0f2433','#1f4357'],victorian:['#07060f','#241c3d','#41355e'],rink:['#04060d','#141f38','#26375a'],train:['#020304','#0b0e14','#161b24']};
+// both eaves, in hyperbolic rows: fn(yAtRow, scale, dir) with dir=+1 for the top eave, -1 for the bottom
+function rows(fn){for(const dir of [1,-1]){const eave=dir>0?0:SH;for(const row of ROWS)fn(eave+dir*row.d*SH,row.s,dir);}}
+function wrapX(x,w,fn){for(const off of [0,-SW,SW])if(x+off>-w&&x+off<SW+w)fn(x+off);}
+function garlands(n,col){for(let i=0;i<n;i++){const x=(i+.5)*SW/n+(rnd()-.5)*80,sag=90+rnd()*60;
+  b.strokeStyle='rgba(20,20,20,.85)';b.lineWidth=2;b.beginPath();
+  for(let k=0;k<=40;k++){const t=k/40,y=t*SH,xx=x+Math.sin(t*Math.PI)*sag;k?b.lineTo(xx,y):b.moveTo(xx,y);}b.stroke();
+  for(let k=1;k<40;k+=2){const t=k/40,y=t*SH,xx=x+Math.sin(t*Math.PI)*sag,edge=Math.min(t,1-t)*2;bulbs.push([xx,y+4,col?col[(i+k)%col.length]:WARM[(i+k)%4],1.2+3.4*Math.pow(edge,.7),rnd()*6]);}}}
+const PAINT={
+  forest(){garlands(4);rows((y,s,dir)=>{const len=230*s,count=Math.ceil(SW/(len*.75));
+    for(let i=0;i<count;i++){const x=(i+rnd()*.6)*SW/count,ang=dir*(Math.PI/2+(rnd()-.5)*.9);wrapX(x,len,xx=>bough(b,xx,y-dir*len*.3,len,ang,s,dir));}});},
+  street(){ // rooftops and lit windows lean in from both sides; string lights cross the gap
+    rows((y,s,dir)=>{let x=0;while(x<SW){const w=(90+rnd()*120)*s+12,h=150*s,shade=18+rnd()*16|0,yy=dir>0?y-h*.6:y-h*.4;
+      wrapX(x,w,xx=>{b.fillStyle=`rgb(${shade},${shade+4},${shade+14})`;b.fillRect(xx,yy,w-3*s,h);
+        b.fillStyle='rgba(255,255,255,.05)';b.fillRect(xx,dir>0?yy+h-3*s:yy,w-3*s,3*s);
+        const cols=Math.max(1,Math.floor(w/(26*s+6))),rws=Math.max(1,Math.floor(h/(32*s+6)));
+        for(let i=0;i<cols;i++)for(let j=0;j<rws;j++){if(rnd()<.45)continue;b.fillStyle=rnd()<.8?'#f2b860':'#ffe2a4';b.globalAlpha=.55+rnd()*.4;
+          b.fillRect(xx+5*s+i*(w-10*s)/cols,yy+6*s+j*(h-12*s)/rws,(w-10*s)/cols-5*s,(h-12*s)/rws-8*s);b.globalAlpha=1;}});
+      x+=w;}});
+    garlands(5);
+    if(THEME==='street')for(let i=0;i<3;i++){const x=(i+.3)*SW/3;bulbs.push([x,SH*.5+(rnd()-.5)*60,'#fff1c9',5,0]);}},
+  lanterns(){ // rows of red paper lanterns on wires, green-tiled eaves at the edges
+    rows((y,s,dir)=>{const r=34*s,step=r*3.2,yy=y+dir*r*.8;
+      b.strokeStyle='rgba(10,10,10,.8)';b.lineWidth=Math.max(1,2*s);b.beginPath();b.moveTo(0,yy-r*1.1);b.lineTo(SW,yy-r*1.1);b.stroke();
+      for(let x=rnd()*step;x<SW;x+=step*(.8+rnd()*.4))wrapX(x,r*2,xx=>{const lg=b.createRadialGradient(xx-r*.3,yy-r*.3,1,xx,yy,r*1.1);
+        lg.addColorStop(0,'#ff7a4a');lg.addColorStop(.6,'#c8261c');lg.addColorStop(1,'#5a0c0c');b.fillStyle=lg;b.beginPath();b.ellipse(xx,yy,r,r*.85,0,0,7);b.fill();
+        b.strokeStyle='rgba(90,10,10,.6)';b.lineWidth=Math.max(.6,1.2*s);for(const k of [-.5,0,.5]){b.beginPath();b.ellipse(xx,yy,r*Math.abs(k)*1.6+1,r*.85,0,0,7);b.stroke();}
+        b.fillStyle='#d4a23a';b.fillRect(xx-r*.35,yy-r*.95,r*.7,r*.18);b.fillRect(xx-r*.35,yy+r*.8,r*.7,r*.15);
+        bulbs.push([xx,yy,'#ff9a5a',r*.5,rnd()*6]);});});
+    for(const dir of [1,-1]){const eave=dir>0?0:SH,h=SH*.07;for(let x=0;x<SW;x+=26){b.fillStyle=x%52?'#1f5a3a':'#2a6e48';b.beginPath();
+      b.arc(x+13,eave+dir*h,13,dir>0?0:Math.PI,dir>0?Math.PI:Math.PI*2);b.fill();b.fillRect(x,dir>0?0:SH-h,26,h);}}
+    garlands(3,['#ffcf73','#7dffa6','#8fb8ff','#ff6b4a']);},
+  waterfront(){ // light-wrapped palm fronds at the eaves, bridge cables pouring light across the sky
+    for(let i=0;i<9;i++){const x0=rnd()*SW,x1=x0+(rnd()<.5?-1:1)*(500+rnd()*600);
+      b.strokeStyle='rgba(200,215,235,.35)';b.lineWidth=2;b.beginPath();b.moveTo(x0,0);b.quadraticCurveTo((x0+x1)/2,SH*.5,x1,SH);b.stroke();
+      for(let k=1;k<30;k++){const t=k/30,xx=(1-t)*(1-t)*x0+2*(1-t)*t*(x0+x1)/2+t*t*x1,edge=Math.min(t,1-t)*2;bulbs.push([((xx%SW)+SW)%SW,t*SH,'#f4f8ff',1+2.6*Math.pow(edge,.7),k*.4+i]);}}
+    rows((y,s,dir)=>{const len=260*s,count=Math.ceil(SW/(len*1.1));for(let i=0;i<count;i++){const x=(i+rnd()*.5)*SW/count;
+      wrapX(x,len,xx=>{for(let f=0;f<6;f++){const a=dir*(Math.PI/2)+(f-2.5)*.42,ex=xx+Math.cos(a)*len,ey=y+Math.sin(a)*len*.9;
+        b.strokeStyle='#1d3a2a';b.lineWidth=Math.max(1,6*s);b.beginPath();b.moveTo(xx,y);b.quadraticCurveTo(xx+Math.cos(a)*len*.5,y+Math.sin(a)*len*.2,ex,ey);b.stroke();
+        for(let k=1;k<5;k++){const t=k/5;bulbs.push([xx+(ex-xx)*t,y+(ey-y)*t*t,'#ffd892',Math.max(1,3*s),rnd()*6]);}}});}});},
+  victorian(){ // pastel gables lean in from both sides; bare branches wrapped in fairy lights
+    const pastel=['#e8b4c0','#b8e0cf','#f0dca0','#cbb8e8','#a9cbe8','#f2c4a6'];
+    rows((y,s,dir)=>{let x=0;while(x<SW){const w=(140+rnd()*80)*s+10,h=120*s,c=pastel[Math.floor(rnd()*6)];
+      wrapX(x,w,xx=>{const base=y,tip=y+dir*h;b.fillStyle=c;b.globalAlpha=.55;b.beginPath();b.moveTo(xx,base);b.lineTo(xx+w/2,tip);b.lineTo(xx+w,base);b.closePath();b.fill();b.globalAlpha=1;
+        b.strokeStyle='rgba(255,255,255,.55)';b.lineWidth=Math.max(1,2.4*s);b.stroke();
+        b.fillStyle='#ffd27a';b.globalAlpha=.7;b.beginPath();b.arc(xx+w/2,base+dir*h*.4,7*s+1,0,7);b.fill();b.globalAlpha=1;});x+=w;}});
+    function branch(x,y,a,len,d){if(d>5||len<6)return;const ex=x+Math.cos(a)*len,ey=y+Math.sin(a)*len;
+      b.strokeStyle='#2a2030';b.lineWidth=Math.max(1,(6-d)*1.2);b.beginPath();b.moveTo(x,y);b.lineTo(ex,ey);b.stroke();
+      if(d>2&&rnd()<.6)bulbs.push([ex,ey,'#fff1c9',2.2,rnd()*6]);branch(ex,ey,a-.45+rnd()*.2,len*.72,d+1);branch(ex,ey,a+.4+rnd()*.2,len*.68,d+1);}
+    for(let i=0;i<8;i++){const top=i%2===0;branch(rnd()*SW,top?0:SH,(top?1:-1)*(Math.PI/2+(rnd()-.5)*.6),110+rnd()*60,0);}},
+  rink(){ // string lights fan out from the tree's star overhead
+    for(let i=0;i<2;i++){const cx=(i+.5)*SW/2,cy=SH*.5;bulbs.push([cx,cy,'#fff4c2',9,0]);
+      for(let k=0;k<14;k++){const a=k/14*6.283,ex=cx+Math.cos(a)*900,ey=cy+Math.sin(a)*SH*.55;
+        b.strokeStyle='rgba(20,20,20,.7)';b.lineWidth=1.5;b.beginPath();b.moveTo(cx,cy);b.lineTo(ex,ey);b.stroke();
+        for(let j=1;j<16;j++){const t=j/16,y=cy+(ey-cy)*t;if(y<0||y>SH)break;const edge=1-Math.abs(y/SH-.5)*2;
+          bulbs.push([((cx+(ex-cx)*t)%SW+SW)%SW,y,WARM[(k+j)%4],1+3*Math.pow(Math.max(edge,0),.6),j*.5]);}}}
+    PAINT.forest();},
+  train(){ // a station canopy: long light strips streaming overhead, crowding toward the eaves
+    rows((y,s,dir)=>{const h=Math.max(2,10*s);b.fillStyle='rgba(30,34,42,1)';b.fillRect(0,y-24*s,SW,48*s);
+      for(let x=rnd()*200;x<SW;x+=(220+rnd()*120)*Math.max(s,.3)){const w=(140+rnd()*60)*Math.max(s,.3);
+        wrapX(x,w,xx=>{b.fillStyle='rgba(235,240,255,.85)';b.fillRect(xx,y-h/2,w,h);bulbs.push([xx+w/2,y,'#dfe8ff',h*.9,rnd()*6]);});}});
+    garlands(3);}
+};
 function paintStatic(){
-  // blue-hour sky: lighter at the ridge, deepening toward each eave
+  const [c0,c1,c2]=SKY[THEME]||SKY.forest;
   const sk=b.createLinearGradient(0,0,0,SH);
-  sk.addColorStop(0,'#05080f');sk.addColorStop(.3,'#16233d');sk.addColorStop(.5,'#2b4061');sk.addColorStop(.7,'#16233d');sk.addColorStop(1,'#05080f');
+  sk.addColorStop(0,c0);sk.addColorStop(.3,c1);sk.addColorStop(.5,c2);sk.addColorStop(.7,c1);sk.addColorStop(1,c0);
   b.fillStyle=sk;b.fillRect(0,0,SW,SH);
-  // faint stars, sparser toward the middle where the sky glows
-  for(let i=0;i<260;i++){const y=rnd()*SH,dm=Math.abs(y/SH-.5);if(rnd()>dm*2.2)continue;b.fillStyle=`rgba(255,255,255,${.25+rnd()*.5})`;b.fillRect(rnd()*SW,y,1.4,1.4);}
-  // soft clouds, tiled sideways
-  for(let i=0;i<26;i++){const x=rnd()*SW,y=SH*(.25+rnd()*.5),r=60+rnd()*160;
-    for(const off of [0,-SW,SW]){const cg=b.createRadialGradient(x+off,y,1,x+off,y,r);cg.addColorStop(0,'rgba(150,170,200,.16)');cg.addColorStop(1,'rgba(150,170,200,0)');b.fillStyle=cg;b.beginPath();b.ellipse(x+off,y,r*1.8,r,0,0,7);b.fill();}}
-  // garlands strung from eave to eave across the roof, bulbs shrinking toward the edges
-  for(let i=0;i<4;i++){const x=(i+.5)*SW/4+(rnd()-.5)*80,sag=90+rnd()*60;
-    b.strokeStyle='rgba(20,20,20,.85)';b.lineWidth=2;b.beginPath();
-    for(let k=0;k<=40;k++){const t=k/40,y=t*SH,xx=x+Math.sin(t*Math.PI)*sag;k?b.lineTo(xx,y):b.moveTo(xx,y);}b.stroke();
-    for(let k=1;k<40;k+=2){const t=k/40,y=t*SH,xx=x+Math.sin(t*Math.PI)*sag,edge=Math.min(t,1-t)*2;bulbs.push([xx,y+4,WARM[(i+k)%4],1.2+3.4*Math.pow(edge,.7),rnd()*6]);}}
-  // fir boughs crowding toward both eaves in hyperbolic rows
-  for(const dir of [1,-1]){const eave=dir>0?0:SH;
-    for(const row of ROWS){const y=eave+dir*row.d*SH,len=230*row.s,count=Math.ceil(SW/(len*.75));
-      for(let i=0;i<count;i++){const x=(i+rnd()*.6)*SW/count,ang=dir*(Math.PI/2+(rnd()-.5)*.9);
-        for(const off of [0,-SW,SW]){if(x+off<-len||x+off>SW+len)continue;bough(b,x+off,y-dir*len*.3,len,ang,row.s,dir);}}}
-    const fade=b.createLinearGradient(0,eave,0,eave+dir*SH*.05);fade.addColorStop(0,'rgba(2,4,8,.9)');fade.addColorStop(1,'rgba(2,4,8,0)');
-    b.fillStyle=fade;b.fillRect(0,Math.min(eave,eave+dir*SH*.05),SW,SH*.05);}
+  if(THEME!=='train')for(let i=0;i<260;i++){const y=rnd()*SH,dm=Math.abs(y/SH-.5);if(rnd()>dm*2.2)continue;b.fillStyle=`rgba(255,255,255,${.25+rnd()*.5})`;b.fillRect(rnd()*SW,y,1.4,1.4);}
+  if(THEME!=='train')for(let i=0;i<26;i++){const x=rnd()*SW,y=SH*(.25+rnd()*.5),r=60+rnd()*160;
+    wrapX(x,r*2,xx=>{const cg=b.createRadialGradient(xx,y,1,xx,y,r);cg.addColorStop(0,'rgba(150,170,200,.14)');cg.addColorStop(1,'rgba(150,170,200,0)');b.fillStyle=cg;b.beginPath();b.ellipse(xx,y,r*1.8,r,0,0,7);b.fill();});}
+  (PAINT[THEME]||PAINT.forest)();
+  for(const dir of [1,-1]){const eave=dir>0?0:SH,fade=b.createLinearGradient(0,eave,0,eave+dir*SH*.05);
+    fade.addColorStop(0,'rgba(2,4,8,.9)');fade.addColorStop(1,'rgba(2,4,8,0)');b.fillStyle=fade;b.fillRect(0,Math.min(eave,eave+dir*SH*.05),SW,SH*.05);}
 }
 paintStatic();
 function paintFrame(t){
@@ -152,6 +209,7 @@ function paintFrame(t){
 const cv=document.getElementById('c');const gl=cv.getContext('webgl');
 const ui=document.getElementById('ui');
 const hypEl=document.getElementById('hyp'),drpEl=document.getElementById('drp'),spdEl=document.getElementById('spd'),flowEl=document.getElementById('flow');
+if(THEME==='train')flowEl.value=1;
 function sh(type,src){const o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o;}
 const pr=gl.createProgram();
 gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
