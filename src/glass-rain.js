@@ -27,7 +27,8 @@ export function createGlassRain() {
           uFieldUnit: { value: profile.fieldUnit },
           uDropSize: { value: new T.Vector2(...profile.dropSize) },
           uRunoff: { value: profile.runoff },
-          uBend: { value: profile.bend }
+          uBend: { value: profile.bend },
+          uSmallDrops: { value: profile.smallDrops ?? false }
         },
         vertexShader: `
           varying vec2 vPaneUV;
@@ -73,8 +74,8 @@ export function createGlassRain() {
       shared.uTime.value = seconds % 4096;
       renderer.copyFramebufferToTexture(texture, shared.uCaptureOrigin.value);
 
-      // Reuse the opaque depth from the beauty pass so the window frames
-      // continue to occlude drops. The capture is read only in this pass.
+      // Reuse the opaque depth so foreground geometry correctly occludes rain.
+      // The capture is read only in this pass.
       const background = scene.background;
       const originalMask = camera.layers.mask;
       try {

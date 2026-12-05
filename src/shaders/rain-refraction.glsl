@@ -12,25 +12,37 @@ uniform float uTime;
 uniform float uSeed;
 uniform float uRunoff;
 uniform float uBend;
+uniform bool uSmallDrops;
 varying vec2 vPaneUV;
 
 void main() {
   vec2 uv = vPaneUV * uPaneSize / uFieldUnit + uSeed * vec2(.312, .475);
   float t = uTime * uRunoff / (.75 * uFieldUnit);
-  const float staticDrops = 1.55;
+  float staticDrops = uSmallDrops ? .98 : 1.55;
   const float layer1 = .92;
   const float layer2 = .76;
 
-  vec2 c = Drops(uv, t, staticDrops, layer1, layer2, uDropSize);
-  vec2 screenX = normalize(dFdx(uv));
-  vec2 screenY = normalize(dFdy(uv));
+  vec2 pixelX = dFdx(uv);
+  vec2 pixelY = dFdy(uv);
+  vec2 size = uDropSize;
+  float pixelCoverage = 1.0;
+  if (uSmallDrops) {
+    // Give subpixel roof beads a bounded raster footprint and compensate
+    // with lower coverage when the footprint is larger than the profile.
+    float pixel = max(length(pixelX), length(pixelY));
+    size = clamp(pixel * vec2(14.0, 58.0), uDropSize, uDropSize * 1.55);
+    pixelCoverage = min(uDropSize.x / size.x, uDropSize.y / size.y);
+  }
+  vec2 c = Drops(uv, t, staticDrops, layer1, layer2, size);
+  vec2 screenX = normalize(pixelX);
+  vec2 screenY = normalize(pixelY);
   if (c.x < .012) discard;
 
   // Heartfelt's original finite-difference normal. Project it into the
   // live camera before sampling the scene, since pane UVs can be tilted.
   vec2 e = vec2(.001, 0.);
-  float cx = Drops(uv+e, t, staticDrops, layer1, layer2, uDropSize).x;
-  float cy = Drops(uv+e.yx, t, staticDrops, layer1, layer2, uDropSize).x;
+  float cx = Drops(uv+e, t, staticDrops, layer1, layer2, size).x;
+  float cy = Drops(uv+e.yx, t, staticDrops, layer1, layer2, size).x;
   vec2 n = vec2(cx-c.x, cy-c.x);
   vec2 cameraNormal = vec2(dot(n, screenX), dot(n, screenY));
 
@@ -38,5 +50,14 @@ void main() {
   vec2 UV = (gl_FragCoord.xy - uCaptureOrigin) / uCaptureSize;
   vec2 offset = cameraNormal * (uBend * shortSide) / uCaptureSize;
   vec3 col = texture2D(uPlaza, UV + offset).rgb;
-  gl_FragColor = vec4(col, smoothstep(.012, .12, c.x));
+  if (uSmallDrops) {
+    // A small reflected sky highlight and its shaded rim make the original
+    // drop profile readable even over an otherwise uniform blue sky.
+    float edge = smoothstep(.035, .20, length(n));
+    vec2 normalDir = cameraNormal / max(length(cameraNormal), .001);
+    float highlight = smoothstep(-.05, .83, dot(normalDir, vec2(.55, -.83)));
+    col *= 1.0 - .25 * edge * (1.0 - highlight);
+    col = mix(col, vec3(.88, .95, 1.0), .55 * edge * highlight);
+  }
+  gl_FragColor = vec4(col, smoothstep(.012, .12, c.x) * pixelCoverage);
 }

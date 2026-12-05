@@ -5,7 +5,8 @@ Hyperbolic adapts the original stationary bead and two moving drop layers
 to physical pane UVs. It adds separate window and roof sizes, defines
 reversed smoothstep transitions for WebGL portability, and supplies a
 scene-refraction pass using Heartfelt’s finite-difference normal and base-level
-scene sampling.
+scene sampling. Small roof droplets use a pixel footprint and directional
+highlights from the same droplet normal.
 
 The combined rain shader (src/shaders/heartfelt-drops.glsl and
 src/shaders/rain-refraction.glsl) is distributed under the Creative Commons

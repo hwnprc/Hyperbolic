@@ -33,8 +33,8 @@ export function reversePerspective() {
 
 export function studioCameras(surfaces) {
   const poses = {
-    plaza: { fov: 62, position: [0, 1.66, .64], target: [-.15, 1.77, 20] },
-    arcade: { fov: 65, position: [.28, 1.66, -.62], target: [.8, 1.77, -20] },
+    plaza: { fov: 62, position: [0, 1.66, 1.72], target: [-.15, 1.77, 20] },
+    arcade: { fov: 65, position: [.28, 1.66, -1.78], target: [.8, 1.77, -20] },
     roof: { fov: 72, position: [0, 1.92, 0], target: [0, 15, 0], up: [0, 0, -1] }
   };
   return new Map(surfaces.map(({ id, width, height }) => {

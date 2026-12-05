@@ -64,10 +64,10 @@ function glass(parent, name, width, height, position, rotation, color) {
 }
 
 const windowRain = {
-  fieldUnit: 2.9, dropSize: [.79, 1], runoff: .44, bend: .52
+  fieldUnit: 2.05, dropSize: [.79, 1], runoff: .31, bend: .52
 };
 const roofRain = {
-  fieldUnit: 1.25, dropSize: [.17, .56], runoff: .22, bend: .075
+  fieldUnit: 1.25, dropSize: [.17, .56], runoff: .22, bend: .075, smallDrops: true
 };
 
 export function glassHouse(scene, rain) {
@@ -79,27 +79,25 @@ export function glassHouse(scene, rain) {
   const concrete = standard(0x564747);
   const dark = standard(0x242628);
   const w = 11.2, d = 8.1, h = 3.95;
+  const eave = 4.04, floorHeight = .16;
   box(house, concrete, 0, .025, 0, w + 1, .15, d + .75);
   box(house, dark, 0, .115, 0, w, .09, d);
   for (const s of [-1, 1]) {
-    for (const x of [-w / 2, -1.98, 1.98, w / 2]) box(house, steel, x, h / 2, s * d / 2, .105, h, .13);
-    box(house, steel, 0, .23, s * d / 2, w, .12, .16);
-    box(house, trim, 0, .31, s * d / 2, w, .025, .17);
-    box(house, steel, 0, h, s * d / 2, w, .11, .16);
     for (const z of [-2.65, 0, 2.65]) box(house, steel, s * w / 2, h / 2, z, .12, h, .1);
     box(house, steel, s * w / 2, .23, 0, .135, .12, d);
     box(house, steel, s * w / 2, h, 0, .135, .12, d);
     glass(house, s < 0 ? 'glass_end_west' : 'glass_end_east', d, 3.7, [s * w / 2, 2.08, 0], [0, s * Math.PI / 2, 0], 0x80bec9);
   }
-  const plazaPane = glass(house, 'glass_window_plaza', w, 3.7, [0, 2.08, d / 2], [0, 0, 0], 0x8ac5c9);
-  const arcadePane = glass(house, 'glass_window_arcade', w, 3.7, [0, 2.08, -d / 2], [0, Math.PI, 0], 0x8ac5c9);
-  rain.attach(plazaPane, w, 3.7, 2, windowRain);
-  rain.attach(arcadePane, w, 3.7, 5, windowRain);
+  const glazingHeight = eave - floorHeight;
+  const glazingCenter = floorHeight + glazingHeight / 2;
+  const plazaPane = glass(house, 'glass_window_plaza', w, glazingHeight, [0, glazingCenter, d / 2], [0, 0, 0], 0x8ac5c9);
+  const arcadePane = glass(house, 'glass_window_arcade', w, glazingHeight, [0, glazingCenter, -d / 2], [0, Math.PI, 0], 0x8ac5c9);
+  rain.attach(plazaPane, w, glazingHeight, 2, windowRain);
+  rain.attach(arcadePane, w, glazingHeight, 5, windowRain);
 
   const roof = new T.Group();
   roof.name = 'glass_roof';
   house.add(roof);
-  const eave = 4.04;
   const rise = 1.55;
   const run = d / 2 + .16;
   const slopeLength = Math.hypot(run, rise);
