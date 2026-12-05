@@ -13,12 +13,12 @@ Use a freestanding, hotel-like guest room as the starting layout. The room, plaz
 
 ## One scene, three views
 
-Place all three cameras inside the same room. Use two fixed, eye-level cameras facing outward through windows on opposite sides of the room, and a fixed camera looking up through a gabled glass roof. All views use one world and one timeline.
+The two circular LEDs show identical playback of ten authored Christmas scenes. Each scene plays for three minutes, then both windows zoom and dissolve into the next scene together. The full sequence repeats every 30 minutes. The ceiling continues the existing view up through the gabled glass roof, framed by illuminated evergreen branches.
 
 | NODE surface | Render size | Aspect | View | Test card |
 | --- | --- | --- | --- | --- |
-| Circular LED 1 | 1,920 × 1,904 px | ≈ 1:1 | Across the boardwalk toward a rotating carousel, passing pedestrians, and distant façades. | [Circular pixel map](https://nodefoundation.com/space/pixelmap/1920x1904) |
-| Circular LED 2 | 1,920 × 1,904 px | ≈ 1:1 | Across the same plaza toward a lit Christmas tree, gift boxes, and warm storefronts. | [Circular pixel map](https://nodefoundation.com/space/pixelmap/1920x1904) |
+| Circular LED 1 | 1,920 × 1,904 px | ≈ 1:1 | Ten authored scenes in a three-minute rotation. | [Circular pixel map](https://nodefoundation.com/space/pixelmap/1920x1904) |
+| Circular LED 2 | 1,920 × 1,904 px | ≈ 1:1 | Identical scene, animation, and transition to Circular LED 1. | [Circular pixel map](https://nodefoundation.com/space/pixelmap/1920x1904) |
 | Ceiling LED | 3,840 × 1,560 px | 32:13 | Up through the roof. Leave an open field of rainy sky, with canopy, lights, or distant rooflines entering from the edges. | [Ceiling pixel map](https://nodefoundation.com/space/pixelmap/3840x1560) |
 
 ## Hyperbolic exterior
@@ -39,7 +39,7 @@ Deliver three separate videos at the native sizes above. Render from the same fr
 
 The first review checks the room and plaza, rain on the glazing, and walking figures. It passes when:
 
-- Reviewers recognize the same plaza from different directions. The roof view reads as looking up from the room.
-- In each window render, a distant architectural feature measures taller in pixels than its matching nearby feature. Walking figures stay grounded and legible.
+- Both windows show the same scene and animation. They advance together every three minutes and return to the first scene after all ten.
+- The roof view reads as looking up from the room and continues through each window transition.
 - Rain stays on its pane while the scene moves. Roof drops roll downhill on both sides, and the dry glass stays clear.
 - A synchronized test export opens at the three exact resolutions and loops without a visible reset across the surfaces.

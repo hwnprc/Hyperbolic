@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="embed.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rainy Christmas — Puddle Mirror</title>
@@ -493,6 +494,7 @@ if(canvas){
   document.body.append(hint);
   const N=192,clear=new Float32Array(N*N),age=new Float32Array(N*N).fill(1e3);
   const mc=document.createElement('canvas');mc.width=mc.height=N;const mx=mc.getContext('2d');const img=mx.createImageData(N,N);
+  window.variantGlass = { mask: mc, fog };
   const FOG=.86,DELAY=2.2,REFOG=9;let level=0,on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
     Object.assign(fog.style,{left:r.left+(r.width-s)/2+'px',top:r.top+(r.height-s)/2+'px',width:s+'px',height:s+'px'});}
@@ -520,6 +522,8 @@ if(canvas){
     for(const p of m.points.slice(0,64)){const x=+(p&&p[0]),y=+(p&&p[1]);if(isFinite(x)&&isFinite(y))wipeTo(x,y,rr);}
     last=keep;hint.style.opacity=0;rubSound(1.4,true);
   }
+  window.wipeVariant = remoteStroke;
+  if (!new URLSearchParams(location.search).has('embedded')) {
   try{const bc=new BroadcastChannel('hyperbolic-wipe');bc.onmessage=e=>remoteStroke(e.data);}catch(e){}
   let retry=0;
   (function open(){
@@ -528,6 +532,8 @@ if(canvas){
     ws.onmessage=e=>{try{remoteStroke(JSON.parse(e.data));}catch(err){}};
     ws.onclose=()=>setTimeout(open,Math.min(8000,500*2**retry++));
   })();
+
+  }
 
   // ---------- sound ----------
   // Browsers only allow audio after a gesture, so the first touch or wipe starts it.

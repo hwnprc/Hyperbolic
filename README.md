@@ -14,17 +14,19 @@ The live site opens on the brief. Choose **Open camera screens** to start the th
 
 | NODE surface | Live feed | Delivery size | View |
 | --- | --- | --- | --- |
-| Circular LED 1 | [Plaza window](https://hyperbolic-node.pages.dev/?screen=plaza) | 1,920 × 1,904 | Turning carousel, wreaths, and people crossing the wet boardwalk |
-| Circular LED 2 | [Arcade window](https://hyperbolic-node.pages.dev/?screen=arcade) | 1,920 × 1,904 | Tall Christmas tree, gift boxes, and warm storefronts |
+| Circular LED 1 | [Window 1](https://hyperbolic-node.pages.dev/?screen=plaza) | 1,920 × 1,904 | Ten scenes in a synchronized rotation |
+| Circular LED 2 | [Window 2](https://hyperbolic-node.pages.dev/?screen=arcade) | 1,920 × 1,904 | Identical playback of Window 1 |
 | Ceiling LED | [Glass roof](https://hyperbolic-node.pages.dev/?screen=roof) | 3,840 × 1,560 | Two slopes of the glass roof framed by fairy-lit evergreen boughs under a rainy blue-hour sky |
 
-### Individual screen previews
-
-| Plaza window (Circular LED 1) | Arcade window (Circular LED 2) |
-| :---: | :---: |
-| ![Plaza window](docs/plaza-window.png) | ![Arcade window](docs/arcade-window.png) |
-
 ![Glass roof (Ceiling LED)](docs/glass-roof.png)
+
+### Window rotation
+
+Both windows play Warm, Circle Limit Rain, Snowfall, Puddle Mirror, Powell Street, Embarcadero, Chinatown Lanterns, Painted Ladies, Ice Rink, and Train Window in that order. Each scene occupies three minutes of a repeating 30-minute cycle. A 2.4-second zoom and dissolve opens the next scene. Reduced-motion playback uses the dissolve.
+
+The schedule follows wall-clock time, so a newly opened feed joins the current scene. On one browser, a single renderer shares the completed image with both windows and the camera wall, including wipe marks. Keep the displays on the same browser and origin for identical frames. Separate computers follow the same scene schedule using their system clocks.
+
+Edit the sequence and timing in [window-sequence.js](src/window-sequence.js). The authored scenes are in [public/variants](public/variants/), and [embed.js](public/variants/embed.js) lets the installation drive their animation. The existing 3D roof renders continuously alongside the circular sequence.
 
 The browser previews fit their viewports while preserving the target aspect ratios. The exhibition calls for three synchronized pre-rendered videos at the delivery sizes above. [NODE test cards](PRD.md#one-scene-three-views) · [Playback and export notes](PRD.md#playback-and-acceptance)
 

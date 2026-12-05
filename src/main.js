@@ -1,13 +1,14 @@
 import './style.css';
 import { createSceneAudio } from './audio.js';
 import { connectWipe, createWipeMasks, readStroke } from './wipe.js';
+import { createWindowSequence } from './window-sequence.js';
 import prdUrl from '../PRD.md?url';
 
 document.querySelector('.brief-link').href = prdUrl;
 
 const surfaces = [
-  { id: 'plaza', label: 'Plaza window', width: 1920, height: 1904, shape: 'circle' },
-  { id: 'arcade', label: 'Arcade window', width: 1920, height: 1904, shape: 'circle' },
+  { id: 'plaza', label: 'Window 1', width: 1920, height: 1904, shape: 'circle' },
+  { id: 'arcade', label: 'Window 2', width: 1920, height: 1904, shape: 'circle' },
   { id: 'roof', label: 'Glass roof', width: 3840, height: 1560, shape: 'rectangle' }
 ];
 const surfaceIds = surfaces.map(({ id }) => id);
@@ -24,6 +25,7 @@ const launchStatus = document.querySelector('#launch-status');
 const fullscreenButton = document.querySelector('#fullscreen');
 const renderStatus = document.querySelector('#render-status');
 const audioToggle = document.querySelector('#audio-toggle');
+let windowSequence;
 let audioRequested = null;
 let audioOn = false;
 const audio = createSceneAudio((enabled) => {
@@ -43,6 +45,7 @@ if (!remoteMode) {
     const stroke = readStroke(message, surfaceIds);
     if (!stroke) return;
     wipeMasks.stroke(stroke.screen, stroke.points, stroke.radius);
+    windowSequence?.stroke(stroke);
     audio.ring();
   });
 }
@@ -92,17 +95,27 @@ let viewer;
 let viewerTask;
 
 function syncViewer() {
+  const windowViews = activeViews.filter(({ surface }) => surface.shape === 'circle');
+  if (windowViews.length && !windowSequence) {
+    windowSequence = createWindowSequence(message => {
+      renderStatus.textContent = message;
+      renderStatus.hidden = false;
+    });
+  }
+  windowSequence?.setViews(windowViews);
+  const roofViews = activeViews.filter(({ surface }) => surface.id === 'roof');
+  canvas.hidden = !roofViews.length;
   if (viewer) {
-    viewer.setViews(activeViews);
+    viewer.setViews(roofViews);
     if (!activeViews.length) renderStatus.hidden = true;
     return;
   }
-  if (viewerTask || !activeViews.length) return;
+  if (viewerTask || !roofViews.length) return;
   renderStatus.textContent = 'Loading camera feeds…';
   renderStatus.hidden = false;
   viewerTask = import('./viewer.js').then(({ createViewer }) => {
     viewer = createViewer(canvas, surfaces, () => { renderStatus.hidden = true; }, wipeMasks);
-    viewer.setViews(activeViews);
+    viewer.setViews(activeViews.filter(({ surface }) => surface.id === 'roof'));
   }).catch((error) => {
     viewerTask = null;
     if (activeViews.length) {
