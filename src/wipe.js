@@ -101,9 +101,13 @@ export function createWipeMasks(surfaces) {
 }
 
 // Relay address: ?relay=wss://… overrides the build-time VITE_WIPE_RELAY.
+// "same-origin" means the site and relay are one Worker (npm run deploy:worker).
 export function relayUrl() {
   const fromQuery = new URLSearchParams(location.search).get('relay');
   const url = fromQuery || import.meta.env.VITE_WIPE_RELAY || '';
+  if (url === 'same-origin') {
+    return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws?room=node';
+  }
   return /^wss?:\/\//.test(url) ? url : '';
 }
 

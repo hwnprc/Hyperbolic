@@ -55,7 +55,8 @@ The glass house fogs over, and visitors clear it with their phones. Scanning a Q
 
 - `fog` sets how thick the condensation is (0–1). Without it the glass stays dry and clear, exactly as in the acceptance renders. Wiping still clears drops either way.
 - Tabs in the same browser reach each other directly, so you can test with a remote in one tab and a feed in another. Phones reach the screens through the relay in [`relay/`](relay/), a small Cloudflare Worker with one Durable Object per room. Strokes are sent as normalized points (0–1), so the remote never needs to know a screen's resolution.
-- Deploy the relay once with `npx wrangler deploy --config relay/wrangler.jsonc`, then either build the site with `VITE_WIPE_RELAY=wss://<relay-host>/ws?room=node` or add `&relay=` with that URL, URL-encoded, to every page.
+- **One-command option:** `npm run deploy:worker` ships the site and the relay together as a single Worker ([wrangler.worker.jsonc](wrangler.worker.jsonc)). Pages then reach the relay at their own `/ws`, with nothing to configure. The site moves to `https://hyperbolic-node.<account>.workers.dev`, so point the QR code there. `npm run preview:worker` runs the same setup locally.
+- **Keeping Pages:** `npm run deploy` is unchanged. Deploy the relay separately with `npx wrangler deploy --config relay/wrangler.jsonc`, then build with `VITE_WIPE_RELAY=wss://<relay-host>/ws?room=node` or add `&relay=` with that URL, URL-encoded, to every page.
 - Live interaction needs the feeds to run in a browser at the venue. If NODE plays only the pre-rendered videos, the remote still works as each visitor's own window.
 
 Code: [wipe.js](src/wipe.js) (masks, refog timing, transport) · [wipe-remote.js](src/wipe-remote.js) (phone page) · [rain-refraction.glsl](src/shaders/rain-refraction.glsl) (fog and wipe) · [relay](relay/src/index.js)

@@ -54,11 +54,16 @@ export class WipeRoom {
   }
 }
 
+// Deployed alone (relay/wrangler.jsonc) this serves only /ws. Deployed with the
+// site (wrangler.worker.jsonc) every other path falls through to the built site.
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/') return new Response('Hyperbolic wipe relay. Connect to /ws?room=node');
-    if (url.pathname !== '/ws') return new Response('Not found', { status: 404 });
+    if (url.pathname !== '/ws') {
+      if (env.ASSETS) return env.ASSETS.fetch(request);
+      if (url.pathname === '/') return new Response('Hyperbolic wipe relay. Connect to /ws?room=node');
+      return new Response('Not found', { status: 404 });
+    }
     const room = (url.searchParams.get('room') || 'node').slice(0, 32);
     const id = env.WIPE_ROOM.idFromName(room);
     return env.WIPE_ROOM.get(id).fetch(request);

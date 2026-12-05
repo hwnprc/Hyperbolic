@@ -1,0 +1,13 @@
+{
+  // One Worker for everything: the built site (./dist) plus the wipe relay at /ws.
+  // Deploy with `npm run deploy:worker`. The Pages deploy (`npm run deploy`) is unchanged.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "hyperbolic-node",
+  "main": "relay/src/index.js",
+  "compatibility_date": "2026-12-05",
+  "assets": { "directory": "./dist", "binding": "ASSETS" },
+  "durable_objects": {
+    "bindings": [{ "name": "WIPE_ROOM", "class_name": "WipeRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WipeRoom"] }]
+}
