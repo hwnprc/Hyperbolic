@@ -13,7 +13,7 @@ export function createViewer(canvas, surfaces, onReady) {
   const rain = createGlassRain();
   const { scene, lens, halo, update } = createPlaza(rain);
   const cameras = studioCameras(surfaces);
-  lens.strength.value = .70;
+  lens.strength.value = .88;
   let views = [];
   let width = 0, height = 0, density = 0;
   let ready = false;
@@ -45,6 +45,9 @@ export function createViewer(canvas, surfaces, onReady) {
       if (right <= x || top <= y) continue;
 
       const camera = cameras.get(surface.id);
+      const isRoof = surface.id === 'roof';
+      lens.strength.value = isRoof ? .24 : .88;
+      lens.groundHeight.value = isRoof ? 0 : camera.position.y;
       halo.setViewportScale(height > 0 ? rect.height / height : 1);
       renderer.setViewport(rect.left, height - rect.bottom, rect.width, rect.height);
       renderer.setScissor(x, y, right - x, top - y);

@@ -304,15 +304,15 @@ function setupLights(scene) {
 
 function plazaBuildings(outdoor, reflect, halo) {
   const design = [
-    { x: -14.1, z: 20, w: 9, h: 5.7, d: 4, color: 0x62706b, trim: 0xb8a484, floors: 2 },
-    { x: 14.1, z: 20, w: 9, h: 6.45, d: 4, color: 0x72585c, trim: 0xbaa292, floors: 2 },
-    { x: -14.4, z: -22, w: 10.5, h: 5.08, d: 5, color: 0x645062, trim: 0xa99592, floors: 2 },
-    { x: 14.2, z: -22, w: 10, h: 6.40, d: 4.2, color: 0x415c74, trim: 0x9aa9a6, floors: 2 },
-    { x: -3.6, z: 29, w: 7.6, h: 3.55, d: 5, color: 0x4c5f74, floors: 1 },
-    { x: 5.3, z: 32, w: 7, h: 4.55, d: 4, color: 0x4e5570, floors: 2 },
-    { x: 0.2, z: -30, w: 12, h: 3.05, d: 4, color: 0x555868, floors: 1 },
-    { x: -7.4, z: -34, w: 4.45, h: 7.6, d: 4, color: 0x33415a, floors: 4 },
-    { x: 5.0, z: -35, w: 4.7, h: 6.3, d: 4, color: 0x485168, floors: 3 }
+    { x: -11.4, z: 20, w: 8.6, h: 5.8, d: 4, color: 0x62706b, trim: 0xb8a484, floors: 2 },
+    { x: 11.4, z: 20, w: 8.6, h: 6.3, d: 4, color: 0x72585c, trim: 0xbaa292, floors: 2 },
+    { x: -11.6, z: -21, w: 9.2, h: 5.5, d: 4.5, color: 0x645062, trim: 0xa99592, floors: 2 },
+    { x: 11.5, z: -21, w: 9.0, h: 6.2, d: 4.2, color: 0x415c74, trim: 0x9aa9a6, floors: 2 },
+    { x: -4.2, z: 28, w: 7.4, h: 5.4, d: 4.5, color: 0x4c5f74, trim: 0xb0a390, floors: 2 },
+    { x: 4.4, z: 30, w: 7.2, h: 6.4, d: 4, color: 0x4e5570, trim: 0xb4a498, floors: 3 },
+    { x: 0.2, z: -29, w: 10.2, h: 5.2, d: 4, color: 0x555868, trim: 0xa89b94, floors: 2 },
+    { x: -6.4, z: -33, w: 4.8, h: 7.4, d: 4, color: 0x33415a, trim: 0x97a4ab, floors: 3 },
+    { x: 5.4, z: -34, w: 5.0, h: 6.8, d: 4, color: 0x485168, trim: 0xa69d95, floors: 3 }
   ];
   design.forEach((buildingDesign) => {
     const { x, z, w, d } = buildingDesign;

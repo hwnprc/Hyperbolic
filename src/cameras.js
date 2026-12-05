@@ -1,31 +1,51 @@
 import * as T from 'three';
 
-// Higher depth raises the magnification near the camera axis while the
-// outer radius of each screen stays anchored.
+// True hyperbolic reverse-perspective lens:
+// Apparent size grows super-linearly with depth so distant buildings, arches,
+// and lampposts measure visibly larger in pixels than matching nearby features,
+// while anchoring vertical expansion to the ground plane (uGroundHeight) so
+// building bases, pedestrian feet, and wet reflections stay firmly grounded.
 export function reversePerspective() {
   const strength = { value: 0 };
+  const groundHeight = { value: 0 };
   const materials = new Set();
   return {
     strength,
+    groundHeight,
     apply(root) {
       root.traverse(({ material }) => {
         if (!material || materials.has(material)) return;
         materials.add(material);
-        material.onBeforeCompile = (shader) => {
+        const prevCompile = material.onBeforeCompile;
+        material.onBeforeCompile = (shader, renderer) => {
+          if (prevCompile) prevCompile(shader, renderer);
           shader.uniforms.uDepthLens = strength;
-          shader.vertexShader = 'uniform float uDepthLens;\n' + shader.vertexShader.replace(
+          shader.uniforms.uGroundHeight = groundHeight;
+          shader.vertexShader = 'uniform float uDepthLens;\nuniform float uGroundHeight;\n' + shader.vertexShader.replace(
             '#include <project_vertex>',
-            `#include <project_vertex>
-              float lensDepth = max(0.0, -mvPosition.z);
-              float lensGain = mix(1.0, min(6.4, 0.76 + 0.0073 * lensDepth * lensDepth), uDepthLens);
-              vec2 lensPoint = gl_Position.xy / max(gl_Position.w, 0.001);
-              float lensRadius = min(1.0, dot(lensPoint, lensPoint));
-              float lensDenom = sqrt(1.0 + max(0.0, lensGain * lensGain - 1.0) * lensRadius);
-              gl_Position.xy *= lensGain / lensDenom;
+            `vec4 mvPosition = vec4( transformed, 1.0 );
+              #ifdef USE_BATCHING
+                mvPosition = batchingMatrix * mvPosition;
+              #endif
+              #ifdef USE_INSTANCING
+                mvPosition = instanceMatrix * mvPosition;
+              #endif
+              mvPosition = modelViewMatrix * mvPosition;
+              vec4 warpedMV = mvPosition;
+              if (uDepthLens > 0.001) {
+                float lensDepth = max(0.25, -mvPosition.z);
+                // Hyperbolic super-linear magnification: apparent pixel scale ~ (d / 11)^0.44
+                float rawGain = 0.80 * pow(max(lensDepth, 2.8) / 11.0, 1.44);
+                float lensGain = mix(1.0, clamp(rawGain, 0.30, 4.8), uDepthLens);
+                float groundY = -uGroundHeight;
+                warpedMV.x *= lensGain;
+                warpedMV.y = groundY + (warpedMV.y - groundY) * lensGain;
+              }
+              gl_Position = projectionMatrix * warpedMV;
             `
           );
         };
-        material.customProgramCacheKey = () => 'hyperbolic-camera-v1';
+        material.customProgramCacheKey = () => 'hyperbolic-camera-v2';
       });
     }
   };
