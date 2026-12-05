@@ -12,71 +12,95 @@ const fragmentShader = `
   uniform float uRunoff;
   varying vec2 vPaneUV;
 
+  struct Water {
+    vec2 local;
+    float radius;
+    float edge;
+    float coverage;
+    float film;
+  };
+
   vec2 randomCell(vec2 id) {
     vec2 key = id + uSeed * vec2(17.0, -39.0);
     return fract(sin(vec2(dot(key, vec2(41.7, 183.3)), dot(key, vec2(127.5, 62.1)))) * 24147.38);
   }
 
-  vec4 ellipse(vec2 point, vec2 center, vec2 radii, float opacity) {
-    vec2 local = (point - center) / radii;
+  Water lens(vec2 position, vec2 center, vec2 radii, float opacity) {
+    vec2 local = (position - center) / radii;
     float edge = length(local);
-    return vec4(local, edge, opacity * (1.0 - smoothstep(.83, 1.02, edge)));
+    return Water(local, radii.x, edge, opacity * (1.0 - smoothstep(.90, 1.04, edge)), 0.0);
   }
 
-  vec4 beads(vec2 pane) {
-    const float tile = .215;
+  Water pinnedBead(vec2 pane) {
+    const float tile = .19;
     vec2 id = floor(pane / tile);
     vec2 seed = randomCell(id);
     vec2 detail = randomCell(id + vec2(49.0, 67.0));
-    vec2 center = (id + mix(vec2(.28), vec2(.72), seed)) * tile;
-    float phase = fract(uTime * .065 + detail.y);
-    float arrival = smoothstep(0.0, .15, phase) * (1.0 - smoothstep(.82, 1.0, phase));
-    float radius = mix(.012, .054, pow(detail.x, 1.9)) * mix(.62, 1.0, arrival);
-    return ellipse(pane, center, radius * vec2(1.0, .84 + .32 * seed.y),
-      (.54 + .46 * arrival) * step(.19, seed.x));
+    vec2 center = (id + mix(vec2(.25), vec2(.75), seed)) * tile;
+    float age = fract(uTime * .08 + detail.y);
+    float wet = smoothstep(0.0, .12, age) * (1.0 - smoothstep(.84, 1.0, age));
+    float radius = mix(.014, .049, detail.x * detail.x) * mix(.68, 1.0, wet);
+    return lens(pane, center, radius * vec2(1.0, .92 + .23 * seed.y),
+      (.42 + .38 * wet) * step(.25, seed.x));
   }
 
-  vec4 runningDrops(vec2 pane) {
-    const vec2 tile = vec2(.48, 1.53);
+  Water runoff(vec2 pane) {
+    const vec2 tile = vec2(.63, 1.95);
     float column = floor(pane.x / tile.x);
     vec2 lane = randomCell(vec2(column, 39.0));
-    float travel = uTime * uRunoff * mix(.66, 1.37, lane.x);
-    vec2 moving = pane + vec2(0.0, travel + lane.y * tile.y);
-    vec2 id = floor(moving / tile);
-    vec2 strength = randomCell(id + vec2(103.0, 31.0));
-    float wiggle = .027 * sin(pane.y * 5.0 + 18.0 * lane.y);
-    vec2 center = (id + vec2(.26 + lane.x * .48, .39)) * tile + vec2(wiggle, 0.0);
-    float radius = mix(.031, .073, strength.y);
-    float present = .94 * step(.40, strength.x);
-    vec4 drop = ellipse(moving, center, radius * vec2(.81, 1.24), present);
-    vec4 follower = ellipse(moving, center + vec2(.004, radius * 2.42), radius * vec2(.29, .52), present * .55);
-    return drop.w > follower.w ? drop : follower;
+    float distance = uTime * uRunoff * mix(.68, 1.31, lane.x);
+    vec2 flow = pane + vec2(0.0, distance + lane.y * tile.y);
+    vec2 id = floor(flow / tile);
+    vec2 seed = randomCell(id + vec2(103.0, 31.0));
+    float sideToSide = .047 * sin(pane.y * 7.1 + 18.0 * lane.y);
+    vec2 center = (id + vec2(.29 + lane.x * .40, .35)) * tile + vec2(sideToSide, 0.0);
+    float radius = mix(.066, .132, seed.y);
+    float present = step(.19, seed.x);
+    vec2 offset = flow - center;
+
+    // Round at the leading tip and drawn narrow where the head joins the trail.
+    float neck = smoothstep(.0, radius * 1.23, offset.y);
+    Water head = lens(flow, center, radius * vec2(.89 - neck * .30, 1.27), present);
+    float trailLength = mix(.43, .94, seed.y);
+    float along = clamp(offset.y / trailLength, 0.0, 1.0);
+    float width = radius * mix(.42, .105, along);
+    width *= .81 + .19 * sin(39.0 * offset.y + lane.x * 9.0);
+    float bank = abs(offset.x) / width;
+    float tail = smoothstep(radius * .36, radius * .94, offset.y) *
+      (1.0 - smoothstep(.68, 1.0, along)) * (1.0 - smoothstep(.72, 1.07, bank));
+    Water wake = Water(vec2(offset.x / width, 0.0), width, bank, .72 * present * tail, 1.0);
+
+    if (head.coverage > wake.coverage) return head;
+    return wake;
   }
 
   void main() {
     vec2 pane = vPaneUV * uPaneSize;
     vec2 px = dFdx(pane);
     vec2 py = dFdy(pane);
-    vec4 bead = beads(pane);
-    vec4 runner = runningDrops(pane);
-    if (runner.w > bead.w) bead = runner;
-    if (bead.w < .015) discard;
+    Water drop = pinnedBead(pane);
+    Water running = runoff(pane);
+    if (running.coverage > drop.coverage) drop = running;
+    if (drop.coverage < .012) discard;
 
-    vec2 direction = vec2(dot(bead.xy, normalize(px)), dot(bead.xy, normalize(py)));
-    float sizePx = clamp(.065 / max(length(px), length(py)), 1.3, 22.0);
+    vec2 direction = vec2(dot(drop.local, normalize(px)), dot(drop.local, normalize(py)));
+    float radiusPx = clamp(drop.radius / max(length(px), length(py)), .85, 26.0);
     vec2 screen = gl_FragCoord.xy - uCaptureOrigin;
-    vec2 bend = direction * sizePx * (.64 + .40 * bead.z);
-    vec2 refracted = (screen - bend) / uCaptureSize;
-    vec3 color = texture2D(uPlaza, refracted).rgb;
 
-    float outline = smoothstep(.48, .89, bead.z);
-    float upper = pow(max(0.0, dot(direction, vec2(-.43, .90))), 3.2);
-    float lower = pow(max(0.0, dot(direction, vec2(.50, -.86))), 2.0);
-    float gleam = smoothstep(.56, .86, bead.z) * (1.0 - smoothstep(.89, 1.01, bead.z));
-    color *= 1.0 - .24 * outline;
-    color = mix(color, vec3(.96, .97, .91), gleam * upper * .63);
-    color = mix(color, vec3(.56, .77, .95), gleam * lower * .39);
-    gl_FragColor = vec4(color, bead.w * .97);
+    // Cross the lens center as the dome steepens, yielding a small inverted
+    // view inside a full bead. The film bends mostly across its width.
+    float prism = mix(2.4 + drop.edge * 1.45, 1.7, drop.film);
+    vec2 bent = (screen - direction * radiusPx * prism) / uCaptureSize;
+    vec3 color = texture2D(uPlaza, bent).rgb;
+
+    float rim = smoothstep(.58, .84, drop.edge) * (1.0 - smoothstep(.96, 1.04, drop.edge));
+    float shaded = smoothstep(.32, .97, drop.edge);
+    float upper = pow(max(0.0, dot(direction, vec2(-.44, .9))), 3.0);
+    float lower = pow(max(0.0, dot(direction, vec2(.48, -.87))), 2.0);
+    color *= 1.0 - .42 * shaded;
+    color = mix(color, vec3(.99, .98, .92), rim * upper * .79);
+    color = mix(color, vec3(.65, .83, .98), rim * lower * .56);
+    gl_FragColor = vec4(color, drop.coverage);
   }
 `;
 
