@@ -61,7 +61,7 @@ The glass house fogs over, and visitors clear it with their phones. Scanning a Q
 
 ### Ten circle variants
 
-[`public/variants/`](public/variants/) holds ten alternative scenes for the round LEDs (served at `/variants/`). Each fogs over and listens to the same wipe remote: open one with `?screen=plaza` to stand in for Circular LED 1, or `?screen=arcade` for Circular LED 2. Live: `https://hyperbolic-node.parkhaewon-co.workers.dev/variants/`
+[`public/variants/`](public/variants/) holds ten alternative scenes for the round LEDs (served at `/variants/`). Each fogs over and listens to the same wipe remote: open one with `?screen=plaza` to stand in for Circular LED 1, or `?screen=arcade` for Circular LED 2. A matching ceiling piece, [`public/variants/ceiling.html`](public/variants/ceiling.html), renders the glass roof as a hyperbolic band (ridge in the middle, both eaves at infinity) at 3840 × 1560 and answers phones wiping the "Glass roof". All eleven share one snow meter through the relay: when the room has wiped enough, the drops stop, turn into big snowflakes for about 15 seconds, and thaw back to rain. Live: `https://hyperbolic-node.parkhaewon-co.workers.dev/variants/`
 
 Code: [wipe.js](src/wipe.js) (masks, refog timing, transport) · [wipe-remote.js](src/wipe-remote.js) (phone page) · [rain-refraction.glsl](src/shaders/rain-refraction.glsl) (fog and wipe) · [relay](relay/src/index.js)
 
