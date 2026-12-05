@@ -7,13 +7,22 @@ const rainLayer = 1;
 
 const fragmentShader = [heartfeltDrops, ornamentReflections, rainRefraction].join('\n');
 
-export function createGlassRain() {
+function fogLevel() {
+  const value = Number(new URLSearchParams(location.search).get('fog'));
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+}
+
+export function createGlassRain(wipeMasks = null) {
   const textures = new WeakMap();
   const shared = {
     uPlaza: { value: null },
     uCaptureOrigin: { value: new T.Vector2() },
     uCaptureSize: { value: new T.Vector2() },
-    uTime: { value: 0 }
+    uTime: { value: 0 },
+    // Fogged glass is off unless the page asks for it (?fog=0.8), so the
+    // acceptance renders keep their dry, clear glass.
+    uFog: { value: fogLevel() },
+    uWipe: { value: null }
   };
   const bufferSize = new T.Vector2();
 
@@ -60,7 +69,7 @@ export function createGlassRain() {
       pane.add(overlay);
     },
 
-    composite(renderer, scene, camera, x, y, w, h, seconds) {
+    composite(renderer, scene, camera, x, y, w, h, seconds, surfaceId) {
       const ratio = renderer.getPixelRatio();
       const left = Math.round(x * ratio);
       const bottom = Math.round(y * ratio);
@@ -81,6 +90,7 @@ export function createGlassRain() {
       shared.uCaptureSize.value.set(width, height);
       shared.uPlaza.value = texture;
       shared.uTime.value = seconds % 4096;
+      shared.uWipe.value = wipeMasks?.texture(surfaceId) ?? null;
       renderer.copyFramebufferToTexture(texture, shared.uCaptureOrigin.value);
 
       // Reuse the opaque depth so foreground geometry correctly occludes rain.

@@ -59,20 +59,28 @@ export function createSceneAudio(onState) {
   let context, master, bells, jingleTimer, suspendTimer;
   let playing = false;
   let revision = 0;
+  let lastRing = 0;
 
-  function jingle() {
-    if (!playing || context.state !== 'running') return;
+  function playBells(level = 1) {
     const source = context.createBufferSource();
     source.buffer = bells;
     source.playbackRate.value = .89 + Math.random() * .22;
     const pan = context.createStereoPanner();
     pan.pan.value = (Math.random() - .5) * .8;
-    source.connect(pan).connect(master);
+    const gain = context.createGain();
+    gain.gain.value = level;
+    source.connect(gain).connect(pan).connect(master);
     source.onended = () => {
       source.disconnect();
+      gain.disconnect();
       pan.disconnect();
     };
     source.start();
+  }
+
+  function jingle() {
+    if (!playing || context.state !== 'running') return;
+    playBells();
     jingleTimer = window.setTimeout(jingle, 13000 + Math.random() * 12000);
   }
 
@@ -93,6 +101,15 @@ export function createSceneAudio(onState) {
   }
 
   return {
+    // A visitor wiped the glass: answer with a soft bell, at most every few seconds.
+    ring() {
+      if (!playing || !context || context.state !== 'running') return;
+      const now = performance.now();
+      if (now - lastRing < 3800) return;
+      lastRing = now;
+      playBells(.55);
+    },
+
     setPlaying(next) {
       if (playing === next) return;
       playing = next;

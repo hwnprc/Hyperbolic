@@ -43,6 +43,28 @@ The browser previews fit their viewports while preserving the target aspect rati
 
 The adapted shader modules retain [Heartfelt’s CC BY-NC-SA 3.0 license](https://creativecommons.org/licenses/by-nc-sa/3.0/). [Author credit and changes](public/heartfelt-notice.txt)
 
+## Wipe the glass (visitor interaction)
+
+The glass house fogs over, and visitors clear it with their phones. Scanning a QR code opens the remote page, which shows a small fogged pane for one of the three windows. Rubbing it wipes the same spot on the big screen: drops and condensation are pushed aside, leaving a thin ridge of water, and the scene behind turns sharp. After about two seconds the patch starts to fog over again, so the view only stays open while someone keeps wiping. Each wipe also brings a soft sleigh bell into the shared sound mix.
+
+| Page | URL |
+| --- | --- |
+| Visitor remote (QR code target, printable card: [docs/wipe-qr.png](docs/wipe-qr.png)) | `https://hyperbolic-node.parkhaewon-co.workers.dev/?wipe` (one-Worker deploy, relay included) |
+| Fogged screen feed | `https://hyperbolic-node.parkhaewon-co.workers.dev/?screen=plaza&fog=0.85` (likewise `arcade`, `roof`) |
+| Camera wall with fog | `https://hyperbolic-node.parkhaewon-co.workers.dev/?view=screens&fog=0.85` |
+
+- `fog` sets how thick the condensation is (0–1). Without it the glass stays dry and clear, exactly as in the acceptance renders. Wiping still clears drops either way.
+- Tabs in the same browser reach each other directly, so you can test with a remote in one tab and a feed in another. Phones reach the screens through the relay in [`relay/`](relay/), a small Cloudflare Worker with one Durable Object per room. Strokes are sent as normalized points (0–1), so the remote never needs to know a screen's resolution.
+- **One-command option:** `npm run deploy:worker` ships the site and the relay together as a single Worker ([wrangler.worker.jsonc](wrangler.worker.jsonc)). Pages then reach the relay at their own `/ws`, with nothing to configure. The site moves to `https://hyperbolic-node.<account>.workers.dev`, so point the QR code there. `npm run preview:worker` runs the same setup locally.
+- **Keeping Pages:** `npm run deploy` is unchanged. Deploy the relay separately with `npx wrangler deploy --config relay/wrangler.jsonc`, then build with `VITE_WIPE_RELAY=wss://<relay-host>/ws?room=node` or add `&relay=` with that URL, URL-encoded, to every page.
+- Live interaction needs the feeds to run in a browser at the venue. If NODE plays only the pre-rendered videos, the remote still works as each visitor's own window.
+
+### Ten circle variants
+
+[`public/variants/`](public/variants/) holds ten alternative scenes for the round LEDs (served at `/variants/`). Each fogs over and listens to the same wipe remote: open one with `?screen=plaza` to stand in for Circular LED 1, or `?screen=arcade` for Circular LED 2. Live: `https://hyperbolic-node.parkhaewon-co.workers.dev/variants/`
+
+Code: [wipe.js](src/wipe.js) (masks, refog timing, transport) · [wipe-remote.js](src/wipe-remote.js) (phone page) · [rain-refraction.glsl](src/shaders/rain-refraction.glsl) (fog and wipe) · [relay](relay/src/index.js)
+
 ## Develop and publish
 
 Use Node.js 22.12 or later and a browser with WebGL 2. Start the local preview and open the URL printed by Vite.

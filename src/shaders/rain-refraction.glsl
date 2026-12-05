@@ -1,6 +1,7 @@
 // Rain refraction from Heartfelt by Martijn Steinrucken (BigWings), 2017.
 // SPDX-License-Identifier: CC-BY-NC-SA-3.0
-// Hyperbolic adaptation: pane UVs, plaza refraction, and moving reflections.
+// Hyperbolic adaptation: pane UVs, plaza refraction, moving reflections,
+// and an optional fogged-glass layer that visitors wipe clear (uWipe, uFog).
 
 uniform sampler2D uPlaza;
 uniform vec2 uCaptureOrigin;
@@ -15,10 +16,27 @@ uniform float uBend;
 uniform float uDispersion;
 uniform float uGlint;
 uniform bool uSmallDrops;
+uniform sampler2D uWipe;
+uniform float uFog;
 varying vec2 vPaneUV;
 varying vec3 vPanePosition;
 varying vec3 vPaneU;
 varying vec3 vPaneV;
+
+// Condensation seen through: a soft blur of the scene, lifted toward the
+// cool grey of fogged glass.
+vec3 fogColor(vec2 UV) {
+  float shortSide = min(uCaptureSize.x, uCaptureSize.y);
+  vec2 r = vec2(.026 * shortSide) / uCaptureSize;
+  vec3 sum = texture2D(uPlaza, UV).rgb * 2.0;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * .7854;
+    sum += texture2D(uPlaza, UV + r * vec2(cos(a), sin(a))).rgb;
+    sum += texture2D(uPlaza, UV + r * 2.6 * vec2(cos(a + .39), sin(a + .39))).rgb * .5;
+  }
+  vec3 blur = sum / 14.0;
+  return mix(blur * 1.12, vec3(.56, .64, .69), .42);
+}
 
 void main() {
   vec2 uv = vPaneUV * uPaneSize / uFieldUnit + uSeed * vec2(.312, .475);
@@ -41,7 +59,23 @@ void main() {
   vec2 c = Drops(uv, t, staticDrops, layer1, layer2, size);
   vec2 screenX = normalize(pixelX);
   vec2 screenY = normalize(pixelY);
-  if (c.x < .012) discard;
+
+  // Wiped glass: the visitor's stroke pushes drops and condensation aside,
+  // leaving a thin bright ridge of water along its edge.
+  vec2 UV = (gl_FragCoord.xy - uCaptureOrigin) / uCaptureSize;
+  float wiped = texture2D(uWipe, UV).r;
+  c.x *= 1.0 - smoothstep(.12, .8, wiped);
+  float ridge = smoothstep(.04, .3, wiped) * (1.0 - smoothstep(.3, .65, wiped));
+  float fog = uFog * (1.0 - smoothstep(.0, .85, wiped));
+  fog *= .84 + .16 * sin(uv.x * 1.7 + 2.0 * sin(uv.y * 1.3));
+  fog = clamp(fog + ridge * .22 * uFog, 0.0, 1.0);
+  vec3 fogged = fog > .002 ? fogColor(UV) + ridge * .09 : vec3(0.0);
+
+  if (c.x < .012) {
+    if (fog < .004) discard;
+    gl_FragColor = vec4(fogged, fog);
+    return;
+  }
 
   // Heartfelt's original finite-difference normal. Project it into the
   // live camera before sampling the scene, since pane UVs can be tilted.
@@ -52,7 +86,6 @@ void main() {
   vec2 cameraNormal = vec2(dot(n, screenX), dot(n, screenY));
 
   float shortSide = min(uCaptureSize.x, uCaptureSize.y);
-  vec2 UV = (gl_FragCoord.xy - uCaptureOrigin) / uCaptureSize;
   vec2 offset = cameraNormal * (uBend * shortSide) / uCaptureSize;
   vec3 col = vec3(
     texture2D(uPlaza, UV + offset * (1.0 - uDispersion)).r,
@@ -78,5 +111,9 @@ void main() {
   float peak = max(reflected.r, max(reflected.g, reflected.b));
   col = mix(col, reflected / max(peak, .001), .88 * (1.0 - exp2(-peak * uGlint)));
 
-  gl_FragColor = vec4(col, smoothstep(.012, .12, c.x) * pixelCoverage);
+  float dropAlpha = smoothstep(.012, .12, c.x) * pixelCoverage;
+  // Drops sit on top of any condensation around them.
+  float alpha = 1.0 - (1.0 - dropAlpha) * (1.0 - fog);
+  vec3 outColor = (col * dropAlpha + fogged * fog * (1.0 - dropAlpha)) / max(alpha, .001);
+  gl_FragColor = vec4(outColor, alpha);
 }

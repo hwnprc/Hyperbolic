@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rainy Christmas — From Inside the Train</title>
+<style>
+/* VOICE: rushing, hushed, warm behind cold glass
+   IDEA: the round screen is the train's front window; the Christmas city streams out of the centre toward an infinite rim
+   PICTURE: log-polar hyperbolic flow of platforms, umbrellas, a lit tree, crossings and shopfronts; rain beads and speed streaks on the glass are lenses; a tunnel now and then
+   COLOUR and TYPE: cold blue glass, sodium amber and ornament red smearing into streaks; Inter for the tiny control panel
+   LAYOUT: a perfect circle centred on black, controls hidden behind H */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:block}
+.ui{position:fixed;left:16px;bottom:16px;background:rgba(10,14,26,.72);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;display:grid;gap:6px;backdrop-filter:blur(8px)}
+.ui.hide{display:none}.ui{transition:opacity .4s}
+.ui label{display:flex;justify-content:space-between;gap:12px;align-items:center;color:rgba(255,255,255,.75)}
+.ui input[type=range]{width:140px;accent-color:#e8b65a}
+.ui small{color:rgba(255,255,255,.5)}
+</style>
+<canvas id="c" aria-label="The round front window of a moving train. Beyond glass beaded with streaking rain, the Christmas city streams endlessly from the centre to the rim: platforms with people waiting under umbrellas, a lit tree, crosswalks, and now and then a dark tunnel."></canvas>
+<div class="ui" id="ui">
+  <label>hyperbolic <input id="hyp" type="range" min="0" max="1" step=".01" value=".6"></label>
+  <label>Drops <input id="drp" type="range" min="0" max="1" step=".01" value=".48"></label>
+  <label>Train speed <input id="spd" type="range" min="0" max="2" step=".01" value=".6"></label>
+  <label>People <input id="ppl" type="range" min="10" max="90" step="1" value="60"></label>
+  <label>Glass reflections <input id="rfl" type="range" min="0" max="1" step=".01" value=".5"></label>
+  <label>Sound <button id="snd" type="button" style="font:inherit;color:#fff;background:transparent;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:4px 12px;cursor:pointer">On</button></label>
+  <small>H: hide panel · F: fullscreen · S: sound</small>
+</div>
+
+<script id="fs" type="x-shader/x-fragment">
+uniform vec2 R; uniform float T; uniform float H; uniform float D; uniform float V;
+uniform float DEN; uniform float SPD; uniform float REF; uniform float TV;
+uniform sampler2D S; uniform sampler2D B; uniform sampler2D P;
+float atanh_(float x){return .5*log((1.+x)/(1.-x));}
+float tanh_(float x){float e=exp(2.*clamp(x,-9.,9.));return (e-1.)/(e+1.);}
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+/* tunnels sit at fixed places along the line (world depth Y) */
+float tunnel(float Y){float f=fract(Y/5.37+.62);return smoothstep(0.,.02,f)*smoothstep(.235,.215,f);}
+/* the city, seen through the window: log-polar map, angle = around the line, log of hyperbolic distance = depth.
+   Moving forward = scrolling depth, so everything streams out of the centre and piles up at the infinite rim */
+vec3 tunnelCol(float tx,float Y){
+  vec3 w=vec3(.016,.018,.024);
+  float rib=smoothstep(.36,.5,abs(fract(Y*16.)-.5));w+=rib*.012;
+  float ly=fract(Y*6.);float st=.02+.07*V;
+  float lamp=exp(-pow((ly-.5)/st,2.));
+  float fx=fract(tx);
+  float lx=exp(-pow((fx-.215)/.01,2.))+exp(-pow((fx-.785)/.01,2.));
+  w+=vec3(1.,.6,.28)*lamp*lx*3.;
+  w+=vec3(.4,.25,.12)*lamp*(exp(-pow((fx-.215)/.08,2.))+exp(-pow((fx-.785)/.08,2.)))*.12;
+  float rl=exp(-pow((fx-.4805)/.0025,2.))+exp(-pow((fx-.5195)/.0025,2.));
+  w+=vec3(.6,.5,.4)*rl*(.1+.4*lamp);
+  return w;
+}
+/* a hyperbolic isometry (Mobius map of the disk) lifts the vanishing point above the centre, so the platforms get more of the window */
+vec2 mob(vec2 z){vec2 a=vec2(0.,.14);vec2 n=z-a;vec2 d=vec2(1.-a.y*z.y,a.y*z.x);return vec2(n.x*d.x+n.y*d.y,n.y*d.x-n.x*d.y)/dot(d,d);}
+vec3 scene(vec2 p,float hq){
+  p=mob(p);
+  float r=max(length(p),1e-4);
+  float tx=atan(p.y,p.x)/6.2831853+.75;
+  float l=log(max(mix(r,atanh_(min(r,.9993)),H),1e-5));
+  float Y=l/3.14159265-D;
+  float bl=.0002+.0009*V;
+  vec3 c=vec3(0.),b=vec3(0.);
+  if(hq>.5){
+    for(int i=0;i<4;i++)c+=texture2D(S,vec2(tx,-(Y+float(i)*bl))).rgb;c*=.25;
+    for(int i=0;i<6;i++)b+=texture2D(B,vec2(tx,-(Y+float(i)*bl*14.))).rgb;b/=6.;
+  }else{c=texture2D(S,vec2(tx,-Y)).rgb;b=texture2D(B,vec2(tx,-Y)).rgb;}
+  /* far away and at the rim the texture is too dense: fall back to its glow */
+  vec3 b0=texture2D(B,vec2(tx,-Y)).rgb;
+  float far=smoothstep(-1.2,-2.6,l),rim=smoothstep(1.,1.5,l);
+  c=mix(c,b0*1.1,max(far,rim)*.8);
+  c+=max(b-.3,0.)*vec3(1.3,.9,.55)*2.3;
+  float tm=tunnel(Y);
+  c=mix(c,tunnelCol(tx,Y),tm);
+  /* rain haze swallows the distance; the vanishing point glows warm (or is black, deep in a tunnel) */
+  vec3 haze=mix(vec3(.30,.24,.22),vec3(.012,.012,.016),tm*smoothstep(-4.2,-2.6,l));
+  c=mix(c,haze,smoothstep(-.6,-3.,l)*.9);c=mix(c,haze*1.6+vec3(.25,.15,.06)*(1.-tm*smoothstep(-4.2,-2.6,l)),smoothstep(-2.6,-4.,l));
+  return c;
+}
+/* disk -> hyperbolic plane coordinates for laying out drops (so they shrink at the rim) */
+vec2 toU(vec2 p){float r=length(p);if(r<1e-4)return p;return p*mix(1.,atanh_(min(r,.996))/r*.62,H);}
+float gU(float r){return mix(1.,.62/(1.-r*r),H);}
+/* round beads on the glass, drifting like slow snow */
+vec4 bead(vec2 u,float sc,float sp,float sd,float rmax){
+  vec2 q=u*sc;q.y+=T*sp*SPD;q.x+=T*sp*SPD*.55+sin(T*.3+sd)*.2;
+  vec2 id=floor(q);float h=hs(id+sd);
+  if(h>DEN)return vec4(0.);
+  float rr=rmax*(.4+.6*hs(id+sd+11.3));
+  vec2 off=(vec2(hs(id+sd+3.1),hs(id+sd+7.7))-.5)*(1.-2.*rr)*.9;
+  vec2 v=fract(q)-.5-off;
+  return vec4(v/rr,length(v)/rr,rr/sc);
+}
+/* fast drops streaking diagonally across the glass, each with a wet trail */
+vec4 streak(vec2 u,float sc,float sp,float sd,float rmax,out float trail){
+  vec2 q=vec2(u.x*sc,u.y*sc/3.5);
+  float cid=floor(q.x);
+  q.y+=T*sp*SPD*(.7+.6*hs(vec2(cid,sd)))+hs(vec2(cid,sd+1.))*9.;
+  vec2 id=floor(q);float h=hs(id+sd);trail=0.;
+  if(h>DEN*.75)return vec4(0.);
+  float rr=rmax*(.55+.45*hs(id+sd+4.2));
+  float ox=(hs(id+sd+2.)-.5)*(1.-2.*rr)*.7;
+  vec2 f=fract(q)-.5;
+  vec2 v=vec2(f.x-ox,(f.y+.32)*3.5);
+  float ty=v.y;
+  if(ty>0.&&ty<2.4){float wd=rr*.42*(1.-ty/2.6)+.004;trail=smoothstep(wd,wd*.3,abs(v.x+sin(ty*9.+h*30.)*.012))*(1.-ty/2.4);}
+  v.y*=mix(1.,.8,step(0.,v.y));
+  return vec4(v/rr,length(v)/rr,rr/sc);
+}
+vec3 shadeDrop(vec3 col,vec4 d,vec2 p,float r,float edge,float blur){
+  if(d.w<=0.||d.z>1.)return col;
+  float L=d.z;vec2 n=d.xy/max(L,1e-4);
+  float ruD=d.w/gU(r);
+  vec2 pc=p-d.xy*ruD;
+  /* inside the lens: the city flipped through the centre, squeezed hyperbolically toward the drop's edge */
+  float w=mix(L,atanh_(min(L,.985))/2.4,.5+.5*H);
+  vec3 o=scene(pc-n*w*(ruD*4.+.14),0.)*1.4;
+  vec3 nn=vec3(d.xy,sqrt(max(0.,1.-L*L)));
+  o*=.68+.32*smoothstep(1.,.45,L);
+  o+=pow(max(0.,dot(nn,normalize(vec3(-.4,.55,.75)))),36.)*.9;
+  o+=vec3(.5,.62,.85)*.08*smoothstep(.65,1.,L);
+  o+=vec3(1.,.6,.26)*.38*pow(max(0.,-nn.y),2.5)*smoothstep(.45,1.,L);
+  float a=smoothstep(1.,1.-max(edge,blur),L);
+  return mix(col,o,a*(.88-blur*.5));
+}
+void main(){
+  float s=min(R.x,R.y);
+  vec2 p=(gl_FragCoord.xy-.5*R)/(.5*s);
+  float r=length(p);
+  if(r>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+  float px=1./(.5*s);
+  vec3 col=scene(p,1.);
+  vec2 u=toU(p);float jac=1./gU(r);
+  /* the glass itself: cold, faintly fogged toward the frame */
+  col=col*vec3(.9,.97,1.07)+vec3(.02,.03,.05)*smoothstep(.5,1.,r);
+  /* passengers' reflections, strongest in the dark of a tunnel */
+  vec2 rp=vec2(.5+p.x*.5+sin(T*1.7)*.003,.5+p.y*.5+sin(T*2.3)*.002);
+  col+=texture2D(P,rp).rgb*REF*(.09+.55*TV);
+  /* rain on the window */
+  vec4 d;float tr;
+  d=bead(u,12.,.03,1.7,.26);col=shadeDrop(col,d,p,r,3.*px/(d.w*jac+1e-4),0.);
+  d=bead(u,6.5,.05,5.3,.24);col=shadeDrop(col,d,p,r,2.*px/(d.w*jac+1e-4),0.);
+  mat2 rot=mat2(.82,.57,-.57,.82);
+  vec2 us=rot*u;
+  d=streak(us,8.,.9,9.1,.2,tr);col=mix(col,scene(p+vec2(.03,-.02),0.)*1.3+vec3(.08,.1,.13),tr*.75);col=shadeDrop(col,d,p,r,2.5*px/(d.w*jac+1e-4),0.);
+  d=streak(us,4.2,1.25,13.7,.22,tr);col=mix(col,scene(p+vec2(.05,-.03),0.)*1.3+vec3(.08,.1,.13),tr*.75);col=shadeDrop(col,d,p,r,2.*px/(d.w*jac+1e-4),0.);
+  d=bead(u,3.,.08,21.3,.24);col=shadeDrop(col,d,p,r,2.*px/(d.w*jac+1e-4),0.);
+  d=bead(u,1.6,.12,27.9,.22);col=shadeDrop(col,d,p,r,.12,.4);
+  /* a spoonful of warmth: cool shadows, amber light */
+  float lum=dot(col,vec3(.299,.587,.114));
+  col=mix(col*vec3(.86,.95,1.1),col*vec3(1.1,1.,.86),smoothstep(.06,.45,lum));
+  col+=vec3(.18,.09,.03)*exp(-dot(p-vec2(0.,.14),p-vec2(0.,.14))*6.)*.35*(1.-TV*.8);
+  /* the round window frame */
+  col*=1.-.35*smoothstep(.8,1.,r);
+  float fr=smoothstep(.965,.975,r);
+  vec3 frame=vec3(.03,.03,.035)+vec3(.55,.42,.3)*.25*pow(max(0.,p.y*.7-p.x*.3),3.)*smoothstep(.97,.985,r)*smoothstep(1.,.99,r);
+  col=mix(col,frame,fr);
+  col=col/(1.+col*.18);
+  gl_FragColor=vec4(col,1.);
+}
+</script>
+
+<script>
+{
+/* ---------- the line, painted on a 2D canvas: x = angle around the train (top 0, left 512, bottom 1024, right 1536),
+   y = depth along the line (small y = far ahead). It wraps in both directions. ---------- */
+const SW=2048,SH=1024;
+const WL0=420,PL0=700,PL1=940,TR0=944,TR1=1104,PR0=1108,PR1=1348,WR1=1630;
+const RAIL=[984,1064];
+const ST0=20,ST1=540; /* station span in depth */
+const st=document.createElement('canvas');st.width=SW;st.height=SH;const g=st.getContext('2d');
+const bg=document.createElement('canvas');bg.width=SW;bg.height=SH;const b=bg.getContext('2d');
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const WARM=['#ffcf73','#ffb347','#fff1c9','#ff6b4a','#7dffa6','#8fb8ff'];
+const bulbs=[];
+const bc=document.createElement('canvas');bc.width=512;bc.height=256;const bx=bc.getContext('2d');
+
+function glow(c,x,y,r,col,a){const gr=c.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${col},${a})`);gr.addColorStop(1,`rgba(${col},0)`);c.fillStyle=gr;c.fillRect(x-r,y-r,2*r,2*r);}
+/* draw a wall rectangle in (height h, depth y) on side s (+1 right, -1 left) */
+function wrect(c,s,h0,h1,y0,y1){const gx=s>0?PR1:PL0;const xa=gx+s*h0,xb=gx+s*h1;c.fillRect(Math.min(xa,xb),y0,Math.abs(xb-xa),y1-y0);}
+function wx(s,h){return (s>0?PR1:PL0)+s*h;}
+
+function facade(s,y0,y1){
+  const hgt=150+rnd()*130;
+  const shade=16+rnd()*16;
+  b.fillStyle=`rgb(${shade+4},${shade+2},${shade+12})`;wrect(b,s,0,hgt,y0,y1);
+  b.fillStyle='rgba(0,0,0,.5)';wrect(b,s,0,hgt,y1-3,y1);
+  /* shopfront band, glowing */
+  const c=WARM[Math.floor(rnd()*3)];
+  b.fillStyle=c;b.globalAlpha=.55+rnd()*.3;wrect(b,s,4,46,y0+5,y1-5);b.globalAlpha=1;
+  b.fillStyle='rgba(0,0,0,.35)';for(let y=y0+5;y<y1-5;y+=26)wrect(b,s,4,46,y,y+3);
+  b.fillStyle=['#a3262a','#1f5a3a','#2a2f6b','#7a1d1d'][Math.floor(rnd()*4)];wrect(b,s,48,60,y0+2,y1-2);
+  /* windows */
+  for(let h=78;h<hgt-26;h+=40)for(let y=y0+8;y<y1-22;y+=32){
+    const lit=rnd()<.55;
+    if(lit){b.fillStyle=rnd()<.8?'#f2a650':'#ffe6b0';b.globalAlpha=.55+rnd()*.4;}else{b.fillStyle='#0b0f1c';}
+    wrect(b,s,h,h+24,y,y+20);b.globalAlpha=1;
+    if(lit&&rnd()<.18){b.fillStyle='#1a3b22';b.beginPath();b.arc(wx(s,h+12),y+10,8,0,7);b.fill();b.strokeStyle='#d33';b.lineWidth=2;b.stroke();}
+  }
+  /* lights along the roofline */
+  for(let y=y0+6;y<y1;y+=14)bulbs.push([wx(s,hgt-2),y,WARM[(y0/7|0)%2?1:3],1.7,rnd()*6]);
+}
+
+function paintStatic(){
+  /* sky wedge (top of the window), light-polluted toward the rooftops */
+  for(const [x0,x1,dir] of [[0,WL0,1],[WR1,SW,-1]]){
+    const gr=b.createLinearGradient(dir>0?x1:x0,0,dir>0?x0:x1,0);
+    gr.addColorStop(0,'#2a2230');gr.addColorStop(.35,'#121424');gr.addColorStop(1,'#05070f');
+    b.fillStyle=gr;b.fillRect(x0,0,x1-x0,SH);
+  }
+  /* walls: city facades everywhere first */
+  for(const s of [-1,1]){let y=-10;while(y<SH){let L=70+rnd()*90;facade(s,y,Math.min(y+L,SH+10));y+=L;}}
+  /* ground: wet street both sides */
+  for(const [x0,x1] of [[PL0,PL1],[PR0,PR1]]){
+    const gr=b.createLinearGradient(x0,0,x1,0);gr.addColorStop(0,'#141824');gr.addColorStop(.5,'#1b2030');gr.addColorStop(1,'#141824');
+    b.fillStyle=gr;b.fillRect(x0,0,x1-x0,SH);
+  }
+  b.fillStyle='#2a2c34';b.fillRect(PL0,0,40,SH);b.fillRect(PR1-40,0,40,SH);
+  b.fillStyle='rgba(230,220,190,.35)';for(let y=0;y<SH;y+=60){b.fillRect(818,y,5,30);b.fillRect(1226,y,5,30);}
+  /* ---------- station ---------- */
+  /* platforms */
+  for(const [x0,x1,edge] of [[PL0,PL1,PL1-22],[PR0,PR1,PR0+10]]){
+    const gr=b.createLinearGradient(x0,0,x1,0);gr.addColorStop(0,'#2b2c33');gr.addColorStop(1,'#34343b');
+    b.fillStyle=gr;b.fillRect(x0,ST0,x1-x0,ST1-ST0);
+    b.fillStyle='rgba(255,255,255,.04)';for(let y=ST0;y<ST1;y+=24)b.fillRect(x0,y,x1-x0,1.5);
+    b.fillStyle='#d8b23a';b.fillRect(edge,ST0,12,ST1-ST0);
+    b.fillStyle='#bfbfbf';b.fillRect(x0===PL0?PL1-6:PR0,ST0,6,ST1-ST0);
+  }
+  /* parked carriage on the left with open doors (people board it) */
+  b.fillStyle='#202a36';wrect(b,-1,6,150,ST0+20,ST1-20);
+  b.fillStyle='#a3262a';wrect(b,-1,40,50,ST0+20,ST1-20);
+  for(let y=ST0+34;y<ST1-40;y+=44){const wg=b.createLinearGradient(wx(-1,70),0,wx(-1,130),0);wg.addColorStop(0,'#ffd892');wg.addColorStop(1,'#e8963f');b.fillStyle=wg;wrect(b,-1,70,128,y,y+30);}
+  DOORS.forEach(dy=>{const dg=b.createLinearGradient(wx(-1,8),0,wx(-1,140),0);dg.addColorStop(0,'#c98a4a');dg.addColorStop(.6,'#ffd9a0');dg.addColorStop(1,'#fff3d8');b.fillStyle=dg;wrect(b,-1,8,140,dy-60,dy+10);b.fillStyle='rgba(120,60,20,.35)';wrect(b,-1,8,30,dy-60,dy+10);});
+  b.fillStyle='#14121a';wrect(b,-1,150,280,ST0,ST1);
+  /* station hall on the right: warm arched windows, wreaths */
+  b.fillStyle='#3a1e1c';wrect(b,1,0,282,ST0,ST1);
+  for(let y=ST0+20;y<ST1-50;y+=70){
+    const wg=b.createLinearGradient(wx(1,20),0,wx(1,200),0);wg.addColorStop(0,'#ffc56e');wg.addColorStop(1,'#a8522a');
+    b.fillStyle=wg;wrect(b,1,20,190,y,y+46);
+    b.fillStyle='rgba(40,16,10,.7)';wrect(b,1,20,190,y+21,y+25);for(let h=60;h<190;h+=45)wrect(b,1,h,h+3,y,y+46);
+    b.fillStyle='#1f4a2a';b.beginPath();b.arc(wx(1,232),y+23,15,0,7);b.fill();b.strokeStyle='#c22';b.lineWidth=3;b.stroke();
+  }
+  /* canopy over the platforms: dark underside, ribs, pendant lamps, a garland at its edge */
+  for(const [x0,x1] of [[0,WL0+40],[WR1-40,SW]]){
+    b.fillStyle='#120f14';b.fillRect(x0,ST0,x1-x0,ST1-ST0);
+    b.fillStyle='rgba(255,220,170,.06)';for(let y=ST0;y<ST1;y+=36)b.fillRect(x0,y,x1-x0,6);
+  }
+  for(let y=ST0+18;y<ST1;y+=48)for(const x of [120,300,1760,1930])LAMPS.push([x,y]);
+  for(let y=ST0;y<ST1;y+=11){bulbs.push([WL0+34,y,WARM[(y/11|0)%3],2.6,rnd()*6]);bulbs.push([WR1-34,y,WARM[((y/11|0)+1)%3],2.6,rnd()*6]);}
+  for(let y=ST0+40;y<ST1;y+=120)for(const x of [770,1280]){b.fillStyle='#0b0b0e';b.fillRect(x-3,y-120,6,120);}
+  /* ---------- city: zebra crossings, a skating rink, garlands across the street ---------- */
+  for(const x0 of [PL0+46,PR0+8]){b.fillStyle='rgba(235,235,225,.5)';for(let x=x0;x<x0+186;x+=30)b.fillRect(x,700,15,90);}
+  b.fillStyle='#2a3646';b.beginPath();b.ellipse(1228,930,110,62,0,0,7);b.fill();
+  b.fillStyle='rgba(200,225,255,.18)';b.beginPath();b.ellipse(1228,930,104,56,0,0,7);b.fill();
+  b.strokeStyle='rgba(255,255,255,.4)';b.lineWidth=3;b.stroke();
+  for(const y of [620,760,880,990])for(let k=0;k<2;k++){
+    const xs=k?[WR1-60,SW]:[0,WL0+60];
+    for(let x=xs[0];x<xs[1];x+=16)bulbs.push([x,y+Math.sin(x*.02)*6,WARM[((x/16|0)+(y/10|0))%(k?4:6)],2.8,rnd()*6]);
+  }
+  /* overhead line wires: radial lines converging on the vanishing point */
+  b.strokeStyle='rgba(10,10,14,.9)';b.lineWidth=3;for(const x of [40,SW-40]){b.beginPath();b.moveTo(x,0);b.lineTo(x,SH);b.stroke();}
+  b.fillStyle='#0a0a0e';for(let y=0;y<SH;y+=256){b.fillRect(0,y,WL0+10,8);b.fillRect(WR1-10,y,SW-WR1+10,8);}
+  /* street lamps and traffic signals in the city */
+  for(let y=600;y<SH;y+=130)for(const x of [PL0+20,PR1-20]){b.fillStyle='#0b0b0e';b.fillRect(x-3,y-110,6,110);LAMPS.push([x,y-112,1]);}
+  for(const x of [PL0+40,PR1-40]){b.fillStyle='#0b0b0e';b.fillRect(x-3,690,6,-90);SIGNALS.push([x,604]);}
+  /* track bed: ballast, sleepers, wet steel rails */
+  b.fillStyle='#0e1016';b.fillRect(TR0-4,0,TR1-TR0+8,SH);
+  b.fillStyle='rgba(255,255,255,.025)';for(let i=0;i<1600;i++)b.fillRect(TR0+rnd()*(TR1-TR0),rnd()*SH,2,2);
+  b.fillStyle='#2a221c';for(let y=0;y<SH;y+=16)b.fillRect(TR0+8,y,TR1-TR0-16,7);
+  for(const x of RAIL){const gr=b.createLinearGradient(x-4,0,x+4,0);gr.addColorStop(0,'#3a3a40');gr.addColorStop(.5,'#d9c6a8');gr.addColorStop(1,'#3a3a40');b.fillStyle=gr;b.fillRect(x-4,0,8,SH);}
+  /* static christmas tree on the right platform */
+  const tx=1236,tb=420,th=250;
+  b.fillStyle='#3a2414';b.fillRect(tx-8,tb-20,16,20);
+  for(let k=0;k<4;k++){const y0=tb-20-k*th*.2,w=95-k*20;b.fillStyle=k%2?'#123a22':'#0f2e1c';b.beginPath();b.moveTo(tx,y0-th*.38);b.lineTo(tx+w,y0);b.lineTo(tx-w,y0);b.closePath();b.fill();}
+  for(let i=0;i<120;i++){const t=rnd();const y=tb-20-th*.95+t*th*.95;const w=t*95*.9;bulbs.push([tx+(rnd()*2-1)*w,y,WARM[Math.floor(rnd()*6)],2.2+rnd()*1.6,rnd()*6]);}
+  bulbs.push([tx,tb-20-th*.95,'#ffe3a0',6,0]);
+  for(const [dx,c] of [[-50,'#a3262a'],[-22,'#c9a24a'],[30,'#2a5aa8'],[56,'#a3262a']]){b.fillStyle=c;b.fillRect(tx+dx-12,tb-22,24,22);b.fillStyle='#f0e0b0';b.fillRect(tx+dx-2,tb-22,4,22);}
+  /* small tree beside the rink */
+  const t2=1228,t2b=850;b.fillStyle='#0f2e1c';b.beginPath();b.moveTo(t2,t2b-170);b.lineTo(t2+60,t2b);b.lineTo(t2-60,t2b);b.closePath();b.fill();
+  for(let i=0;i<60;i++){const t=rnd();bulbs.push([t2+(rnd()*2-1)*t*55,t2b-170+t*170,WARM[i%6],2.2,rnd()*6]);}
+  /* wet reflections of lamps on the ground */
+  for(const [x,y] of LAMPS)if(x>PL0-10&&x<PR1+10){glow(b,x,y+130,60,'255,170,80',.18);}
+}
+const DOORS=[150,300,450];
+const LAMPS=[],SIGNALS=[];
+paintStatic();
+
+/* ---------- people ---------- */
+const COATS=['#2b2f3a','#3a2a26','#1f2b25','#4a1e22','#2a2238','#3b3b3b','#5a4630','#202a40','#6a2a2a'];
+const UMB=['#111318','#a2252b','#1d3f6e','#e8e4da','#2f5a3a','#c58a24','rgba(200,220,255,.35)','#5b2a5e'];
+const SCARF=['#9e2b2b','#c9a24a','#2f5a3a','#d9c9a0','#6b2a4a'];
+const pick=a=>a[Math.floor(rnd()*a.length)];
+function mk(o){return Object.assign({ph:rnd()*6.28,coat:pick(COATS),umb:rnd()<.7?pick(UMB):null,bag:rnd()<.35?pick(WARM.slice(0,4)):null,
+  kid:false,h:80+rnd()*16,scarf:pick(SCARF),hat:rnd()<.35?(rnd()<.6?1:2):0,dir:rnd()<.5?-1:1,sp:0,a:1},o);}
+let people=[];
+function build(n){
+  seed=4242;people=[];
+  const f=n/60;
+  /* waiting on both platforms, some in pairs, some parent + child */
+  const nw=Math.round(22*f);for(let i=0;i<nw;i++){
+    const left=i%2===0;const x=left?PL0+30+rnd()*175:PR0+30+rnd()*190;let y=ST0+70+((i>>1)+rnd()*.7)/Math.ceil(nw/2)*(ST1-ST0-90);
+    if(!left&&Math.abs(x-1236)<110&&Math.abs(y-400)<80)y=ST0+60+rnd()*200;
+    const p=mk({kind:'wait',x,y,dir:left?1:-1});if(y<ST0+200&&!left)p.umb=null;people.push(p);
+    if(rnd()<.3)people.push(mk({kind:'wait',x:x+(left?-1:1)*22,y:y+6,dir:p.dir,kid:rnd()<.6,h:p.h,umb:null}));
+  }
+  /* boarding: walk across the left platform into the lit doors */
+  for(let i=0;i<Math.round(5*f);i++){const dy=DOORS[i%3];people.push(mk({kind:'board',x:PL1-20-rnd()*200,y:dy+2,dir:-1,sp:-(34+rnd()*14),kid:rnd()<.12}));}
+  /* crossing the street at the zebra crossings */
+  for(let i=0;i<Math.round(7*f);i++){const left=i%2===0;const d=rnd()<.5?-1:1;
+    people.push(mk({kind:'cross',x0:left?PL0+40:PR0+4,x1:left?PL0+236:PR0+200,x:(left?PL0+40:PR0+4)+rnd()*196,y:740+rnd()*44,dir:d,sp:d*(30+rnd()*25),kid:rnd()<.15}));}
+  /* sidewalk strollers in the city */
+  for(let i=0;i<Math.round(8*f);i++){const left=i%2===0;const d=rnd()<.5?-1:1;
+    people.push(mk({kind:'cross',x0:left?PL0+4:PR0+4,x1:left?PL1-8:PR1-110,x:(left?PL0:PR0)+rnd()*200,y:left?830+rnd()*170:600+rnd()*90,dir:d,sp:d*(22+rnd()*20)}));}
+  /* skaters on the little rink */
+  for(let i=0;i<Math.round(5*f);i++)people.push(mk({kind:'skate',ang:rnd()*6.28,w:(.5+rnd()*.4)*(rnd()<.5?-1:1),rx:60+rnd()*35,ry:28+rnd()*20,umb:null,kid:rnd()<.3,h:72+rnd()*14}));
+  people.sort((a,c)=>a.y-c.y);
+}
+
+function drawPerson(c,p,x,foot,t,refl){
+  const H=p.h*(p.kid?.6:1);
+  const walking=p.kind!=='wait';
+  const ph=t*(p.kind==='skate'?2.2:5.6)+p.ph;
+  const sw=walking?Math.sin(ph):Math.sin(t*.8+p.ph)*.05, bob=walking?Math.abs(Math.cos(ph))*H*.012:0;
+  const d=p.dir;
+  c.save();c.translate(x,foot);
+  const A=p.a*(refl?.16:1);c.globalAlpha=A;
+  /* pre-stretched along depth so they read upright once the hyperbolic rim squeezes them */
+  c.scale(1,refl?-1.1:1.25);
+  if(p.kind==='skate')c.rotate(d*.18);
+  c.lineCap='round';c.lineJoin='round';
+  const hip=-H*.44+bob;
+  const leg=(s,col)=>{const kx=s*H*.07+d*H*.02,ky=hip*.5,fx=s*H*(p.kind==='skate'?.2:.14);
+    c.strokeStyle=col;c.lineWidth=H*.065;c.beginPath();c.moveTo(0,hip);c.quadraticCurveTo(kx,ky,fx,-H*.01);c.stroke();
+    c.fillStyle='#08080a';c.beginPath();c.ellipse(fx+d*H*.025,-H*.012,H*.045,H*.018,0,0,7);c.fill();
+    if(p.kind==='skate'){c.strokeStyle='#ccd';c.lineWidth=H*.01;c.beginPath();c.moveTo(fx-H*.05,H*.01);c.lineTo(fx+H*.07,H*.01);c.stroke();}};
+  leg(-sw,'#121318');leg(sw,'#191a20');
+  c.strokeStyle=p.coat;c.lineWidth=H*.055;
+  c.beginPath();c.moveTo(-d*H*.02,-H*.74+bob);c.quadraticCurveTo(-sw*H*.1,-H*.6,-sw*H*.12-d*H*.02,-H*.47+bob);c.stroke();
+  c.fillStyle=p.coat;c.beginPath();
+  c.moveTo(-H*.1,-H*.77+bob);c.quadraticCurveTo(0,-H*.81+bob,H*.1,-H*.77+bob);
+  c.lineTo(H*.12,-H*.56+bob);c.quadraticCurveTo(H*.16+sw*H*.02,-H*.42,H*.17,-H*.33);
+  c.lineTo(-H*.17,-H*.33);c.quadraticCurveTo(-H*.16-sw*H*.02,-H*.42,-H*.12,-H*.56+bob);c.closePath();c.fill();
+  const rg=c.createLinearGradient(-H*.17,0,H*.17,0);
+  rg.addColorStop(0,'rgba(255,175,90,0)');rg.addColorStop(.7,'rgba(255,175,90,0)');rg.addColorStop(1,'rgba(255,175,90,.55)');
+  c.fillStyle=rg;c.fill();
+  c.fillStyle=p.scarf;c.beginPath();c.ellipse(0,-H*.775+bob,H*.075,H*.03,0,0,7);c.fill();c.fillRect(d*H*.02,-H*.77+bob,H*.03,H*.12);
+  c.fillStyle='#1c1613';c.beginPath();c.ellipse(0,-H*.855+bob,H*.062,H*.072,0,0,7);c.fill();
+  c.fillStyle='rgba(255,170,110,.4)';c.beginPath();c.ellipse(d*H*.03,-H*.85+bob,H*.025,H*.045,0,0,7);c.fill();
+  if(p.hat===1){c.fillStyle=p.scarf;c.beginPath();c.ellipse(0,-H*.9+bob,H*.066,H*.05,0,Math.PI,0);c.fill();c.fillStyle='#eee';c.beginPath();c.arc(0,-H*.955+bob,H*.018,0,7);c.fill();}
+  else if(p.hat===2){c.fillStyle='#0d0d10';c.fillRect(-H*.085,-H*.905+bob,H*.17,H*.014);c.fillRect(-H*.055,-H*.97+bob,H*.11,H*.07);}
+  if(p.bag){c.fillStyle=p.bag;c.fillRect(d*H*.12-H*.06,-H*.52+bob,H*.12,H*.14);}
+  if(p.umb){
+    const ux=d*H*.05,uy=-H*1.03+bob,ur=H*.3,tilt=d*.1+sw*.03;
+    c.strokeStyle='#0b0c10';c.lineWidth=H*.012;c.beginPath();c.moveTo(ux,uy);c.lineTo(d*H*.08,-H*.6+bob);c.stroke();
+    c.save();c.translate(ux,uy);c.rotate(tilt);
+    c.fillStyle=p.umb;c.beginPath();c.moveTo(-ur,0);
+    for(let k=0;k<6;k++){const a0=-ur+k*ur/3,a1=a0+ur/3;c.quadraticCurveTo((a0+a1)/2,-ur*.08,a1,0);}
+    c.quadraticCurveTo(ur*.85,-ur*.55,0,-ur*.62);c.quadraticCurveTo(-ur*.85,-ur*.55,-ur,0);c.fill();
+    const ug=c.createLinearGradient(0,-ur*.62,0,0);ug.addColorStop(0,'rgba(255,205,140,.35)');ug.addColorStop(1,'rgba(255,205,140,0)');c.fillStyle=ug;c.fill();
+    c.restore();
+  }else{c.strokeStyle=p.coat;c.lineWidth=H*.055;c.beginPath();c.moveTo(d*H*.02,-H*.74+bob);c.quadraticCurveTo(sw*H*.1,-H*.6,sw*H*.12+d*H*.02,-H*.47+bob);c.stroke();}
+  c.restore();
+}
+
+/* ---------- cars on the street, headlights and tail lights ---------- */
+const cars=[];for(let i=0;i<5;i++)cars.push({x:[760,880,1170,1290][i%4],y:rnd()*SH,v:(i%2?1:-1)*(40+rnd()*40),col:pick(['#1c2230','#5a1a1a','#d8d4cc','#2a2a2e'])});
+function drawCar(c,x,y,v,col){
+  c.fillStyle=col;c.beginPath();c.roundRect(x-26,y-60,52,120,12);c.fill();
+  c.fillStyle='rgba(255,210,140,.25)';c.fillRect(x-20,y-30,40,40);
+  const fr=v>0?y+58:y-58,bk=v>0?y-58:y+58;
+  c.fillStyle='#fff3d6';c.fillRect(x-22,fr-3,10,6);c.fillRect(x+12,fr-3,10,6);
+  c.fillStyle='#ff2a2a';c.fillRect(x-22,bk-3,10,6);c.fillRect(x+12,bk-3,10,6);
+}
+
+/* ---------- per-frame ---------- */
+function paintFrame(t,dt){
+  g.drawImage(bg,0,0);
+  g.globalCompositeOperation='lighter';
+  for(const [x,y,c,r,ph] of bulbs){
+    const tw=.55+.45*Math.sin(t*2.2+ph);
+    g.globalAlpha=.16*tw;g.fillStyle=c;g.beginPath();g.arc(x,y,r*4,0,7);g.fill();
+    g.globalAlpha=.95*tw;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+  }
+  g.globalAlpha=1;
+  for(const [x,y,street] of LAMPS){glow(g,x,y,street?34:26,'255,190,110',.55);g.fillStyle='#fff2d0';g.beginPath();g.arc(x,y,street?6:5,0,7);g.fill();}
+  const sig=(t%12)<6;
+  for(const [x,y] of SIGNALS){g.fillStyle=sig?'#3dff8a':'#ff3a2a';g.fillRect(x-6,y-6,12,12);glow(g,x,y,26,sig?'60,255,140':'255,60,40',.5);}
+  g.globalCompositeOperation='source-over';
+  for(const k of cars){k.y=(k.y+k.v*dt+SH)%SH;for(const o of [0,SH,-SH]){const y=k.y+o;if(y>-80&&y<SH+80)drawCar(g,k.x,y,k.v,k.col);}}
+  for(const p of people){
+    if(p.kind==='board'){p.x+=p.sp*dt;p.a=Math.min(1,Math.max(0,(p.x-(PL0-40))/50));if(p.x<PL0-40){p.x=PL1-14;}}
+    else if(p.kind==='cross'){p.x+=p.sp*dt;if(p.x>p.x1)p.x=p.x0;if(p.x<p.x0)p.x=p.x1;const e=Math.min(p.x-p.x0,p.x1-p.x);p.a=Math.min(1,e/16);}
+    else if(p.kind==='skate'){p.ang+=p.w*dt*.9;p.x=1228+Math.cos(p.ang)*p.rx;p.y=930+Math.sin(p.ang)*p.ry+20;p.dir=-Math.sign(Math.sin(p.ang)*p.w)||1;}
+  }
+  for(const pass of [true,false])for(const p of people){
+    for(const o of [0,SH,-SH]){const y=p.y+o;if(y<-40||y>SH+180)continue;drawPerson(g,p,p.x,y,t,pass);}
+  }
+  bx.filter='blur(7px)';bx.clearRect(0,0,512,256);bx.drawImage(st,0,0,512,256);bx.filter='none';
+}
+
+/* ---------- reflections of passengers in the glass (painted once) ---------- */
+const pc=document.createElement('canvas');pc.width=pc.height=512;const pq=pc.getContext('2d');
+(function(){
+  pq.fillStyle='#000';pq.fillRect(0,0,512,512);
+  /* ceiling light strips */
+  pq.globalCompositeOperation='lighter';
+  for(const x of [140,372]){const gr=pq.createLinearGradient(x-10,0,x+10,0);gr.addColorStop(0,'rgba(255,220,160,0)');gr.addColorStop(.5,'rgba(255,220,160,.5)');gr.addColorStop(1,'rgba(255,220,160,0)');pq.fillStyle=gr;pq.fillRect(x-10,0,20,150);}
+  const fig=(x,y,s,lit)=>{pq.save();pq.translate(x,y);pq.scale(s,s);
+    const gr=pq.createLinearGradient(-60,0,60,0);gr.addColorStop(0,`rgba(255,170,100,${lit})`);gr.addColorStop(.4,'rgba(60,40,30,.25)');gr.addColorStop(1,'rgba(120,90,70,.15)');
+    pq.fillStyle=gr;pq.beginPath();pq.ellipse(0,-120,34,42,0,0,7);pq.fill();
+    pq.beginPath();pq.moveTo(-90,60);pq.quadraticCurveTo(-85,-60,0,-70);pq.quadraticCurveTo(85,-60,90,60);pq.closePath();pq.fill();pq.restore();};
+  fig(95,520,1.25,.55);fig(420,500,1.0,.45);fig(300,540,.7,.35);
+  /* a hand on a pole */
+  pq.fillStyle='rgba(200,180,150,.12)';pq.fillRect(332,0,5,512);
+})();
+
+/* ---------- WebGL ---------- */
+const cv=document.getElementById('c');
+const gl=cv.getContext('webgl');
+const ui=document.getElementById('ui');
+const hypEl=document.getElementById('hyp'),drpEl=document.getElementById('drp'),pplEl=document.getElementById('ppl'),spdEl=document.getElementById('spd'),rflEl=document.getElementById('rfl');
+function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error('ERROR '+gl.getShaderInfoLog(o));return o;}
+const pr=gl.createProgram();
+gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
+gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision highp float;\n'+document.getElementById('fs').textContent));
+gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))console.error('ERROR link '+gl.getProgramInfoLog(pr));gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+function mkTex(unit,wrap){gl.activeTexture(gl.TEXTURE0+unit);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);return t;}
+const tx=mkTex(0,gl.REPEAT),tb=mkTex(1,gl.REPEAT),tp=mkTex(2,gl.CLAMP_TO_EDGE);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,pc);
+const U={};for(const n of ['R','T','H','D','V','S','B','P','DEN','SPD','REF','TV'])U[n]=gl.getUniformLocation(pr,n);
+gl.uniform1i(U.S,0);gl.uniform1i(U.B,1);gl.uniform1i(U.P,2);
+
+let size=1;
+function resize(){const dpr=Math.min(devicePixelRatio||1,2);size=Math.min(innerWidth,innerHeight);cv.style.width=cv.style.height=size+'px';cv.width=cv.height=Math.floor(size*dpr);gl.viewport(0,0,cv.width,cv.height);}
+addEventListener('resize',resize);resize();
+addEventListener('keydown',e=>{
+  if(e.key==='h'||e.key==='H')ui.classList.toggle('hide');
+  if(e.key==='f'||e.key==='F'){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});}
+});
+let idle;const wake=()=>{ui.style.opacity=1;clearTimeout(idle);idle=setTimeout(()=>ui.style.opacity=0,4000);};addEventListener('pointermove',wake);wake();
+pplEl.addEventListener('input',()=>build(+pplEl.value));build(+pplEl.value);
+
+/* same tunnel placement as the shader, evaluated where the viewer is */
+const fract=x=>x-Math.floor(x),ss=(a,b2,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b2-a)));return t*t*(3-2*t);};
+const tunnelAt=Y=>{const f=fract(Y/5.37+.62);return ss(0,.02,f)*ss(.235,.215,f);};
+
+/* ---------- sound: rain on glass, wheels on rail joints, tunnel roar, station chime, a carol ---------- */
+const snd={ctx:null,on:false};
+const sndBtn=document.getElementById('snd');
+function bell(ac,dest,f,t0,gain,dec){
+  for(const [m,a] of [[1,1],[2,.5],[2.76,.3],[5.4,.12],[8.9,.05]]){if(f*m>14000)continue;
+    const o=ac.createOscillator(),gn=ac.createGain();o.frequency.value=f*m;o.type='sine';
+    gn.gain.setValueAtTime(0,t0);gn.gain.linearRampToValueAtTime(gain*a,t0+.006);gn.gain.exponentialRampToValueAtTime(1e-4,t0+dec/(m*.6+.4));
+    o.connect(gn);gn.connect(dest);o.start(t0);o.stop(t0+dec+.1);}
+}
+function startSound(){
+  const ac=new (window.AudioContext||window.webkitAudioContext)();snd.ctx=ac;
+  const master=ac.createGain();master.gain.value=.9;master.connect(ac.destination);snd.master=master;
+  const ir=ac.createBuffer(2,ac.sampleRate*2.6,ac.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);}
+  const rev=ac.createConvolver();rev.buffer=ir;const revG=ac.createGain();revG.gain.value=.4;rev.connect(revG);revG.connect(master);snd.rev=rev;
+  const nb=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate);const nd=nb.getChannelData(0);let l=0;
+  for(let i=0;i<nd.length;i++){l=.97*l+.03*(Math.random()*2-1);nd[i]=l*6+(Math.random()*2-1)*.15;}
+  const mkNoise=(type,f,gv)=>{const ns=ac.createBufferSource();ns.buffer=nb;ns.loop=true;ns.playbackRate.value=.8+Math.random()*.4;
+    const fl=ac.createBiquadFilter();fl.type=type;fl.frequency.value=f;const gn=ac.createGain();gn.gain.value=gv;ns.connect(fl);fl.connect(gn);gn.connect(master);ns.start();return gn;};
+  snd.rain=mkNoise('highpass',900,.1);
+  snd.rumble=mkNoise('lowpass',180,.25);
+  const win=ac.createBiquadFilter();win.type='lowpass';win.frequency.value=1400;
+  const wg=ac.createGain();wg.gain.value=.04;win.connect(wg);wg.connect(master);wg.connect(rev);snd.win=win;
+  const near=ac.createGain();near.gain.value=.08;near.connect(master);near.connect(rev);snd.near=near;
+  snd.carolT=ac.currentTime+3;snd.plinkT=0;snd.on=true;
+}
+const NOTE={C:261.63,D:293.66,E:329.63,F:349.23,G:392,A:440,B:493.88,c:523.25,d:587.33,e:659.25,f:698.46};
+const CAROL='G3A1G2E6G3A1G2E6d4d2B6c4c2G6A4A2c3B1A2G3A1G2E6A4A2c3B1A2G3A1G2E6d4d2f3d1B2c6e6c3G1E2G3F1D2C12'.match(/[A-Ga-f]\d+/g).map(x=>[NOTE[x[0]],+x.slice(1)]);
+function thump(ac,t0,gv){const o=ac.createOscillator(),gn=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(95,t0);o.frequency.exponentialRampToValueAtTime(45,t0+.12);
+  gn.gain.setValueAtTime(0,t0);gn.gain.linearRampToValueAtTime(gv,t0+.005);gn.gain.exponentialRampToValueAtTime(1e-4,t0+.16);o.connect(gn);gn.connect(snd.master);o.start(t0);o.stop(t0+.2);}
+let lastJoint=0,lastStation=0;
+function soundTick(Dist,tv,v){
+  const ac=snd.ctx;if(!ac||!snd.on)return;const now=ac.currentTime;
+  /* clickety-clack: a rail joint every 0.25 depth units */
+  const j=Math.floor(Dist*4);if(j!==lastJoint&&v>.02){lastJoint=j;thump(ac,now+.01,.22);thump(ac,now+.01+.09/Math.max(.3,v*3),.18);}
+  /* station passes the window: a little three-note chime */
+  const s=Math.floor(Dist+.1);if(s!==lastStation){lastStation=s;if(tv<.5)[659.25,523.25,392].forEach((f,i)=>bell(ac,snd.near,f*2,now+.05+i*.32,.7,1.6));}
+  if(tv<.5&&now>snd.carolT-1){let t=snd.carolT;for(const [f,d] of CAROL){bell(ac,snd.win,f*2,t,.9,2.4);t+=d*.34;}snd.carolT=t+16+Math.random()*10;}
+  const rate=+drpEl.value*6;
+  if(now>snd.plinkT){bell(ac,snd.near,900+Math.random()*1700,now+.01,.2+Math.random()*.3,.16);snd.plinkT=now+Math.random()*2/Math.max(.2,rate);}
+  snd.rain.gain.setTargetAtTime((.05+.18*+drpEl.value)*(1-.85*tv),now,.2);
+  snd.rumble.gain.setTargetAtTime((.08+.25*v)*(1+2.5*tv),now,.2);
+  snd.win.frequency.setTargetAtTime(tv>.5?300:1400,now,.3);
+}
+function toggleSound(){
+  if(!snd.ctx){try{startSound();}catch(e){sndBtn.textContent='Not supported';return;}}
+  else{snd.on=!snd.on;snd.on?snd.ctx.resume():snd.ctx.suspend();}
+  sndBtn.textContent=snd.on?'Off':'On';
+}
+sndBtn.addEventListener('click',toggleSound);
+addEventListener('keydown',e=>{if(e.key==='s'||e.key==='S')toggleSound();});
+
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+{const q=new URLSearchParams(location.search);if(q.has('v'))spdEl.value=q.get('v');}
+let last=performance.now(),t0=last,Dist=+(new URLSearchParams(location.search).get("d")||.35),tvS=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-t0)/1000;
+  const v=RM?0:+spdEl.value;
+  Dist+=dt*v*.3;
+  /* the viewer sits around depth log-distance ~0.2 (r~.8) */
+  const tv=tunnelAt(.2/Math.PI-Dist);tvS+=(tv-tvS)*Math.min(1,dt*4);
+  paintFrame(t,RM?0:dt);
+  soundTick(Dist,tvS,v);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tb);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,bc);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,st);
+  gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,RM?0:t);gl.uniform1f(U.H,+hypEl.value);gl.uniform1f(U.D,Dist);gl.uniform1f(U.V,v);
+  gl.uniform1f(U.DEN,+drpEl.value);gl.uniform1f(U.SPD,RM?0:Math.max(.25,v));gl.uniform1f(U.REF,+rflEl.value);gl.uniform1f(U.TV,tvS);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+<script>window.WIPE_CUE='station';</script>
+<!-- Wipe the glass: the circle fogs over; rub it (or a visitor's phone at ?wipe) to see outside.
+     Refogs after ~2s, fully in ~10s. W toggles fog. Listens on the site's /ws relay. -->
+<style>
+.wipe-fog{position:fixed;border-radius:50%;touch-action:none;cursor:crosshair;
+  -webkit-backdrop-filter:blur(10px) brightness(1.07) saturate(.7);backdrop-filter:blur(10px) brightness(1.07) saturate(.7);
+  background:radial-gradient(circle at 50% 45%,rgba(186,202,212,.20),rgba(150,170,184,.34));
+  -webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;transition:opacity .6s}
+.wipe-fog.off{opacity:0;pointer-events:none}
+.wipe-hint{position:fixed;left:50%;top:max(3vh,14px);transform:translateX(-50%);font:500 13px/1.4 Inter,system-ui,sans-serif;
+  color:rgba(255,248,235,.85);background:rgba(8,12,20,.5);padding:8px 14px;border-radius:999px;pointer-events:none;transition:opacity 1s;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.wipe-fog,.wipe-hint{transition:none}}
+</style>
+<script>
+{
+const canvas=document.querySelector('canvas');
+if(canvas){
+  const fog=document.createElement('div');fog.className='wipe-fog';fog.setAttribute('role','img');
+  fog.setAttribute('aria-label','Fogged glass. Rub to wipe it clear.');
+  canvas.after(fog);
+  const hint=document.createElement('div');hint.className='wipe-hint';hint.textContent='Rub the glass or wipe from your phone · touch to start sound · W: fog on/off';
+  document.body.append(hint);
+  const N=192,clear=new Float32Array(N*N),age=new Float32Array(N*N).fill(1e3);
+  const mc=document.createElement('canvas');mc.width=mc.height=N;const mx=mc.getContext('2d');const img=mx.createImageData(N,N);
+  const FOG=.86,DELAY=2.2,REFOG=9;let level=0,on=true,busy=false,last=null,dirty=true;
+  function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
+    Object.assign(fog.style,{left:r.left+(r.width-s)/2+'px',top:r.top+(r.height-s)/2+'px',width:s+'px',height:s+'px'});}
+  addEventListener('resize',place);place();setTimeout(place,300);
+  function stamp(x,y,rr=.075){const r=N*rr,cx=x*N,cy=y*N;
+    for(let j=Math.max(0,cy-r|0);j<=Math.min(N-1,cy+r);j++)for(let i=Math.max(0,cx-r|0);i<=Math.min(N-1,cx+r);i++){
+      const d=Math.hypot(i+.5-cx,j+.5-cy)/r;if(d>=1)continue;const k=j*N+i;clear[k]=Math.min(1,clear[k]+(1-d*d)*.9);age[k]=0;}
+    dirty=true;}
+  function wipeTo(x,y,rr=.075){if(last){const n=Math.ceil(Math.hypot(x-last[0],y-last[1])/(rr*.27));for(let s=1;s<n;s++){const t=s/n;stamp(last[0]+(x-last[0])*t,last[1]+(y-last[1])*t,rr);}}stamp(x,y,rr);last=[x,y];}
+  const norm=e=>{const r=fog.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];};
+  let rubT=0,rubP=null;
+  fog.addEventListener('pointerdown',e=>{startAudio();fog.setPointerCapture(e.pointerId);last=null;const p=norm(e);wipeTo(...p);rubP=p;rubT=performance.now();rubSound(0,true);hint.style.opacity=0;});
+  fog.addEventListener('pointermove',e=>{if(!fog.hasPointerCapture(e.pointerId))return;for(const c of (e.getCoalescedEvents?.()||[e]))wipeTo(...norm(c));
+    const p=norm(e),t=performance.now();if(rubP){const dt=Math.max(.008,(t-rubT)/1000);rubSound(Math.hypot(p[0]-rubP[0],p[1]-rubP[1])/dt,false);}rubP=p;rubT=t;});
+  fog.addEventListener('pointerup',()=>last=null);fog.addEventListener('pointercancel',()=>last=null);
+  addEventListener('keydown',e=>{if(e.key==='w'||e.key==='W'){on=!on;fog.classList.toggle('off',!on);}});
+  setTimeout(()=>{hint.style.opacity=0;},9000);
+
+  // Phones: the same wipe protocol as the main site (src/wipe.js). This page answers to one
+  // screen id (?screen=plaza by default, so it can stand in for Circular LED 1).
+  const screenId=new URLSearchParams(location.search).get('screen')||'plaza';
+  function remoteStroke(m){
+    if(!m||m.type!=='wipe'||m.screen!==screenId||!Array.isArray(m.points))return;
+    const rr=Math.min(.2,Math.max(.02,+m.radius||.07));const keep=last;last=null;
+    for(const p of m.points.slice(0,64)){const x=+(p&&p[0]),y=+(p&&p[1]);if(isFinite(x)&&isFinite(y))wipeTo(x,y,rr);}
+    last=keep;hint.style.opacity=0;rubSound(1.4,true);
+  }
+  try{const bc=new BroadcastChannel('hyperbolic-wipe');bc.onmessage=e=>remoteStroke(e.data);}catch(e){}
+  let retry=0;
+  (function open(){
+    let ws;try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?room=node');}catch(e){return;}
+    ws.onopen=()=>{retry=0;};
+    ws.onmessage=e=>{try{remoteStroke(JSON.parse(e.data));}catch(err){}};
+    ws.onclose=()=>setTimeout(open,Math.min(8000,500*2**retry++));
+  })();
+
+  // ---------- sound ----------
+  // Browsers only allow audio after a gesture, so the first touch or wipe starts it.
+  // Variants with their own soundtrack (#snd) get it switched on; the rest get rain,
+  // distant carol bells and a foghorn. Every wipe adds a glass squeak and the scene's own cue (WIPE_CUE).
+  const own=document.getElementById('snd');
+  let ac=null,master=null,swishG=null,swishBP=null,ambientG=null,lastBell=0,lastRub=0,muted=false;
+  function bell(f,t0,g,dec,dest){
+    for(const [m,a] of [[1,1],[2,.5],[2.76,.3],[5.4,.12]]){if(f*m>14000)continue;
+      const o=ac.createOscillator(),e=ac.createGain();o.frequency.value=f*m;
+      e.gain.setValueAtTime(0,t0);e.gain.linearRampToValueAtTime(g*a,t0+.006);e.gain.exponentialRampToValueAtTime(1e-4,t0+dec/(m*.6+.4));
+      o.connect(e);e.connect(dest);o.start(t0);o.stop(t0+dec+.1);}
+  }
+  function noiseBuffer(sec,smooth){const b=ac.createBuffer(1,ac.sampleRate*sec,ac.sampleRate),d=b.getChannelData(0);let l=0;
+    for(let i=0;i<d.length;i++){l=smooth*l+(1-smooth)*(Math.random()*2-1);d[i]=smooth?l*5:Math.random()*2-1;}return b;}
+  function startAmbient(){
+    ambientG=ac.createGain();ambientG.gain.value=1;ambientG.connect(master);
+    const rain=ac.createBufferSource();rain.buffer=noiseBuffer(4,.96);rain.loop=true;
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;const rg=ac.createGain();rg.gain.value=.13;
+    rain.connect(lp).connect(rg).connect(ambientG);rain.start();
+    const win=ac.createBiquadFilter();win.type='lowpass';win.frequency.value=1400;const wg=ac.createGain();wg.gain.value=.05;win.connect(wg).connect(ambientG);
+    const N={C:261.63,D:293.66,E:329.63,F:349.23,G:392,A:440,B:493.88,c:523.25,d:587.33,e:659.25,f:698.46};
+    const carol='G3A1G2E6G3A1G2E6d4d2B6c4c2G6A4A2c3B1A2G3A1G2E6'.match(/[A-Ga-f]\d+/g).map(x=>[N[x[0]],+x.slice(1)]);
+    let next=ac.currentTime+3,horn=ac.currentTime+12;
+    setInterval(()=>{const now=ac.currentTime;
+      if(now>next-1){let t=next;for(const [f,d] of carol){bell(f*2,t,.9,2.2,win);t+=d*.34;}next=t+16+Math.random()*10;}
+      if(now>horn){for(const [f,o,dur] of [[146,0,2.2],[110,2.3,2.6]]){const s=ac.createOscillator(),l=ac.createBiquadFilter(),g=ac.createGain();
+        s.type='sawtooth';s.frequency.value=f;l.type='lowpass';l.frequency.value=320;
+        g.gain.setValueAtTime(0,now+o);g.gain.linearRampToValueAtTime(.16,now+o+.25);g.gain.setValueAtTime(.16,now+o+dur-.4);g.gain.linearRampToValueAtTime(0,now+o+dur);
+        s.connect(l).connect(g).connect(ambientG);s.start(now+o);s.stop(now+o+dur+.1);}horn=now+30+Math.random()*15;}
+    },500);
+  }
+  function startAudio(){
+    if(ac){if(ac.state!=='running')ac.resume();return;}
+    try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
+    master=ac.createGain();master.gain.value=.9;master.connect(ac.destination);
+    const src=ac.createBufferSource();src.buffer=noiseBuffer(2,0);src.loop=true;
+    swishBP=ac.createBiquadFilter();swishBP.type='bandpass';swishBP.frequency.value=2200;swishBP.Q.value=2.2;
+    swishG=ac.createGain();swishG.gain.value=0;src.connect(swishBP).connect(swishG).connect(master);src.start();
+    if(own){if(own.textContent.trim()==='On')own.click();}else startAmbient();
+  }
+  // Each scene answers a new wipe with its own sound (set per page as window.WIPE_CUE).
+  const CUE=window.WIPE_CUE||'sleigh';let sleighBuf=null,carolStep=0;
+  const PENTA=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.5];
+  const CAROL=[392,440,392,329.63,392,440,392,329.63,587.33,587.33,493.88,523.25,523.25,392,440,440,523.25,493.88,440,392,440,392,329.63,440,440,523.25,493.88,440,392,440,392,329.63,587.33,587.33,698.46,587.33,493.88,523.25,659.25,523.25,392,329.63,392,349.23,293.66,261.63];
+  function sleigh(){ // same synthesis as the site's audio.js
+    if(!sleighBuf){const r=ac.sampleRate;sleighBuf=ac.createBuffer(1,Math.ceil(r*1.55),r);const s=sleighBuf.getChannelData(0);
+      const modes=[[1,.47,.14],[1.49,.26,.083],[2.18,.18,.052],[2.82,.09,.029]];
+      const strikes=[[0,1640,.035],[.034,2110,.024],[.089,1815,.031],[.146,2400,.022],[.38,1720,.031],[.418,2020,.025],[.49,2230,.02],[.572,1575,.025],[.659,2060,.012]];
+      for(const [off,pitch,amp] of strikes){const st=Math.round(off*r);for(const [ratio,g,dec] of modes){const step=2*Math.PI*pitch*ratio/r,span=Math.min(s.length-st,Math.ceil(r*dec*6));
+        for(let i=0;i<span;i++){const t=i/r;s[st+i]+=amp*g*Math.min(1,t/.002)*Math.exp(-t/dec)*Math.sin(i*step);}}}}
+    const src=ac.createBufferSource();src.buffer=sleighBuf;src.playbackRate.value=.9+Math.random()*.2;const g=ac.createGain();g.gain.value=1.6;src.connect(g).connect(master);src.start();
+  }
+  function drop(f0,f1,gain){const now=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='sine';
+    o.frequency.setValueAtTime(f0,now);o.frequency.exponentialRampToValueAtTime(f1,now+.05);
+    g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(gain,now+.004);g.gain.exponentialRampToValueAtTime(1e-4,now+.16);
+    o.connect(g).connect(master);o.start(now);o.stop(now+.2);}
+  function swoosh(){const now=ac.currentTime,src=ac.createBufferSource();src.buffer=noiseBuffer(1,0);
+    const bp=ac.createBiquadFilter();bp.type='bandpass';bp.Q.value=3;bp.frequency.setValueAtTime(3400,now);bp.frequency.exponentialRampToValueAtTime(1100,now+.35);
+    const g=ac.createGain();g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(.35,now+.03);g.gain.exponentialRampToValueAtTime(1e-4,now+.4);
+    src.connect(bp).connect(g).connect(master);src.start(now);src.stop(now+.45);}
+  function muffled(f,gain,dec){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1200;lp.connect(master);bell(f,ac.currentTime+.01,gain,dec,lp);}
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  const CUES={
+    sleigh:{gap:3500,play(){sleigh();}},
+    crystal:{gap:900,play(){bell(pick(PENTA)*2,ac.currentTime+.01,.22,2.2,master);}},
+    snow:{gap:1400,play(){muffled(pick(PENTA.slice(0,5)),.35,1.6);}},
+    puddle:{gap:250,play(){const f=380+Math.random()*260;drop(f,f*1.9,.42);}},
+    cablecar:{gap:3000,play(){const t=ac.currentTime+.01;bell(1180,t,.5,1,master);bell(1180,t+.2,.45,1.1,master);}},
+    buoy:{gap:2600,play(){bell(330,ac.currentTime+.01,.45,3,master);}},
+    chimes:{gap:2000,play(){const t=ac.currentTime+.01;const ns=[1174.66,1318.5,1567.98,1760,2093];for(let i=0;i<2+Math.floor(Math.random()*2);i++)bell(pick(ns),t+i*(.18+Math.random()*.16),.2,2.2,master);}},
+    carol:{gap:350,play(){bell(CAROL[carolStep%CAROL.length]*2,ac.currentTime+.01,.4,1.4,master);carolStep++;}},
+    skate:{gap:1800,play(){swoosh();setTimeout(()=>{if(Math.random()<.5)sleigh();},120);}},
+    station:{gap:4000,play(){const t=ac.currentTime+.01;bell(659.25,t,.35,1.4,master);bell(523.25,t+.38,.35,1.8,master);}}
+  };
+  function wipeCue(){const c=CUES[CUE]||CUES.sleigh;if(performance.now()-lastBell<c.gap)return;lastBell=performance.now();c.play();}
+  // speed: normalized distance per second of the current stroke
+  function rubSound(speed,starting){
+    if(!ac||ac.state!=='running')return;const now=ac.currentTime;lastRub=performance.now();
+    const v=Math.min(1,speed/2.5);
+    swishG.gain.setTargetAtTime(muted?0:.05+.3*v,now,.03);
+    swishBP.frequency.setTargetAtTime(1700+2600*v,now,.05);
+    if(starting&&!muted)wipeCue();
+  }
+  if(!own)addEventListener('keydown',e=>{if((e.key==='s'||e.key==='S')&&ac){muted=!muted;master.gain.setTargetAtTime(muted?0:.9,ac.currentTime,.05);}});
+  let prev=performance.now(),acc=0;
+  (function tick(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
+    if(level<FOG){level=Math.min(FOG,level+dt/4);dirty=true;}
+    for(let k=0;k<clear.length;k++){if(clear[k]<=0)continue;age[k]+=dt;if(age[k]>DELAY){clear[k]=Math.max(0,clear[k]-dt/REFOG);}dirty=true;}
+    if(ac&&swishG&&performance.now()-lastRub>90)swishG.gain.setTargetAtTime(0,ac.currentTime,.06);
+    acc+=dt;
+    if(dirty&&acc>1/20&&!busy){acc=0;dirty=false;busy=true;
+      const d=img.data;for(let k=0;k<clear.length;k++){d[k*4]=d[k*4+1]=d[k*4+2]=255;d[k*4+3]=255*level*(1-clear[k]);}
+      mx.putImageData(img,0,0);
+      // data: URLs are allowed everywhere artifacts are shown (blob: may not be).
+      const u='url('+mc.toDataURL('image/png')+')';fog.style.webkitMaskImage=fog.style.maskImage=u;busy=false;}
+    requestAnimationFrame(tick);})(prev);
+}
+}
+</script>
+
+</body>
+</html>
