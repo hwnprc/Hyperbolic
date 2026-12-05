@@ -4,7 +4,9 @@
 
 Team Hyperbolic · Rae Jin and Haewon Park
 
-Christmas in the Bay Area comes with raindrops. What could be more romantic? We’re bringing a rainy Christmas evening to NODE. From inside an empty glass house, watch a carousel turn, people pass glowing storefronts, and strings of lights shimmer through the glass roof. The plaza takes its cues from the holiday boardwalk at San Francisco’s Pier 39.
+Christmas in the Bay Area comes with raindrops. What could be more romantic? We’re bringing a rainy Christmas evening to NODE. From inside an empty glass house, watch a carousel turn, people pass glowing storefronts, and fairy-lit coastal evergreen branches sway above a rain-streaked glass roof. The plaza takes its cues from the holiday boardwalk at San Francisco’s Pier 39.
+
+![Three-screen camera wall showing the Plaza window, Arcade window, and Glass roof](docs/camera-wall.png)
 
 ## View the installation
 
@@ -14,13 +16,21 @@ The live site opens on the brief. Choose **Open camera screens** to start the th
 | --- | --- | --- | --- |
 | Circular LED 1 | [Plaza window](https://hyperbolic-node.pages.dev/?screen=plaza) | 1,920 × 1,904 | Turning carousel, wreaths, and people crossing the wet boardwalk |
 | Circular LED 2 | [Arcade window](https://hyperbolic-node.pages.dev/?screen=arcade) | 1,920 × 1,904 | Tall Christmas tree, gift boxes, and warm storefronts |
-| Ceiling LED | [Glass roof](https://hyperbolic-node.pages.dev/?screen=roof) | 3,840 × 1,560 | Two slopes of the glass roof under strings of lights and a blue-hour sky |
+| Ceiling LED | [Glass roof](https://hyperbolic-node.pages.dev/?screen=roof) | 3,840 × 1,560 | Two slopes of the glass roof framed by fairy-lit evergreen boughs under a rainy blue-hour sky |
+
+### Individual screen previews
+
+| Plaza window (Circular LED 1) | Arcade window (Circular LED 2) |
+| :---: | :---: |
+| ![Plaza window](docs/plaza-window.png) | ![Arcade window](docs/arcade-window.png) |
+
+![Glass roof (Ceiling LED)](docs/glass-roof.png)
 
 The browser previews fit their viewports while preserving the target aspect ratios. The exhibition calls for three synchronized pre-rendered videos at the delivery sizes above. [NODE test cards](PRD.md#one-scene-three-views) · [Playback and export notes](PRD.md#playback-and-acceptance)
 
 ## Scene and camera code
 
-- The plaza layout, pedestrian paths, outdoor rain, and blue-hour lighting live in [plaza.js](src/plaza.js). The procedural carousel, storefronts, gifts, and wreaths live in [harbor.js](src/harbor.js).
+- The plaza layout, pedestrian paths, outdoor rain, and drifting blue-hour cloud sky live in [plaza.js](src/plaza.js). The overhanging roof canopy, botanical evergreen trees, and garlands live in [foliage.js](src/foliage.js). The procedural carousel, storefronts, gifts, and wreaths live in [harbor.js](src/harbor.js).
 - The fixed camera poses and depth-dependent projection live in [cameras.js](src/cameras.js). The projection enlarges distant geometry in the view while the nearby glass stays in place. The three feeds share a clock and scene. [Viewer render loop](src/viewer.js)
 - The looping rain-on-glass mix and occasional synthesized sleigh-bell strikes live in [audio.js](src/audio.js).
 
