@@ -67,7 +67,7 @@ const windowRain = {
   fieldUnit: 2.05, dropSize: [.79, 1], runoff: .31, bend: .52
 };
 const roofRain = {
-  fieldUnit: 1.25, dropSize: [.17, .56], runoff: .22, bend: .075, smallDrops: true
+  fieldUnit: 1.25, dropSize: [.51, 1.68], runoff: .22, bend: .075, smallDrops: true
 };
 
 export function glassHouse(scene, rain) {
