@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rainy Christmas — Snowfall, cinematic depth</title>
+<style>
+/* VOICE: slow, tender, cinematic; a cold wet night where warm light quietly wins
+   IDEA: a long lens watching the crowd through heavy wet snow; every flake is a tiny hyperbolic world turned upside down
+   PICTURE: a nearly flat Christmas street (hyperbolic only at the rim), couples, kids and umbrellas drifting past the tree; huge soft bokeh flakes in front, sharp lens-drops mid-air, far glints
+   COLOUR and TYPE: teal-navy shadows, amber/gold bloom, ornament red, pine green, warm-rimmed drops; Inter for the tiny control panel
+   LAYOUT: a perfect circle centred on black, controls hidden behind H */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:block}
+.ui{position:fixed;left:16px;bottom:16px;background:rgba(10,14,26,.72);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;display:grid;gap:6px;backdrop-filter:blur(8px)}
+.ui.hide{display:none}.ui{transition:opacity .4s}
+.ui label{display:flex;justify-content:space-between;gap:12px;align-items:center;color:rgba(255,255,255,.75)}
+.ui input[type=range]{width:140px;accent-color:#e8b65a}
+.ui small{color:rgba(255,255,255,.5)}
+</style>
+<canvas id="c" aria-label="원형 화면 안의 비 오는 크리스마스 거리. 우산을 쓴 연인, 아이, 사람들이 트리 앞을 지나가고, 눈송이처럼 천천히 내리는 물방울마다 거리가 거꾸로, 쌍곡적으로 비친다."></canvas>
+<div class="ui" id="ui">
+  <label>hyperbolic <input id="hyp" type="range" min="0" max="1" step=".01" value=".85"></label>
+  <label>물방울 양 <input id="drp" type="range" min="0" max="1" step=".01" value=".7"></label>
+  <label>떨어지는 속도 <input id="spd" type="range" min="0" max="2" step=".01" value=".6"></label>
+  <label>사람 <input id="ppl" type="range" min="10" max="80" step="1" value="54"></label>
+  <label>전체 뒤집기 <input id="flip" type="checkbox"></label>
+  <small>H: 패널 숨기기 · F: 전체화면</small>
+</div>
+
+<script id="fs" type="x-shader/x-fragment">
+uniform vec2 R; uniform float T; uniform float TF; uniform float H; uniform float F;
+uniform float DEN;
+uniform sampler2D S;
+float atanh_(float x){return .5*log((1.+x)/(1.-x));}
+float tanh_(float x){float e=exp(2.*clamp(x,-9.,9.));return (e-1.)/(e+1.);}
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+/* disk -> plane: flat in the middle, hyperbolic (Poincare) only toward the rim */
+vec2 toU(vec2 p){
+  float r=length(p);if(r<1e-4)return p;
+  float k=mix(1.,atanh_(min(r,.997))/r,H*smoothstep(.3,1.,r));
+  return p*k;
+}
+/* plane coordinate -> street texture uv (long-lens framing on the crowd) */
+vec2 suv(vec2 q){
+  if(F>.5)q=-q;
+  /* asymmetric soft framing: more sky for the tree above, never reaching the texture floor below */
+  float v=q.y>0.?.41+.53*tanh_(q.y*.5/.53):.41+.39*tanh_(q.y*.5/.39);
+  return vec2(.5+q.x*.25,v);
+}
+vec3 street(vec2 q,float b){
+  vec2 uv=suv(q);
+  return texture2D(S,vec2(uv.x,clamp(uv.y,.002,.998)),b).rgb;
+}
+/* one layer of slowly falling, swaying flakes in plane coords.
+   returns (local xy / radius, normalised distance, hit) */
+vec4 layer(vec2 u,float sc,float sp,float sd,float rmin,float rmax,float dens,float sway,out vec2 cu,out float ru,out float hh){
+  vec2 q=u*sc;
+  q.x+=sin(T*.11+sd)*.7+TF*.06;                 /* slow wind drift for the whole layer */
+  float colm=floor(q.x);
+  float fall=TF*sp*(.6+.8*hs(vec2(colm,sd)));   /* every column falls at its own pace */
+  q.y+=fall;
+  vec2 id=floor(q);
+  float h=hs(id+sd);hh=h;
+  cu=vec2(0.);ru=0.;
+  if(h>dens)return vec4(0.);
+  float rr=mix(rmin,rmax,hs(id+sd+11.3));
+  float m=.5-rr;
+  vec2 off=(vec2(hs(id+sd+3.1),hs(id+sd+7.7))-.5)*m*.55;
+  off.x+=sin(T*(.45+.5*h)+h*40.)*m*sway;         /* snowflake sway */
+  off.y+=cos(T*(.4+.5*h)+h*23.)*m*.15;
+  vec2 v=fract(q)-.5-off;
+  cu=(id+.5+off-vec2(sin(T*.11+sd)*.7+TF*.06,fall))/sc;
+  ru=rr/sc;
+  return vec4(v/rr,length(v)/rr,1.);
+}
+/* warm light reaching a drop from direction n (the shops and bulbs around it) */
+vec3 envLight(vec2 cu,vec2 n,float ru){
+  vec3 a=street(cu+n*(.25+ru*3.),5.5);
+  vec3 bl=street(cu+vec2(0.,-.45),6.5);          /* shopfronts below: always warm */
+  return a*1.6+bl*vec3(1.6,1.05,.55)*max(0.,-n.y)*1.6;
+}
+/* sharp lens: inverted street, strongly hyperbolic inside */
+vec3 sharpDrop(vec3 col,vec4 d,vec2 cu,float ru,float aa,float strength){
+  float L=d.z;
+  if(d.w<.5||L>1.+aa)return col;
+  float lod=smoothstep(.55,.2,aa);               /* fade drops that shrink below a few pixels */
+  vec2 n=d.xy/max(L,1e-4);
+  float Lc=min(L,1.);
+  float rho=atanh_(Lc*.988)*strength;            /* rim of the drop holds a whole half-plane */
+  vec3 o=street(cu-n*rho*(.35+ru*4.),0.)*1.25;
+  o*=.55+.45*smoothstep(1.,.45,Lc);
+  vec3 nn=vec3(d.xy,sqrt(max(0.,1.-Lc*Lc)));
+  o+=pow(max(0.,dot(nn,normalize(vec3(-.35,.6,.72)))),40.)*vec3(1.,.95,.85)*.9;
+  vec3 env=envLight(cu,n,ru);
+  float rim=smoothstep(.62,1.,Lc);
+  o+=env*vec3(1.1,.85,.6)*rim*rim*.8;
+  o+=vec3(1.,.58,.22)*pow(rim,2.5)*smoothstep(.1,-.9,n.y)*.55;   /* amber shop light on the lower rim */
+  o+=vec3(.45,.6,.9)*.08*rim*smoothstep(-.2,.9,n.y);              /* cool sky on the upper rim */
+  float a=smoothstep(1.+aa,1.-aa,L)*lod;
+  return mix(col,o,a);
+}
+/* near flake: defocused bokeh disc that still shows the inverted street */
+vec3 bokeh(vec3 col,vec4 d,vec2 cu,float ru,float soft,float h){
+  float L=d.z;
+  if(d.w<.5||L>1.15)return col;
+  vec2 n=d.xy/max(L,1e-4);
+  float rho=atanh_(min(L,.95)*.95)*.9;
+  vec3 o=street(cu-n*rho*(.3+ru*2.5),3.2)*1.35;
+  vec3 env=envLight(cu,n,ru);
+  float ring=smoothstep(.55,.92,L)*smoothstep(1.12,.9,L);
+  o+=env*ring*.55+vec3(1.,.7,.35)*ring*.06;
+  o=mix(o,vec3(.8,.84,.92)*(.18+luma(o)),.22);   /* frosted, snow-like body */
+  float a=smoothstep(1.1,1.-soft,L)*(.5+.2*h);
+  return mix(col,o,a)+env*ring*.12;
+}
+/* far flake: a tiny glint lit by whatever light is nearby */
+vec3 glint(vec3 col,vec4 d,vec2 cu,float ru,float aa,float h){
+  float L=d.z;
+  if(d.w<.5||L>1.+aa*2.)return col;
+  vec3 c=street(cu+vec2(0.,-.2),5.)*2.2+vec3(.35,.38,.45);
+  float tw=.65+.35*sin(T*2.3+h*60.);
+  float a=smoothstep(1.+aa,0.,L)*tw*smoothstep(1.4,.6,aa);
+  return col+c*a*.75;
+}
+void main(){
+  float s=min(R.x,R.y);
+  vec2 p=(gl_FragCoord.xy-.5*R)/(.5*s);
+  float r=length(p);
+  float px=1./(.5*s);
+  if(r>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+  vec2 u=toU(p);
+  float k=length(toU(p+vec2(px,0.))-u)/px;        /* local stretch of the plane */
+  float pu=px*k;                                  /* one screen pixel in plane units */
+  vec3 col=street(u,0.)*.78;
+  /* amber bloom around every light (thresholded so only lights glow) */
+  vec3 b1=street(u,3.5),b2=street(u,6.);
+  vec3 glow=max(b1-.32,0.)*.9+max(b2-.22,0.)*1.1;
+  col+=glow*vec3(1.2,.78,.42);
+  col=mix(col,col*.6+vec3(.03,.045,.08),smoothstep(.6,1.,r)*.5*H);
+  vec2 cu;float ru;vec4 d;float h;
+  /* far glints */
+  d=layer(u,30.,2.4,2.3,.05,.1,DEN*.8,.75,cu,ru,h);   col=glint(col,d,cu,ru,pu/max(ru,1e-5),h);
+  /* far-mid small sharp lenses */
+  d=layer(u,14.,2.,4.9,.1,.2,DEN*.6,.75,cu,ru,h);   col=sharpDrop(col,d,cu,ru,1.2*pu/max(ru,1e-5),.45);
+  /* mid hero lenses: crisp, strongly hyperbolic */
+  d=layer(u,7.5,2.,8.1,.13,.25,DEN*.5,.7,cu,ru,h); col=sharpDrop(col,d,cu,ru,1.2*pu/max(ru,1e-5),.55);
+  d=layer(u,4.2,1.6,11.7,.12,.22,DEN*.4,.7,cu,ru,h);col=sharpDrop(col,d,cu,ru,1.3*pu/max(ru,1e-5),.6);
+  /* near defocused flakes */
+  d=layer(u,1.8,1.15,15.3,.16,.28,DEN*.55,.65,cu,ru,h);col=bokeh(col,d,cu,ru,.45,h);
+  /* ---------- grade ---------- */
+  float l=luma(col);
+  col=mix(col,col*vec3(.82,.98,1.18)+vec3(0.,.008,.02),smoothstep(.35,0.,l)*.7); /* teal-navy shadows */
+  col*=mix(vec3(1.),vec3(1.12,1.,.8),smoothstep(.05,.45,l)*smoothstep(1.2,.3,l)); /* warmer midtones */
+  col=max(col,0.);
+  col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);                              /* filmic */
+  col=pow(col,vec3(.96));
+  col+=vec3(.55,.62,.8)*smoothstep(.978,1.,r)*.12;
+  col*=1.-.38*smoothstep(.55,1.,r);
+  col+=(hs(gl_FragCoord.xy+fract(T*7.)*91.)-.5)*.025;                             /* grain */
+  gl_FragColor=vec4(clamp(col,0.,1.),1.);
+}
+</script>
+
+<script>
+{
+/* ---------- street painted on a 2D canvas ---------- */
+const SW=2048,SH=1024,HZ=560;
+const st=document.createElement('canvas');st.width=SW;st.height=SH;const g=st.getContext('2d');
+const bg=document.createElement('canvas');bg.width=SW;bg.height=SH;const b=bg.getContext('2d');
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const WARM=['#ffcf73','#ffb347','#fff1c9','#ff6b4a','#7dffa6','#8fb8ff'];
+const bulbs=[];
+
+function paintStatic(){
+  const sky=b.createLinearGradient(0,0,0,HZ);
+  sky.addColorStop(0,'#04060d');sky.addColorStop(.7,'#121829');sky.addColorStop(1,'#2a2430');
+  b.fillStyle=sky;b.fillRect(0,0,SW,HZ);
+  let x=0;const blds=[];
+  while(x<SW){let w=120+rnd()*170;if(SW-x-w<120)w=SW-x;blds.push([x,w]);x+=w;}
+  for(const [bx,bw] of blds){
+    const top=60+rnd()*200;
+    const shade=13+rnd()*12;
+    b.fillStyle=`rgb(${shade+3},${shade+3},${shade+12})`;b.fillRect(bx,top,bw,HZ-top);
+    b.fillStyle='rgba(255,220,170,.05)';b.fillRect(bx,top,bw,6);
+    const cols=Math.max(2,Math.floor(bw/48)),rows=Math.floor((HZ-top-140)/60);
+    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+      const wx=bx+12+i*(bw-24)/cols,wy=top+24+j*60,ww=(bw-24)/cols-14;
+      const lit=rnd()<.45;
+      if(lit){
+        const wg=b.createLinearGradient(0,wy,0,wy+40);
+        wg.addColorStop(0,'#ffcf7a');wg.addColorStop(1,'#d98a3a');
+        b.fillStyle=wg;b.globalAlpha=.35+rnd()*.4;b.fillRect(wx,wy,ww,40);b.globalAlpha=1;
+        b.fillStyle='rgba(60,30,10,.35)';b.fillRect(wx+ww/2-1,wy,2,40);
+        if(rnd()<.25){b.fillStyle='#1a3b22';b.beginPath();b.arc(wx+ww/2,wy+20,11,0,7);b.fill();b.strokeStyle='#d33';b.lineWidth=3;b.stroke();}
+      }else{b.fillStyle='#0b0f1c';b.fillRect(wx,wy,ww,40);}
+    }
+    /* glowing shopfront */
+    const c=WARM[Math.floor(rnd()*3)];
+    const sg=b.createLinearGradient(0,HZ-120,0,HZ);sg.addColorStop(0,c+'30');sg.addColorStop(.6,c+'88');sg.addColorStop(1,c+'c8');
+    b.fillStyle=sg;b.fillRect(bx+10,HZ-120,bw-20,114);
+    b.fillStyle='rgba(0,0,0,.32)';for(let k=bx+10;k<bx+bw-10;k+=38)b.fillRect(k,HZ-120,3,114);
+    b.fillStyle=['#a3262a','#1f5a3a','#2a2f6b','#6a1c2c'][Math.floor(rnd()*4)];b.fillRect(bx+6,HZ-140,bw-12,22);
+    b.fillStyle='rgba(255,230,180,.5)';for(let k=bx+16;k<bx+bw-16;k+=14)b.fillRect(k,HZ-132,6,3);
+  }
+  /* plaza tree */
+  const tx=1024,tb=HZ+30,th=470;
+  const tg=b.createLinearGradient(0,tb-th,0,tb);tg.addColorStop(0,'#0f3320');tg.addColorStop(1,'#0a2416');
+  b.fillStyle=tg;
+  for(let t=0;t<5;t++){const y0=tb-th+t*th*.17,y1=y0+th*.36,w=60+t*28;b.beginPath();b.moveTo(tx,y0);b.lineTo(tx+w,y1);b.lineTo(tx-w,y1);b.closePath();b.fill();}
+  b.beginPath();b.moveTo(tx,tb-th);b.lineTo(tx+165,tb);b.lineTo(tx-165,tb);b.closePath();b.fill();
+  for(let i=0;i<220;i++){const t=rnd();const y=tb-th+t*th;const w=t*165;bulbs.push([tx+(rnd()*2-1)*w*.9,y,WARM[Math.floor(rnd()*(rnd()<.7?3:6))],2.4+rnd()*2.2,rnd()*6]);}
+  bulbs.push([tx,tb-th-8,'#fff4c2',13,0]);
+  /* string lights */
+  for(let s=0;s<10;s++){
+    const x0=s*SW/10-40,x1=x0+SW/10+80,y0=200+rnd()*80,sag=50+rnd()*40;
+    b.strokeStyle='rgba(20,20,20,.9)';b.lineWidth=2;b.beginPath();
+    for(let k=0;k<=30;k++){const u=k/30;const xx=x0+(x1-x0)*u,yy=y0+Math.sin(u*Math.PI)*sag;k?b.lineTo(xx,yy):b.moveTo(xx,yy);}
+    b.stroke();
+    for(let k=1;k<30;k+=2){const u=k/30;bulbs.push([x0+(x1-x0)*u,y0+Math.sin(u*Math.PI)*sag+5,s%3?'#ffcf73':'#ff6b4a',3.2,rnd()*6]);}
+  }
+  /* wet pavement + mirror of the whole street */
+  const pv=b.createLinearGradient(0,HZ,0,SH);pv.addColorStop(0,'#1d1f2b');pv.addColorStop(.4,'#10162a');pv.addColorStop(1,'#060912');
+  b.fillStyle=pv;b.fillRect(0,HZ,SW,SH-HZ);
+  b.save();b.globalAlpha=.5;b.filter='blur(4px)';b.translate(0,2*HZ);b.scale(1,-1);b.drawImage(bg,0,0,SW,HZ,0,0,SW,HZ);b.restore();
+  /* warm light pools spilling from shopfronts */
+  b.save();b.globalCompositeOperation='lighter';
+  for(const [bx,bw] of blds){
+    const gg=b.createRadialGradient(bx+bw/2,HZ+20,10,bx+bw/2,HZ+20,bw*.9);
+    gg.addColorStop(0,'rgba(255,170,80,.22)');gg.addColorStop(1,'rgba(255,140,60,0)');
+    b.fillStyle=gg;b.fillRect(bx-bw,HZ,bw*3,SH-HZ);
+    for(let k=0;k<4;k++){const sx=bx+20+rnd()*(bw-40);const sl=b.createLinearGradient(0,HZ,0,HZ+250+rnd()*200);
+      sl.addColorStop(0,'rgba(255,190,110,.2)');sl.addColorStop(1,'rgba(255,160,80,0)');b.fillStyle=sl;b.fillRect(sx,HZ,4+rnd()*10,460);}
+  }
+  b.restore();
+  b.fillStyle='rgba(255,255,255,.03)';for(let i=0;i<14;i++){const y=HZ+30+i*i*2.4;b.fillRect(0,y,SW,1.5);}
+}
+paintStatic();
+
+/* ---------- people: groups walking, pausing, looking at the tree ---------- */
+const FOG=[30,34,52];
+function hx(h){const n=parseInt(h.slice(1),16);return [n>>16,(n>>8)&255,n&255];}
+function haze(h,f){const c=hx(h);return `rgb(${c.map((v,i)=>Math.round(v+(FOG[i]-v)*f)).join(',')})`;}
+const COATS=['#2b2f3a','#4a2a22','#1f3328','#6a1e24','#2e2442','#3b3b3b','#6a5232','#22304c','#7a6a58','#8a3a2a'];
+const UMB=['#111318','#b22a2f','#1d3f6e','#e8e4da','#2f5a3a','#d49a2a','#5b2a5e','#c7d7f0','#1a1a1a','#e0603a'];
+const SCARF=['#c23030','#e8c070','#d9c9a0','#2f6a4a','#e07a40'];
+let groups=[];
+function makeGroup(){
+  const z=.26+Math.pow(rnd(),1.25)*.78;
+  const dir=rnd()<.5?-1:1;
+  const kind=rnd();
+  const base=(22+rnd()*48);
+  const gp={x:rnd()*SW,z,dir,base,sp:base,pause:0,pauseT:0,members:[],ph:rnd()*6.28};
+  const f=Math.max(0,Math.min(.6,(.75-z)*.9));
+  const mk=(kid,dx,umb)=>({kid,dx,ph:rnd()*6.28,h:.9+rnd()*.2,coat:haze(COATS[Math.floor(rnd()*COATS.length)],f),
+    umb:umb?haze(umb,f*.8):null,scarf:haze(SCARF[Math.floor(rnd()*SCARF.length)],f),
+    bag:rnd()<.35?haze(WARM[Math.floor(rnd()*3)],f):null,leg:haze('#0b0c10',f),head:haze('#1d1713',f),skin:haze('#c98a62',f+.1),f,tilt0:(rnd()-.5)*.2});
+  const U=()=>UMB[Math.floor(rnd()*UMB.length)];
+  if(kind<.42)gp.members.push(mk(false,0,rnd()<.82?U():null));
+  else if(kind<.68){const shared=rnd()<.5;const u=U();gp.members.push(mk(false,-.17,u),mk(false,.17,shared?null:U()));gp.shared=shared;}
+  else if(kind<.88){gp.members.push(mk(false,0,U()),mk(true,.26*dir,rnd()<.5?U():null));gp.base*=.75;}
+  else{gp.members.push(mk(false,-.3,U()),mk(true,0,null),mk(false,.3,U()));gp.base*=.7;}
+  gp.sp=gp.base;
+  return gp;
+}
+function setCount(n){while(groups.length<n)groups.push(makeGroup());groups.length=n;groups.sort((a,c)=>a.z-c.z);}
+
+function drawPerson(c,gp,m,x,t,refl,Hs){
+  const kid=m.kid,sc=gp.z*(kid?.58:1)*m.h;
+  const foot=HZ+14+(gp.z-.26)*470;
+  const Hh=Hs*sc;
+  const moving=gp.sp/gp.base;
+  const sw=Math.sin(gp.walk*(kid?1.4:1)+m.ph)*moving;
+  const bob=Math.abs(sw)*Hh*.018;
+  c.save();c.translate(x+m.dx*Hs*gp.z,foot-bob);if(refl){c.scale(1,-.85);c.globalAlpha=.3;}
+  c.lineCap='round';c.lineJoin='round';
+  const dir=gp.dir,look=gp.pause>.5;
+  /* legs */
+  c.strokeStyle=m.leg;c.lineWidth=Hh*.075;
+  c.beginPath();c.moveTo(0,-Hh*.42);c.lineTo(sw*Hh*.14,0);c.moveTo(0,-Hh*.42);c.lineTo(-sw*Hh*.14,0);c.stroke();
+  /* coat */
+  c.fillStyle=m.coat;c.beginPath();
+  c.moveTo(-Hh*.11,-Hh*.78);c.lineTo(Hh*.11,-Hh*.78);c.lineTo(Hh*.16,-Hh*.34);c.lineTo(-Hh*.16,-Hh*.34);c.closePath();c.fill();
+  /* warm rim light from the shops */
+  c.strokeStyle=`rgba(255,180,100,${.45*(1-m.f)})`;c.lineWidth=Hh*.016;c.beginPath();c.moveTo(Hh*.11*dir,-Hh*.78);c.lineTo(Hh*.16*dir,-Hh*.34);c.stroke();
+  /* swinging arm */
+  c.strokeStyle=m.coat;c.lineWidth=Hh*.06;c.beginPath();c.moveTo(-dir*Hh*.09,-Hh*.74);c.lineTo(-dir*Hh*.09-sw*Hh*.1,-Hh*.46);c.stroke();
+  /* head: tilts up toward the tree when pausing */
+  const hy=-Hh*.865-(look?Hh*.01:0),hxo=look?-dir*Hh*.01:0;
+  c.fillStyle=m.head;c.beginPath();c.arc(hxo,hy,Hh*.075,0,7);c.fill();
+  /* warm-lit face */
+  const fd=look?0:dir;
+  c.fillStyle=m.skin;c.globalAlpha*=look?.55:.9;
+  c.beginPath();c.ellipse(hxo+fd*Hh*.035,hy+Hh*.012,Hh*.04,Hh*.05,0,0,7);c.fill();
+  c.globalAlpha=refl?.3:1;
+  c.fillStyle=`rgba(255,200,130,${.35*(1-m.f)})`;c.beginPath();c.arc(hxo+fd*Hh*.05,hy+Hh*.025,Hh*.025,0,7);c.fill();
+  if(kid){c.fillStyle=m.scarf;c.beginPath();c.arc(hxo,hy-Hh*.05,Hh*.05,Math.PI,0);c.fill();c.beginPath();c.arc(hxo,hy-Hh*.11,Hh*.022,0,7);c.fill();}
+  c.fillStyle=m.scarf;c.fillRect(-Hh*.085,-Hh*.8,Hh*.17,Hh*.04);
+  if(m.bag){c.fillStyle=m.bag;c.globalAlpha*=.9;c.fillRect(-dir*Hh*.2-Hh*.06,-Hh*.5,Hh*.12,Hh*.13);c.globalAlpha=refl?.3:1;}
+  /* umbrella: leans into the walk, sways, tips back when looking up */
+  let umb=m.umb,ur=Hh*.36,ux=dir*Hh*.03;
+  if(gp.shared&&m===gp.members[0]){umb=m.umb;ur=Hh*.5;ux=Hs*gp.z*.17;}
+  if(umb){
+    const tilt=m.tilt0+dir*.16*moving+Math.sin(t*1.3+m.ph)*.07+(look?-dir*.32:0);
+    c.save();c.translate(dir*Hh*.07,-Hh*.62);c.rotate(tilt);
+    const uy=-Hh*.42;const ox=ux-dir*Hh*.07;
+    c.strokeStyle=m.leg;c.lineWidth=Hh*.012;c.beginPath();c.moveTo(ox,uy);c.lineTo(0,0);c.stroke();
+    c.fillStyle=umb;c.beginPath();c.ellipse(ox,uy,ur,ur*.55,0,Math.PI,0);
+    for(let k=4;k>=-4;k-=2)c.quadraticCurveTo(ox+(k+1)*ur*.25,uy-ur*.06,ox+k*ur*.25,uy);
+    c.closePath();c.fill();
+    c.strokeStyle='rgba(255,255,255,.12)';c.lineWidth=Hh*.008;
+    for(let k=-2;k<=2;k++){c.beginPath();c.moveTo(ox,uy-ur*.55);c.quadraticCurveTo(ox+k*ur*.25,uy-ur*.3,ox+k*ur*.42,uy);c.stroke();}
+    /* warm sheen + wet rim catching the shop light */
+    c.fillStyle=`rgba(255,195,120,${.22*(1-m.f*.7)})`;c.beginPath();c.ellipse(ox-dir*ur*.3,uy-ur*.32,ur*.32,ur*.12,-.3*dir,0,7);c.fill();
+    c.strokeStyle=`rgba(255,200,140,${.35*(1-m.f)})`;c.lineWidth=Hh*.01;c.beginPath();c.ellipse(ox,uy,ur,ur*.55,0,Math.PI*1.05,Math.PI*1.6);c.stroke();
+    c.fillStyle=m.leg;c.beginPath();c.arc(ox,uy-ur*.56,Hh*.012,0,7);c.fill();
+    c.restore();
+  }
+  c.restore();
+}
+
+/* ---------- per-frame street ---------- */
+const flakes=Array.from({length:520},()=>[rnd()*SW,rnd()*SH,.4+rnd(),rnd()*6.28]);
+const splashes=[];
+const TREE=1024;
+function paintFrame(t,dt){
+  g.drawImage(bg,0,0);
+  g.globalCompositeOperation='lighter';
+  for(const [x,y,c,r,ph] of bulbs){
+    const tw=.6+.4*Math.sin(t*2.+ph);
+    g.globalAlpha=.14*tw;g.fillStyle=c;g.beginPath();g.arc(x,y,r*5,0,7);g.fill();
+    g.globalAlpha=.95*tw;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+    if(y<HZ){g.globalAlpha=.12*tw;g.beginPath();g.ellipse(x,2*HZ-y+30,r*2,r*8,0,0,7);g.fill();}
+  }
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';
+  for(const gp of groups){
+    /* occasionally stop to look at the tree, then walk on */
+    const nearTree=Math.abs(((gp.x-TREE+SW*1.5)%SW)-SW/2)<520;
+    if(gp.pause<=0&&nearTree&&dt>0&&Math.random()<dt*.035){gp.pause=1;gp.pauseT=3+Math.random()*5;}
+    if(gp.pause>0){gp.pauseT-=dt;if(gp.pauseT<=0)gp.pause=0;}
+    const target=gp.pause>0?0:gp.base;
+    gp.sp+=(target-gp.sp)*Math.min(1,dt*1.6);
+    gp.x=(gp.x+gp.sp*gp.z*gp.dir*dt+SW)%SW;
+    gp.walk=(gp.walk||0)+dt*gp.sp*.11;
+  }
+  const Hs=225;
+  for(const refl of [true,false])
+  for(const gp of groups){
+    for(const off of [0,-SW,SW]){const x=gp.x+off;if(x<-300||x>SW+300)continue;
+      for(const m of gp.members)drawPerson(g,gp,m,x,t,refl,Hs);}
+  }
+  /* sleet: heavy wet flakes in the street itself */
+  g.fillStyle='rgba(215,225,245,.5)';g.beginPath();
+  for(const f of flakes){f[1]+=dt*(70+90*f[2]);f[0]+=dt*(14+Math.sin(t*.9+f[3])*28);
+    if(f[1]>SH){if(Math.random()<.35)splashes.push([f[0],HZ+20+Math.random()*(SH-HZ-20),0]);f[1]=-10;f[0]=Math.random()*SW;}
+    const xx=((f[0]%SW)+SW)%SW,rr=.8+f[2]*1.4;g.moveTo(xx+rr,f[1]);g.arc(xx,f[1],rr,0,7);}
+  g.fill();
+  g.strokeStyle='rgba(220,210,200,.3)';g.lineWidth=1;
+  for(let i=splashes.length-1;i>=0;i--){const s=splashes[i];s[2]+=dt*2.5;if(s[2]>1){splashes.splice(i,1);continue;}
+    g.globalAlpha=1-s[2];g.beginPath();g.ellipse(s[0]%SW,s[1],2+s[2]*12,1+s[2]*3.5,0,0,7);g.stroke();}
+  g.globalAlpha=1;
+}
+
+/* ---------- WebGL ---------- */
+const cv=document.getElementById('c');
+const gl=cv.getContext('webgl');
+const ui=document.getElementById('ui');
+const hypEl=document.getElementById('hyp'),drpEl=document.getElementById('drp'),pplEl=document.getElementById('ppl'),flipEl=document.getElementById('flip'),spdEl=document.getElementById('spd');
+function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error('ERROR shader: '+gl.getShaderInfoLog(o));return o;}
+const pr=gl.createProgram();
+gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
+gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision highp float;\n'+document.getElementById('fs').textContent));
+gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))console.error('ERROR link: '+gl.getProgramInfoLog(pr));
+gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+const U={};for(const n of ['R','T','TF','H','F','S','DEN'])U[n]=gl.getUniformLocation(pr,n);
+gl.uniform1i(U.S,0);
+
+function resize(){const dpr=Math.min(devicePixelRatio||1,2);const size=Math.min(innerWidth,innerHeight);cv.style.width=cv.style.height=size+'px';cv.width=cv.height=Math.floor(size*dpr);gl.viewport(0,0,cv.width,cv.height);}
+addEventListener('resize',resize);resize();
+
+addEventListener('keydown',e=>{
+  if(e.key==='h'||e.key==='H')ui.classList.toggle('hide');
+  if(e.key==='f'||e.key==='F'){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});}
+});
+let idle;const wake=()=>{ui.style.opacity=1;clearTimeout(idle);idle=setTimeout(()=>ui.style.opacity=0,4000);};addEventListener('pointermove',wake);wake();
+pplEl.addEventListener('input',()=>setCount(+pplEl.value));setCount(+pplEl.value);
+
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(RM){paintFrame(0,0);for(const gp of groups)gp.walk=gp.ph;}
+let last=performance.now(),t0=last,tf=RM?37:0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-t0)/1000;
+  if(!RM)tf+=dt*+spdEl.value;
+  paintFrame(RM?0:t,RM?0:dt);
+  gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,st);gl.generateMipmap(gl.TEXTURE_2D);
+  gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,RM?0:t);gl.uniform1f(U.TF,tf);gl.uniform1f(U.H,+hypEl.value);gl.uniform1f(U.F,flipEl.checked?1:0);
+  gl.uniform1f(U.DEN,+drpEl.value);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+<!-- Wipe the glass: the circle fogs over; rub it (or a visitor's phone at ?wipe) to see outside.
+     Refogs after ~2s, fully in ~10s. W toggles fog. Listens on the site's /ws relay. -->
+<style>
+.wipe-fog{position:fixed;border-radius:50%;touch-action:none;cursor:crosshair;
+  -webkit-backdrop-filter:blur(10px) brightness(1.07) saturate(.7);backdrop-filter:blur(10px) brightness(1.07) saturate(.7);
+  background:radial-gradient(circle at 50% 45%,rgba(186,202,212,.20),rgba(150,170,184,.34));
+  -webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;transition:opacity .6s}
+.wipe-fog.off{opacity:0;pointer-events:none}
+.wipe-hint{position:fixed;left:50%;bottom:max(3vh,14px);transform:translateX(-50%);font:500 13px/1.4 Inter,system-ui,sans-serif;
+  color:rgba(255,248,235,.85);background:rgba(8,12,20,.5);padding:8px 14px;border-radius:999px;pointer-events:none;transition:opacity 1s;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.wipe-fog,.wipe-hint{transition:none}}
+</style>
+<script>
+{
+const canvas=document.querySelector('canvas');
+if(canvas){
+  const fog=document.createElement('div');fog.className='wipe-fog';fog.setAttribute('role','img');
+  fog.setAttribute('aria-label','김 서린 유리. 문지르면 닦여요.');
+  canvas.after(fog);
+  const hint=document.createElement('div');hint.className='wipe-hint';hint.textContent='Rub the glass, or scan the QR code and wipe from your phone · W: fog on/off';
+  document.body.append(hint);
+  const N=192,clear=new Float32Array(N*N),age=new Float32Array(N*N).fill(1e3);
+  const mc=document.createElement('canvas');mc.width=mc.height=N;const mx=mc.getContext('2d');const img=mx.createImageData(N,N);
+  const FOG=.86,DELAY=2.2,REFOG=9;let level=0,on=true,busy=false,last=null,dirty=true;
+  function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
+    Object.assign(fog.style,{left:r.left+(r.width-s)/2+'px',top:r.top+(r.height-s)/2+'px',width:s+'px',height:s+'px'});}
+  addEventListener('resize',place);place();setTimeout(place,300);
+  function stamp(x,y,rr=.075){const r=N*rr,cx=x*N,cy=y*N;
+    for(let j=Math.max(0,cy-r|0);j<=Math.min(N-1,cy+r);j++)for(let i=Math.max(0,cx-r|0);i<=Math.min(N-1,cx+r);i++){
+      const d=Math.hypot(i+.5-cx,j+.5-cy)/r;if(d>=1)continue;const k=j*N+i;clear[k]=Math.min(1,clear[k]+(1-d*d)*.9);age[k]=0;}
+    dirty=true;}
+  function wipeTo(x,y,rr=.075){if(last){const n=Math.ceil(Math.hypot(x-last[0],y-last[1])/(rr*.27));for(let s=1;s<n;s++){const t=s/n;stamp(last[0]+(x-last[0])*t,last[1]+(y-last[1])*t,rr);}}stamp(x,y,rr);last=[x,y];}
+  const norm=e=>{const r=fog.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];};
+  fog.addEventListener('pointerdown',e=>{fog.setPointerCapture(e.pointerId);last=null;wipeTo(...norm(e));hint.style.opacity=0;});
+  fog.addEventListener('pointermove',e=>{if(!fog.hasPointerCapture(e.pointerId))return;for(const c of (e.getCoalescedEvents?.()||[e]))wipeTo(...norm(c));});
+  fog.addEventListener('pointerup',()=>last=null);fog.addEventListener('pointercancel',()=>last=null);
+  addEventListener('keydown',e=>{if(e.key==='w'||e.key==='W'){on=!on;fog.classList.toggle('off',!on);}});
+  setTimeout(()=>{hint.style.opacity=0;},9000);
+
+  // Phones: the same wipe protocol as the main site (src/wipe.js). This page answers to one
+  // screen id (?screen=plaza by default, so it can stand in for Circular LED 1).
+  const screenId=new URLSearchParams(location.search).get('screen')||'plaza';
+  function remoteStroke(m){
+    if(!m||m.type!=='wipe'||m.screen!==screenId||!Array.isArray(m.points))return;
+    const rr=Math.min(.2,Math.max(.02,+m.radius||.07));const keep=last;last=null;
+    for(const p of m.points.slice(0,64)){const x=+(p&&p[0]),y=+(p&&p[1]);if(isFinite(x)&&isFinite(y))wipeTo(x,y,rr);}
+    last=keep;hint.style.opacity=0;
+  }
+  try{const bc=new BroadcastChannel('hyperbolic-wipe');bc.onmessage=e=>remoteStroke(e.data);}catch(e){}
+  let retry=0;
+  (function open(){
+    let ws;try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?room=node');}catch(e){return;}
+    ws.onopen=()=>{retry=0;};
+    ws.onmessage=e=>{try{remoteStroke(JSON.parse(e.data));}catch(err){}};
+    ws.onclose=()=>setTimeout(open,Math.min(8000,500*2**retry++));
+  })();
+  let prev=performance.now(),acc=0;
+  (function tick(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
+    if(level<FOG){level=Math.min(FOG,level+dt/4);dirty=true;}
+    for(let k=0;k<clear.length;k++){if(clear[k]<=0)continue;age[k]+=dt;if(age[k]>DELAY){clear[k]=Math.max(0,clear[k]-dt/REFOG);}dirty=true;}
+    acc+=dt;
+    if(dirty&&acc>1/20&&!busy){acc=0;dirty=false;busy=true;
+      const d=img.data;for(let k=0;k<clear.length;k++){d[k*4]=d[k*4+1]=d[k*4+2]=255;d[k*4+3]=255*level*(1-clear[k]);}
+      mx.putImageData(img,0,0);
+      // data: URLs are allowed everywhere artifacts are shown (blob: may not be).
+      const u='url('+mc.toDataURL('image/png')+')';fog.style.webkitMaskImage=fog.style.maskImage=u;busy=false;}
+    requestAnimationFrame(tick);})(prev);
+}
+}
+</script>
+
+</body>
+</html>
