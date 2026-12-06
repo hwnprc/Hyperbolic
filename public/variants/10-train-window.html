@@ -226,6 +226,7 @@ vec3 plan(vec2 q){
     float lx=mod(X+.7,1.4)-.7;
     float flick=.9+.1*step(.97,hp(vec2(floor(T*8.),floor((X+.7)/1.4))));
     c+=vec3(1.,.62,.26)*.30*flick*exp(-(lx*lx*2.4+pow(ad-.8,2.)*5.));
+    c+=vec3(1.,.82,.36)*.38*flick*exp(-(lx*lx*9.+pow(ad-.8,2.)*14.));   /* the bright yellow heart of each pool */
     c+=vec3(1.,.58,.22)*.15*exp(-pow((ad-1.2)*5.,2.))*(.6+.4*sin(X*9.+hp(vec2(floor(X*3.),sd))*6.));   /* shop glow on the wet stone */
     c+=vec3(.05)*hp(floor(vec2(X*30.,ad*30.)))*.3;
     /* puddles: mirror the warm light, and rings spread where the rain lands */
@@ -246,7 +247,6 @@ vec3 plan(vec2 q){
        k=mix(k,vec3(.88,.8,.62),step(.2,abs(kd.x))+step(.11,abs(kd.y)));c=k;}
      else c+=vec3(1.,.7,.38)*.25*exp(-(kd.x*kd.x*10.+pow(kd.y+.16,2.)*60.));}
     /* lamp heads */
-    {float lh=length(vec2(lx,(ad-.8)*1.));c=mix(c,vec3(1.,.9,.7),smoothstep(.035,.02,lh));c+=vec3(1.,.75,.4)*exp(-lh*lh*300.)*.4;}
     /* a Christmas tree on each platform, seen from above */
     vec2 tcen=vec2(sd>0.?1.3:-1.1,.82);vec2 td=vec2(w.x*chf(tcen.y)-tcen.x,ad-tcen.y);float tl=length(td);
     if(tl<.22){float a=atan(td.y,td.x);float tier=floor(tl/.055);
@@ -332,6 +332,16 @@ vec3 plan(vec2 q){
     if(hp(id+.9)<.25&&f.y<.06)c+=vec3(1.,.8,.45)*step(.5,fract(f.x*14.))*.7;
     if(hp(id+1.7)<.2&&length(f-vec2(.8,.75))<.06)c=vec3(.12,.08,.07);
     c+=vec3(.5,.35,.25)*.12*smoothstep(2.2,3.2,ad);           /* the city's glow far off */
+  }
+  /* the platform lamps, above everyone's heads: bright yellow with a soft halo and a starburst */
+  if(ad>.36&&ad<1.25){float lx=mod(X+.7,1.4)-.7;
+    float flick=.9+.1*step(.97,hp(vec2(floor(T*8.),floor((X+.7)/1.4))));
+    {vec2 lv2=vec2(lx,ad-.8);float lh=length(lv2);
+     c+=vec3(1.,.8,.32)*exp(-lh*lh*60.)*.55*flick;                       /* wide yellow halo */
+     c+=vec3(1.,.88,.5)*exp(-lh*lh*420.)*1.1*flick;                      /* bright core glow */
+     float star=(exp(-abs(lv2.x)*90.)*exp(-abs(lv2.y)*9.)+exp(-abs(lv2.y)*90.)*exp(-abs(lv2.x)*9.))*smoothstep(.25,.0,lh);
+     c+=vec3(1.,.85,.45)*star*.35*flick;                                 /* a soft starburst */
+     c=mix(c,vec3(1.,.97,.82),smoothstep(.028,.016,lh));}
   }
   /* strings of warm bulbs across the line, every so often (as over Powell Street) */
   if(ad<1.3){float sx=mod(X+.35,2.1)-1.05;float sag=sx-.06*ad*ad*sd;
