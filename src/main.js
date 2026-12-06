@@ -188,9 +188,30 @@ function syncViewer() {
   });
 }
 
+const NODE_SURFACE_MAP = {
+  'node-circle-1': 'plaza',
+  'node-circle-2': 'arcade',
+  'node-ceiling': 'roof'
+};
+
+function resolveRequestedSurface(params) {
+  const requested = params.get('surface') || params.get('screen');
+  if (requested) {
+    const mapped = NODE_SURFACE_MAP[requested] || requested;
+    const hit = surfaces.find(({ id }) => id === mapped);
+    if (hit) return hit;
+  }
+  // /live with no ?surface= param still fills the window framelessly (wide -> roof, square -> plaza).
+  if (/^\/live\/?$/.test(location.pathname)) {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    return surfaces.find(({ id }) => id === (aspect > 1.7 ? 'roof' : 'plaza'));
+  }
+  return null;
+}
+
 function updateMode() {
   const params = new URLSearchParams(location.search);
-  const surface = surfaces.find(({ id }) => params.get('screen') === id);
+  const surface = resolveRequestedSurface(params);
   const showBoard = !surface && params.get('view') === 'screens';
   const showControls = params.has('controls');
   brief.hidden = showBoard || Boolean(surface);
