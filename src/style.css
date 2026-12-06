@@ -37,10 +37,11 @@ button { cursor: pointer; }
   display: inline-flex; align-items: center; gap: 13px;
   text-transform: uppercase; letter-spacing: .23em; font-size: .76rem; font-weight: 600;
 }
-.brand-mark { width: 19px; height: 19px; rotate: 45deg; border: 1px solid #eac385; position: relative; }
-.brand-mark::before, .brand-mark::after { content: ''; position: absolute; background: #eac385; }
-.brand-mark::before { width: 1px; inset: 0 auto 0 50%; }
-.brand-mark::after { height: 1px; inset: 50% 0 auto; }
+/* The mark: a round window drawn as a Poincare disk (an ideal triangle of geodesics, a smaller one
+   nested toward the rim), capped like a Christmas ornament, with the glint of a raindrop lens. */
+.brand-mark { width: 30px; height: auto; flex: none; filter: drop-shadow(0 0 6px #ebc68a55); transition: filter .4s; }
+.brand:hover .brand-mark { filter: drop-shadow(0 0 10px #ebc68a99); }
+.brand-word { font: 400 1.32rem/1 var(--serif); letter-spacing: .01em; text-transform: none; }
 .venue-label { margin: 0; color: var(--subtle); text-transform: uppercase; letter-spacing: .18em; font-size: .67rem; }
 
 .button {
@@ -262,4 +263,44 @@ body.preview-mode { min-height: 100svh; background: var(--ink); }
 @media (max-width: 960px) {
   .preview-grid { grid-template-columns: 1fr; }
   .preview-card-circle .feed { max-width: 400px; }
+}
+
+/* ---------- the site's mood, taken from the piece: a rainy Christmas night seen through glass ---------- */
+/* night sky above, warm shop light glowing up from the street below */
+body:not(.camera-mode) {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 108%, #6a3a1e80, transparent 70%),
+    radial-gradient(ellipse 60% 40% at 12% 100%, #8a4a2240, transparent 70%),
+    radial-gradient(ellipse at 66% 6%, #294957, #111f28 55%, #0b141b);
+  background-attachment: fixed;
+}
+/* out-of-focus Christmas lights far behind the glass */
+body:not(.camera-mode)::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle at 8% 78%, #ffb95c2e 0 3.2%, transparent 3.6%),
+    radial-gradient(circle at 18% 90%, #ff7a5c22 0 2.2%, transparent 2.6%),
+    radial-gradient(circle at 31% 84%, #ffd38a26 0 1.6%, transparent 2%),
+    radial-gradient(circle at 63% 92%, #ffb95c24 0 2.8%, transparent 3.2%),
+    radial-gradient(circle at 77% 81%, #7ad9a01a 0 1.8%, transparent 2.2%),
+    radial-gradient(circle at 88% 93%, #ff8a6a24 0 3.4%, transparent 3.8%),
+    radial-gradient(circle at 94% 70%, #ffd38a1c 0 1.4%, transparent 1.8%);
+  filter: blur(6px);
+}
+/* headings catch a little warm light */
+.brief-hero h1, .brief-section h2 { text-shadow: 0 0 34px #ebc68a24; }
+.button-primary { box-shadow: 0 0 0 1px #fae3bc, 0 10px 30px -8px #f0b45e88; }
+.button-primary:hover { box-shadow: 0 0 0 1px #fff0cf, 0 12px 36px -6px #f0b45eaa; }
+/* sections sit behind a pane of wet glass */
+.brief-details .brief-section, .wipe-section {
+  background: linear-gradient(160deg, #ffffff0d, #ffffff04 40%, #0b141b33);
+  border: 1px solid #dac6a22a; border-radius: 14px;
+  padding: clamp(18px, 3vw, 32px);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  box-shadow: inset 0 1px 0 #ffffff12, 0 30px 60px -40px #000;
+}
+a.brief-link { text-decoration: underline; text-decoration-color: #ebc68a66; text-underline-offset: 4px; }
+a.brief-link:hover { text-decoration-color: var(--sand); }
+@media (prefers-reduced-transparency: reduce) {
+  .brief-details .brief-section, .wipe-section { -webkit-backdrop-filter: none; backdrop-filter: none; background: #13222b; }
 }
