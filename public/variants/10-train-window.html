@@ -145,43 +145,88 @@ vec3 shadeDrop(vec3 col,vec4 d,vec2 p,float r,float edge,float blur){
    Drawn pre-warped (inverse band model) so the ceiling's band map lays it out flat. ---- */
 uniform float RV;
 float sinh_(float x){return .5*(exp(x)-exp(-x));}
+float hp(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+/* One umbrella seen from above: 8 panels, a darker seam between them, a bright tip. */
+vec3 umbrella(vec3 c,vec2 d,float r,vec3 col,float spin){
+  float L=length(d)/r;
+  if(L>1.25)return c;
+  if(L>1.){return c*(1.-.35*smoothstep(1.25,1.,L));}       /* soft shadow on the wet stone */
+  float a=atan(d.y,d.x)+spin;
+  float panel=abs(fract(a/6.2831853*8.)-.5)*2.;            /* 0 on a seam, 1 mid-panel */
+  vec3 u=col*(.62+.38*smoothstep(0.,.6,panel))*(1.-.25*L);
+  u+=vec3(1.,.95,.85)*.35*pow(max(0.,1.-length(d/r-vec2(-.3,-.3))*1.6),3.);
+  u=mix(u,vec3(.95,.92,.85),smoothstep(.1,.0,L));           /* the tip */
+  return mix(c,u,smoothstep(1.,.93,L));
+}
 vec3 plan(vec2 q){
-  float a=clamp(q.y*2.,-1.,1.);
-  float xpx=1024.+(1630.-1024.)*sinh_(1.9*a)/sinh_(1.9);
-  float ypx=q.x*2.4615*760.;
-  vec2 uv=vec2(xpx/2048.,-ypx/1024.);
-  vec3 c=texture2D(S,uv).rgb;
-  vec3 b=texture2D(B,uv).rgb;
-  c+=max(b-.3,0.)*vec3(1.3,.9,.55)*1.5;
-  /* the train, seen from above: carriages with a grey roof, warm light spilling from the windows */
-  if(xpx>950.&&xpx<1098.){
-    float y=ypx+T*V*260.;
-    float m=mod(y,430.);
-    float side=(xpx-950.)/148.;
-    if(m<410.){
-      float edge=min(side,1.-side);
-      vec3 roof=mix(vec3(.16,.17,.19),vec3(.30,.31,.33),smoothstep(0.,.5,edge));
-      roof*=.85+.15*step(.5,fract(m/34.));
-      float vent=step(abs(side-.5),.08)*step(abs(mod(m,136.)-68.),14.);
-      roof=mix(roof,vec3(.08),vent);
-      float glow=exp(-edge*26.);
-      roof+=vec3(1.,.72,.38)*glow*.9;
-      c=mix(c,roof,smoothstep(0.,.02,edge));
-    } else {c*=.6;}
+  /* band coordinates -> hyperbolic: d = distance from the track's centre line,
+     X = length along it (equidistant curves stretch by cosh d, so things shrink toward the eaves both ways) */
+  vec2 w=vec2(q.x*2.4615*3.14159265,q.y*3.14159265);
+  float ty=clamp(w.y,-1.5,1.5);
+  float dd=log(1./cos(ty)+tan(ty));          /* asinh(tan) */
+  float ad=abs(dd),sd=sign(dd+1e-6);
+  float ch=.5*(exp(ad)+exp(-ad));
+  float X=w.x*ch;
+  vec3 c;
+  if(ad<.30){                                 /* tracks and the train */
+    c=vec3(.035,.035,.04)+.02*hp(floor(vec2(X*40.,ad*40.)));
+    float rail=exp(-pow((ad-.13)/.008,2.));c+=vec3(.55,.5,.45)*rail*.5;
+    float y=X+T*V*.9;float m=mod(y,1.72);
+    if(m<1.64&&ad<.24){
+      float e=(.24-ad)/.24,edge=min(m,1.64-m);
+      vec3 roof=mix(vec3(.14,.15,.17),vec3(.32,.33,.36),smoothstep(0.,.6,e));
+      roof*=.88+.12*step(.5,fract(m*9.));
+      roof=mix(roof,vec3(.07),step(abs(mod(m,.55)-.27),.035)*step(.8,e));
+      roof+=vec3(1.,.72,.38)*exp(-(.24-ad)*55.)*.8;
+      c=mix(c,roof,smoothstep(0.,.012,edge));
+    }
+  }else if(ad<.34){c=vec3(.85,.66,.12)*(.75+.25*step(.5,fract(X*14.)));}   /* the yellow edge */
+  else if(ad<1.25){                            /* the platform: wet stone, lamp pools, umbrellas */
+    c=vec3(.07,.075,.095);
+    float lx=mod(X+.7,1.4)-.7;c+=vec3(1.,.7,.38)*.22*exp(-(lx*lx*3.+pow(ad-.8,2.)*6.));
+    c+=vec3(.08,.09,.12)*hp(floor(vec2(X*22.,ad*22.)))*.35;
+    /* a Christmas tree on each platform, seen from above */
+    vec2 tc=vec2(sd>0.?1.3:-1.1,.82);float cht=.5*(exp(tc.y)+exp(-tc.y));vec2 td=vec2(w.x*cht-tc.x,ad-tc.y);float tl=length(td);
+    if(tl<.2){float a=atan(td.y,td.x);vec3 tr=vec3(.05,.28,.12)*(.7+.3*abs(fract(a*1.6)-.5)*2.);
+      tr+=vec3(1.,.8,.4)*step(.93,hp(floor(td*60.)))*1.2;tr=mix(tr,vec3(1.,.9,.5),smoothstep(.03,.0,tl));
+      c=mix(c,tr,smoothstep(.2,.18,tl));}
+    else c*=1.-.3*smoothstep(.26,.2,tl);
+    /* umbrellas drifting both ways along the platform */
+    for(int k=0;k<2;k++){
+      float fk=float(k),cell=.42;
+      float lane=floor((ad-.36)/cell+fk*.5);
+      /* along a lane, hyperbolic length is x*cosh(d) at that lane's own distance: keeps umbrellas round */
+      float dl=.36+(lane+.5-fk*.5)*cell;float chl=.5*(exp(dl)+exp(-dl));float XL=w.x*chl;
+      float dir=hp(vec2(lane,sd+fk*5.))<.5?-1.:1.;
+      float spd=(.05+.06*hp(vec2(lane,fk+sd*3.)))*dir;
+      vec2 g=vec2((XL+T*spd)/cell+fk*.37,(ad-.36)/cell+fk*.5);
+      vec2 id=floor(g),f=fract(g)-.5;
+      vec2 key=id+vec2(sd*9.,fk*17.);
+      if(hp(key)<.42){
+        vec2 off=(vec2(hp(key+1.3),hp(key+2.7))-.5)*.2;
+        float r=(.28+.1*hp(key+4.1));
+        float pick=hp(key+6.9);
+        vec3 col=pick<.2?vec3(.75,.12,.12):pick<.35?vec3(.95,.75,.2):pick<.5?vec3(.15,.4,.75):pick<.62?vec3(.12,.45,.25):pick<.75?vec3(.85,.85,.82):pick<.87?vec3(.5,.2,.55):vec3(.12,.12,.14);
+        c=umbrella(c,f-off,r*.78,col,hp(key+8.)*6.);
+      }
+    }
+  }else if(ad<1.5){                             /* shopfronts glowing onto the street */
+    float seg=floor(X*1.6);float hue=hp(vec2(seg,sd));
+    vec3 shop=hue<.33?vec3(1.,.75,.4):hue<.66?vec3(1.,.55,.3):vec3(.95,.85,.6);
+    c=mix(vec3(.05,.04,.05),shop*.85,smoothstep(1.5,1.28,ad))*(.75+.25*step(.12,fract(X*1.6)));
+  }else{                                        /* rooftops to infinity */
+    vec2 g=vec2(X*2.2,ad*3.);vec2 id=floor(g),f=fract(g);
+    c=vec3(.06,.06,.08)+vec3(.03)*hp(id);
+    if(hp(id+.5)<.45&&abs(f.x-.5)<.18&&abs(f.y-.5)<.12)c+=vec3(1.,.72,.4)*.55;
   }
-  c*=1.-.45*smoothstep(.55,1.,abs(a));
+  c=mix(c,vec3(.08,.06,.07),smoothstep(1.6,2.6,ad));   /* rain haze toward infinity */
   return c;
 }
 void main(){
   if(RV>.5){
-    float s0=min(R.x,R.y);
-    vec2 p0=(gl_FragCoord.xy-.5*R)/(.5*s0);
-    vec2 z=vec2(p0.x,-p0.y)/.975;
-    if(dot(z,z)>=.9999){gl_FragColor=vec4(0.,0.,0.,1.);return;}
-    vec2 n=vec2(1.+z.x,z.y),d=vec2(1.-z.x,-z.y);
-    vec2 a=vec2(n.x*d.x+n.y*d.y,n.y*d.x-n.x*d.y)/dot(d,d);
-    vec2 w=vec2(log(length(a)),atan(a.y,a.x));
-    gl_FragColor=vec4(plan(vec2(w.x/(2.4615*3.14159265),w.y/3.14159265)),1.);
+    /* drawn flat, in the ceiling's own coordinates; the ceiling shows this frame as is */
+    vec2 qf=vec2(gl_FragCoord.x/R.x-.5,.5-gl_FragCoord.y/R.y);
+    gl_FragColor=vec4(plan(qf),1.);
     return;
   }
   float s=min(R.x,R.y);

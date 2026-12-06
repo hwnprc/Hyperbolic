@@ -36,6 +36,9 @@ const ROOF_FALL = Math.min(1, Math.max(.2, Number(new URLSearchParams(location.s
 // ?roofstyle=1..6 picks how the ceiling continues the circles (see roof-band.js).
 const roofStyle = Math.min(6, Math.max(1, Math.round(Number(new URLSearchParams(location.search).get('roofstyle')) || 1)));
 
+// Scenes that paint their own view for the ceiling.
+const FLAT_ROOF_SCENES = new Set(['10-train-window']);
+
 export const sceneDuration = readSceneDuration();
 
 export function createWindowSequence(onError, onLocalStroke = () => {}, { standalone = false } = {}) {
@@ -88,13 +91,15 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     return { step, index, elapsed };
   }
 
-  function present(source, step, name, roofSource = source) {
+  let lastFlat = false;
+  function present(source, step, name, roofSource = source, flat = false) {
+    lastFlat = flat;
     lastContext.drawImage(source, 0, 0, SIZE, SIZE);
     if (roofSource !== lastClean) lastCleanContext.drawImage(roofSource, 0, 0, SIZE, SIZE);
     frameStep = step;
     lastName = name;
     for (const { canvas, viewport, band } of views) {
-      if (band) band.draw(roofSource);
+      if (band) band.draw(roofSource, flat);
       else canvas.getContext('2d')?.drawImage(source, 0, 0, SIZE, SIZE);
       viewport.dataset.scene = name;
       viewport.dataset.slot = String(step);
@@ -112,7 +117,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       lastRemoteFrameAt = performance.now();
       // If the leader resumed pushing frames, yield our local fallback to avoid duplicate GPU work.
       if (fallbackRendering && !leading) stopRenderLoop();
-      if (views.length && !leading) present(data.image, data.slot, data.name, data.clean || data.image);
+      if (views.length && !leading) present(data.image, data.slot, data.name, data.clean || data.image, Boolean(data.flat));
       data.image?.close?.();
       data.clean?.close?.();
     };
@@ -159,7 +164,12 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     return entry;
   }
 
-  function drawScene(entry, opacity, scale) {
+  // A scene can paint its own roof view (?roofview), already laid out flat for the ceiling;
+  // the others are shown through the band model.
+  const flatRoof = (entry) => Boolean(entry?.roof?.ready && FLAT_ROOF_SCENES.has(windowScenes[entry.index][0]));
+  let roofFlat = false;
+
+  function drawScene(entry, opacity, scale, roofOpacity = opacity) {
     if (!entry?.ready) return;
     const win = entry.iframe.contentWindow;
     win.stepVariant();
@@ -182,7 +192,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         srcGlass = rw.variantGlass;
       }
       cleanContext.save();
-      cleanContext.globalAlpha = opacity;
+      cleanContext.globalAlpha = roofOpacity;
       cleanContext.translate(SIZE / 2, SIZE / 2);
       cleanContext.scale(scale, scale);
       cleanContext.translate(-SIZE / 2, -SIZE / 2);
@@ -229,18 +239,22 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         const progress = Math.min(1, Math.max(0, (now - started) / TRANSITION_DURATION_MS));
         const blend = progress * progress * (3 - 2 * progress);
         // Cinematic hyperbolic zoom transition: current zooms past viewer while next zooms smoothly in
-        drawScene(current, 1 - blend * 0.85, reducedMotion.matches ? 1 : 1 + .42 * blend);
-        drawScene(incoming, blend, reducedMotion.matches ? 1 : .74 + .26 * blend);
+        // On the ceiling, a flat roof view and a band view can't be blended: cut at the midpoint.
+        const sameKind = flatRoof(current) === flatRoof(incoming);
+        roofFlat = flatRoof(blend > .5 ? incoming : current);
+        drawScene(current, 1 - blend * 0.85, reducedMotion.matches ? 1 : 1 + .42 * blend, sameKind ? 1 - blend * 0.85 : (blend > .5 ? 0 : 1));
+        drawScene(incoming, blend, reducedMotion.matches ? 1 : .74 + .26 * blend, sameKind ? blend : (blend > .5 ? 1 : 0));
         if (progress >= 1) {
           removeEntry(current);
           current = incoming;
           incoming = null;
         }
       } else {
+        roofFlat = flatRoof(current);
         drawScene(current, 1, 1);
       }
       const name = windowScenes[current.index][1];
-      present(composite, current.step, name, clean);
+      present(composite, current.step, name, clean, roofFlat);
       if (streamActive && streamHandler && (streamDirty || now - lastStreamAt >= 180)) {
         lastStreamAt = now;
         streamDirty = false;
@@ -258,7 +272,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         try {
           image = await createImageBitmap(composite);
           roofImage = roofWanted ? await createImageBitmap(clean) : null;
-          if (leading) channel.postMessage({ type: 'frame', image, clean: roofImage, slot: current.step, name });
+          if (leading) channel.postMessage({ type: 'frame', image, clean: roofImage, flat: roofFlat, slot: current.step, name });
         } catch {
           // Safari and some embedded contexts cannot clone ImageBitmap over BroadcastChannel;
           // followers automatically switch to synced local rendering via their watchdog.
@@ -461,7 +475,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         }
         return { viewport, canvas, band: canvas.band };
       });
-      if (frameStep !== null) present(lastFrame, frameStep, lastName, lastClean);
+      if (frameStep !== null) present(lastFrame, frameStep, lastName, lastClean, lastFlat);
       coordinate();
     },
     stroke(stroke) {

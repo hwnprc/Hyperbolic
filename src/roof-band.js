@@ -29,7 +29,9 @@ float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 // Sample the window at a point z of the unit disk (y down, like the frame).
 vec3 disk(vec2 z){return texture2D(img,.5+.5*z*.975).rgb;}
 vec3 diskSoft(vec2 z){vec3 c=vec3(0.);for(int i=0;i<5;i++){float a=float(i)*1.2566;c+=disk(z+.035*vec2(cos(a),sin(a)));}return c/5.;}
+uniform float flatSrc;
 vec3 band(vec2 q,float shift){
+  if(flatSrc>.5)return texture2D(img,clamp(q+vec2(shift/(aspect*PI),0.)+.5,0.,1.)).rgb;  // a scene's own flat roof view
   // Gently curved glass-dome projection: relaxed conformal band so the street reads wide and graceful.
   vec2 w=vec2(q.x*aspect*PI*.62-shift,q.y*PI*.88);
   vec2 z=ctanh(w*.5);
@@ -161,16 +163,18 @@ export function createRoofBand(canvas, style = 1) {
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
     [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   const u = (name) => gl.getUniformLocation(prog, name);
-  const uAspect = u('aspect'), uTime = u('t'), uStyle = u('style'), uDrops = u('drops');
+  const uAspect = u('aspect'), uTime = u('t'), uStyle = u('style'), uDrops = u('drops'), uFlat = u('flatSrc');
   const start = performance.now();
   return {
     style,
-    draw(source) {
+    // flat: the source is already laid out for the ceiling (a scene's own roof view).
+    draw(source, flat = false) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform1f(uAspect, canvas.width / canvas.height);
       gl.uniform1f(uTime, (performance.now() - start) / 1000);
       gl.uniform1f(uStyle, this.style);
       gl.uniform1f(uDrops, this.drops ?? 1);
+      gl.uniform1f(uFlat, flat ? 1 : 0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
