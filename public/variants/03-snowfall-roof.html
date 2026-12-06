@@ -331,11 +331,13 @@ function paintFrame(t,dt){
   g.globalCompositeOperation='lighter';
   for(const [x,y,c,r,ph] of bulbs){const tw=.6+.4*Math.sin(t*2.+ph);g.globalAlpha=.15*tw;g.fillStyle=c;g.beginPath();g.arc(x,y,r*5,0,7);g.fill();g.globalAlpha=.95*tw;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
   g.globalAlpha=1;g.globalCompositeOperation='source-over';
-  /* rain falling out of the sky toward you: streaks rush outward from the zenith, longer and brighter as they near */
-  g.lineCap='round';
-  for(const d of rain){d.r+=dt*d.sp*(40+d.r*1.4);if(d.r>1500){d.r=8+Math.random()*40;d.a=Math.random()*6.283;}
-    const k=Math.min(1,d.r/900),len=6+d.r*.09,ca=Math.cos(d.a),sa=Math.sin(d.a)*.62,x=CX+ca*d.r,y=CY+sa*d.r;
-    g.strokeStyle=`rgba(215,222,240,${.05+.24*k})`;g.lineWidth=.5+1.6*k;g.beginPath();g.moveTo(x,y);g.lineTo(x+ca*len,y+sa*len);g.stroke();}
+  /* radial streaks disabled when ?nodrops is set (ceiling renders top-down puddle rain instead) */
+  if(!new URLSearchParams(location.search).has('nodrops')){
+    g.lineCap='round';
+    for(const d of rain){d.r+=dt*d.sp*(40+d.r*1.4);if(d.r>1500){d.r=8+Math.random()*40;d.a=Math.random()*6.283;}
+      const k=Math.min(1,d.r/900),len=6+d.r*.09,ca=Math.cos(d.a),sa=Math.sin(d.a)*.62,x=CX+ca*d.r,y=CY+sa*d.r;
+      g.strokeStyle=`rgba(215,222,240,${.05+.24*k})`;g.lineWidth=.5+1.6*k;g.beginPath();g.moveTo(x,y);g.lineTo(x+ca*len,y+sa*len);g.stroke();}
+  }
   /* mist drifting past the rooftops */
   for(const m of mist){m.x=(m.x+m.v*dt+VW+600)%(VW+600);const mx=m.x-300;const mg=g.createRadialGradient(mx,m.y,0,mx,m.y,m.r);
     mg.addColorStop(0,'rgba(140,170,200,.08)');mg.addColorStop(1,'rgba(190,170,190,0)');g.fillStyle=mg;g.fillRect(mx-m.r,m.y-m.r,2*m.r,2*m.r);}
