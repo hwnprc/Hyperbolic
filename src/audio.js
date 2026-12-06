@@ -316,6 +316,10 @@ export function createSceneAudio(onState) {
   let jingleTimer, musicTimer, hornTimer, suspendTimer;
   let playing = false;
   let startedLoops = false;
+  let songEndsAt = 0;
+  let releaseAudioLock = null;
+  let audioLockActive = false;
+  let audioLockPending = false;
   let revision = 0;
   let lastRing = 0;
   let songIndex = Math.floor(Date.now() / 180_000) % SONGS.length;
@@ -455,6 +459,11 @@ export function createSceneAudio(onState) {
 
   function scheduleNextSong() {
     if (!playing || !context || context.state !== 'running') return;
+    // Never schedule a new song while the previous song is still playing or ringing out.
+    if (context.currentTime + .1 < songEndsAt) {
+      musicTimer = window.setTimeout(scheduleNextSong, Math.ceil((songEndsAt - context.currentTime) * 1000) + 400);
+      return;
+    }
     const song = SONGS[songIndex % SONGS.length];
     songIndex = (songIndex + 1) % SONGS.length;
 
@@ -480,9 +489,11 @@ export function createSceneAudio(onState) {
       playPadChord(freqs, t0 + beat * u, dur, Boolean(song.pizzicato));
     }
 
-    const phraseMs = Math.round((cursor - t0) * 1000);
-    // Leave 6-10 s of gentle rain breathing room before the next Christmas piece
-    musicTimer = window.setTimeout(scheduleNextSong, phraseMs + 6500 + Math.random() * 3500);
+    const gapSec = 6.5 + Math.random() * 3.5;
+    songEndsAt = cursor + gapSec;
+    const phraseMs = Math.round((songEndsAt - context.currentTime) * 1000);
+    // Leave 6.5-10 s of gentle rain breathing room before the next Christmas piece
+    musicTimer = window.setTimeout(scheduleNextSong, Math.max(1000, phraseMs));
   }
 
   function scheduleHorn() {
@@ -518,16 +529,44 @@ export function createSceneAudio(onState) {
     window.clearTimeout(musicTimer);
     window.clearTimeout(hornTimer);
     startedLoops = false;
+    if (releaseAudioLock) {
+      releaseAudioLock();
+      releaseAudioLock = null;
+      audioLockActive = false;
+    }
+  }
+
+  function beginLoops() {
+    if (!playing || startedLoops || !context || context.state !== 'running') return;
+    startedLoops = true;
+    master.gain.setTargetAtTime(.68, context.currentTime, .25);
+    const delayMs = context.currentTime < songEndsAt ? Math.ceil((songEndsAt - context.currentTime) * 1000) + 400 : 900;
+    musicTimer = window.setTimeout(scheduleNextSong, delayMs);
+    jingleTimer = window.setTimeout(jingle, 5500);
+    hornTimer = window.setTimeout(scheduleHorn, 18000);
+    onState(true);
   }
 
   function startSchedulers() {
     if (!playing || startedLoops || !context || context.state !== 'running') return;
-    startedLoops = true;
-    master.gain.setTargetAtTime(.68, context.currentTime, .25);
-    musicTimer = window.setTimeout(scheduleNextSong, 900);
-    jingleTimer = window.setTimeout(jingle, 5500);
-    hornTimer = window.setTimeout(scheduleHorn, 18000);
-    onState(true);
+    // Only one tab in the browser may play the soundtrack at once (prevents overlapping music
+    // when multiple screen tabs such as ?view=screens and /live?surface=node-ceiling are open).
+    if (!navigator.locks || audioLockActive) {
+      beginLoops();
+      return;
+    }
+    if (audioLockPending) return;
+    audioLockPending = true;
+    navigator.locks.request('hyperbolic-audio-leader', { ifAvailable: true }, (lock) => {
+      audioLockPending = false;
+      if (!lock || !playing) return;
+      audioLockActive = true;
+      beginLoops();
+      return new Promise((resolve) => { releaseAudioLock = resolve; });
+    }).catch(() => {
+      audioLockPending = false;
+      beginLoops();
+    });
   }
 
   let squeak = null;
