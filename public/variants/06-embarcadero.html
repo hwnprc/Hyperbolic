@@ -470,15 +470,15 @@ const splashes=[];
 function forWrap(x,fn){for(const off of [0,-SW,SW]){const xx=x+off;if(xx>-260&&xx<SW+260)fn(xx);}}
 function paintFrame(t,dt){
   g.drawImage(bgB,0,0);
-  /* bridge light show: white light cascading down the cables in sweeping waves */
+  /* bridge light show: serene, slow white light waves cascading down the cables */
   g.globalCompositeOperation='lighter';g.fillStyle='#e8f0ff';
   for(const [x,y0,y1] of susp){
-    const ph=t*.32+x*.0011+Math.sin(x*.0045-t*.25)*.5,fr=ph-Math.floor(ph),len=y1-y0,yh=y0+fr*len*1.5;
-    const sweep=.55+.45*Math.sin(x*.012-t*1.1);
+    const ph=t*.09+x*.0011+Math.sin(x*.0045-t*.07)*.5,fr=ph-Math.floor(ph),len=y1-y0,yh=y0+fr*len*1.5;
+    const sweep=.55+.45*Math.sin(x*.012-t*.26);
     g.globalAlpha=.1*sweep*sweep;g.fillRect(x-.8,y0,1.6,len);
     for(let k=0;k<7;k++){const yy=yh-k*7;if(yy<y0||yy>y1)continue;const a=(1-k/7)*sweep;
       g.globalAlpha=a;g.fillRect(x-1.5,yy,3,5);
-      g.globalAlpha=a*.3;g.fillRect(x-1+Math.sin(yy*.4+t*3)*2,DECK+10+(DECK-yy)*.55,2.2,3);}
+      g.globalAlpha=a*.3;g.fillRect(x-1+Math.sin(yy*.4+t*.9)*2,DECK+10+(DECK-yy)*.55,2.2,3);}
   }
   for(const cr of cars){cr[0]=(cr[0]+cr[1]*cr[2]*dt+SW)%SW;g.globalAlpha=.8;g.fillStyle=cr[1]>0?'#fff4dc':'#ff5a40';g.fillRect(cr[0],DECK+(cr[1]>0?2:5),3,2);}
   /* moonless shimmer on the bay */
@@ -491,7 +491,7 @@ function paintFrame(t,dt){
   /* twinkling bulbs + reflections on the wet promenade */
   g.globalCompositeOperation='lighter';
   for(const [x,y,c,r,ph,rf] of bulbs){
-    const tw=.6+.4*Math.sin(t*2.1+ph*3.1);
+    const tw=.72+.28*Math.sin(t*.75+ph*3.1);
     g.fillStyle=c;g.globalAlpha=.14*tw;g.beginPath();g.arc(x,y,r*4.5,0,TAU);g.fill();
     g.globalAlpha=.95*tw;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
     if(rf){g.globalAlpha=.1*tw;g.beginPath();g.ellipse(x,2*(HZ+4)-y+20,r*1.6,r*6,0,0,TAU);g.fill();}

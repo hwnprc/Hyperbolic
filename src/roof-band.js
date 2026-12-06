@@ -47,6 +47,7 @@ vec3 band(vec2 q,float shift){
 // straight down at center, curving gracefully inward/outward like looking through a hyperbolic lens,
 // combining slow clinging beads + brisk downward runner drops with sinuous glistening wet trails.
 uniform float drops;
+uniform float dropMode;
 vec2 roofHyperU(vec2 q){
   if(flatSrc>.5)return vec2(q.x*aspect,q.y)*.82;
   vec2 w=vec2(q.x*aspect*PI*.62,q.y*PI*.88);
@@ -130,6 +131,73 @@ vec3 hyperStreaks(vec3 c,vec2 q,vec2 u,float sc,float sp,float sd,float rmax,flo
   }
   return c;
 }
+// Top-down falling-to-the-ground rain (for bird's-eye scenes 04 Puddle Mirror, 09 Ice Rink, 10 Train Window):
+// drops plunge straight down toward the ground as gleaming lens beads, then splash into expanding circular ripples.
+vec3 groundDrops(vec2 q,float shift){
+  vec2 P=vec2(q.x*aspect,q.y);
+  vec2 gs=vec2(0.);
+  float crest=0.;
+  vec4 hitDrop=vec4(0.,0.,9.,0.);
+  vec2 hitPos=vec2(0.);
+  float hitFade=0.;
+  for(int L=0;L<2;L++){
+    float fl=float(L);
+    float cell=L==0?.27:.19;
+    float rate=L==0?.28:.36;
+    float AIR=.26;
+    vec2 g=P/cell+vec2(fl*13.7,fl*7.1);
+    vec2 baseId=floor(g);
+    for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){
+      vec2 id=baseId+vec2(float(ox),float(oy));
+      vec2 key=id+vec2(fl*31.3,fl*19.7);
+      float h=h1(key);
+      if(h>.72*drops)continue;
+      float ph=fract(t*rate+h1(key+5.7));
+      float cyc=floor(t*rate+h1(key+5.7));
+      vec2 subKey=key+vec2(cyc*11.3,cyc*7.9);
+      vec2 landP=(id+.5+(vec2(h1(subKey+2.1),h1(subKey+8.3))-.5)*.78-vec2(fl*13.7,fl*7.1))*cell;
+      if(ph<AIR){
+        // Falling through the air toward the ground (perspective shrinks smoothly toward landing spot)
+        float pg=ph/AIR;
+        float sc=mix(1.52,1.0,pg*pg);
+        vec2 pos=landP*mix(1.0,sc,.16);
+        float rad=(L==0?.015:.011)*(.75+.5*h1(subKey+4.4))*sc;
+        vec2 v=(P-pos)/rad;
+        float dl=length(v);
+        if(dl<1.&&dl<hitDrop.z){
+          hitDrop=vec4(v,dl,1.);
+          hitPos=vec2(pos.x/aspect,pos.y);
+          hitFade=smoothstep(0.,.18,pg);
+        }
+      } else {
+        // Impact splash + expanding concentric water ripples on the ground
+        float a=(ph-AIR)/(1.-AIR);
+        vec2 dv=P-landP;
+        float dist=length(dv);
+        float x=dist-a*.13;
+        float env=exp(-x*x/(.00018+a*.00095))*pow(1.-a,1.85)/(1.+dist*14.);
+        float k=135.;
+        gs+=dv/(dist+1e-4)*cos(x*k)*env;
+        crest+=max(0.,sin(x*k))*env;
+        // Brief bright splash crown right at impact
+        crest+=exp(-dist*dist/.00008)*exp(-a*14.)*1.25;
+      }
+    }
+  }
+  vec2 rq=q+vec2(gs.x/aspect,gs.y)*.016;
+  vec3 c=band(rq,shift);
+  // Warm sodium-gold glints along the ripple crests & impact crowns
+  vec3 nn=normalize(vec3(-gs*.55,1.));
+  float sp=pow(max(0.,dot(nn,normalize(vec3(.35,.45,.82)))),50.);
+  c+=vec3(1.,.78,.48)*(crest*.34+sp*.42);
+  c+=vec3(1.,.82,.58)*smoothstep(0.,.25,length(gs))*.08;
+  // Falling drop lens drawn crisp on top
+  if(hitDrop.w>.5&&hitDrop.z<1.){
+    vec3 dropCol=shadeRoofDrop(c,hitDrop.xy,hitDrop.z,hitPos,.10);
+    c=mix(c,dropCol,hitFade);
+  }
+  return c;
+}
 vec3 roofDrops(vec3 c,vec2 q){
   if(drops<=.01)return c;
   vec2 u=roofHyperU(q);
@@ -146,8 +214,8 @@ void main(){
   vec2 P=vec2(uv.x*aspect,uv.y);   // roof pixels, height 1
   float s=abs(q.y)*2.;             // 0 on the ridge, 1 at the eaves
   vec3 c;
-  if(style<1.5){c=roofDrops(band(q,0.),q);}
-  else if(style<2.5){c=roofDrops(band(q,1.3*sin(t*.06)),q);}
+  if(style<1.5){c=dropMode>.5?groundDrops(q,0.):roofDrops(band(q,0.),q);}
+  else if(style<2.5){float sh=1.3*sin(t*.06);c=dropMode>.5?groundDrops(q,sh):roofDrops(band(q,sh),q);}
   else if(style<3.5){
     float th=2.*PI*uv.x+(q.y<0.?PI:0.)+PI*.5;
     float r=tanh_(mix(atanh_(.18),atanh_(.985),s));
@@ -198,7 +266,7 @@ void main(){
 export function createRoofBand(canvas, style = 1) {
   const gl = canvas.getContext('webgl', { alpha: false, preserveDrawingBuffer: true });
   if (!gl) return null;
-  let prog, uAspect, uTime, uStyle, uDrops, uFlat, tex;
+  let prog, uAspect, uTime, uStyle, uDrops, uDropMode, uFlat, tex;
   const start = performance.now();
 
   function setup() {
@@ -228,6 +296,7 @@ export function createRoofBand(canvas, style = 1) {
     uTime = u('t');
     uStyle = u('style');
     uDrops = u('drops');
+    uDropMode = u('dropMode');
     uFlat = u('flatSrc');
   }
 
@@ -240,7 +309,8 @@ export function createRoofBand(canvas, style = 1) {
   return {
     style,
     // flat: the source is already laid out for the ceiling (a scene's own roof view).
-    draw(source, flat = false) {
+    // topDown: bird's-eye scene (04, 09, 10) where drops fall straight down into ground ripples.
+    draw(source, flat = false, topDown = false) {
       if (gl.isContextLost()) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(prog);
@@ -249,6 +319,7 @@ export function createRoofBand(canvas, style = 1) {
       gl.uniform1f(uTime, (performance.now() - start) / 1000);
       gl.uniform1f(uStyle, this.style);
       gl.uniform1f(uDrops, this.drops ?? 1);
+      gl.uniform1f(uDropMode, topDown ? 1 : 0);
       gl.uniform1f(uFlat, flat ? 1 : 0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
