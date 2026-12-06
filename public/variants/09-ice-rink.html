@@ -642,7 +642,7 @@ if(canvas){
   const clear=new Float32Array(NX*NY),age=new Float32Array(NX*NY).fill(1e3),trace=new Float32Array(NX*NY);
   const mc=document.createElement('canvas');mc.width=NX;mc.height=NY;const mx=mc.getContext('2d');const img=mx.createImageData(NX,NY);
   window.variantGlass = { mask: mc, fog, behind: sc, overlay: rc };
-  const FOG=.86,MIN_FOG=.22,DELAY=2.6,REFOG=13;const fogWave=p=>{const s=.5-.5*Math.cos(p/95*Math.PI*2);return MIN_FOG+(FOG-MIN_FOG)*Math.pow(s,1.8);};let level=RECT?0:fogWave(Date.now()/1000),on=true,busy=false,last=null,dirty=true;
+  const FOG=.86,MIN_FOG=.22,DELAY=2.6,REFOG=13;const fogOffset=(new URLSearchParams(location.search).get('screen')||'')==='arcade'?47.5:0;const fogWave=p=>{const s=.5-.5*Math.cos(p/95*Math.PI*2);return MIN_FOG+(FOG-MIN_FOG)*Math.pow(s,1.8);};let level=RECT?0:fogWave(Date.now()/1000+fogOffset),on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
     const w=RECT?r.width:s,h=RECT?r.height:s;
     const box={left:r.left+(r.width-w)/2+'px',top:r.top+(r.height-h)/2+'px',width:w+'px',height:h+'px'};
@@ -864,7 +864,7 @@ if(canvas){
   (function tick(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
     const nowMs=performance.now();
     // Synchronized gentle fog breathing (always lightly foggy at clearest); snow triggers interactively on heavy wiping.
-    const phase=Date.now()/1000;
+    const phase=Date.now()/1000+fogOffset;
     const snowing=nowMs<snowUntil;
     if(!snowing)energy=Math.max(0,energy-dt*.005);
     let st={still:0,frost:0,glass:0,hide:0,morph:0,snow:0};
@@ -882,13 +882,6 @@ if(canvas){
     for(let k=0;k<trace.length;k++)if(trace[k]>0)trace[k]=Math.max(0,trace[k]-dt/75);
     if(((nowMs/500)|0)!==(((nowMs-dt*1000)/500)|0))dirty=true;
     if(sc.width){const W=sc.width,Hh=sc.height,S=Math.min(W,Hh);let c=rx;c.clearRect(0,0,W,Hh);sx.clearRect(0,0,W,Hh);
-      const warmth=Math.max(energy,st.snow*.6);
-      if(warmth>.01){let g;
-        if(RECT){g=c.createLinearGradient(0,0,0,Hh);g.addColorStop(0,`rgba(255,170,95,${.28*warmth})`);g.addColorStop(.25,'rgba(255,190,120,0)');
-          g.addColorStop(.75,'rgba(255,190,120,0)');g.addColorStop(1,`rgba(255,170,95,${.28*warmth})`);}
-        else{g=c.createRadialGradient(W/2,W/2,W*.22,W/2,W/2,W*.5);
-          g.addColorStop(0,'rgba(255,190,120,0)');g.addColorStop(.75,`rgba(255,180,105,${.10*warmth})`);g.addColorStop(1,`rgba(255,170,95,${.28*warmth})`);}
-        c.fillStyle=g;c.fillRect(0,0,W,Hh);}
       drawFrost(c,W,st.frost,Hh);
       if(st.glass>.01){
         for(const f of flakes){
