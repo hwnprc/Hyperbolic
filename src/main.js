@@ -4,14 +4,17 @@ import { connectWipe, createWipeMasks, readStroke } from './wipe.js';
 import { createWindowSequence } from './window-sequence.js';
 import prdUrl from '../PRD.md?url';
 
-document.querySelector('.brief-link').href = prdUrl;
+const prdLink = document.querySelector('a[href="/project-prd.md"]');
+if (prdLink) prdLink.href = prdUrl;
 
 const surfaces = [
   { id: 'plaza', label: 'Window 1', width: 1920, height: 1904, shape: 'circle' },
   { id: 'arcade', label: 'Window 2', width: 1920, height: 1904, shape: 'circle' },
-  { id: 'roof', label: 'Street window', width: 3840, height: 1560, shape: 'rectangle' }
+  { id: 'roof', label: 'Glass roof', width: 3840, height: 1560, shape: 'rectangle' }
 ];
 const surfaceIds = surfaces.map(({ id }) => id);
+// The roof continues the circles' world (see roof-band.js). ?roof=3d brings back the 3D street.
+const roof3d = new URLSearchParams(location.search).get('roof') === '3d';
 const remoteMode = new URLSearchParams(location.search).has('wipe');
 const brief = document.querySelector('#brief');
 const canvas = document.querySelector('#scene');
@@ -70,14 +73,43 @@ const transport = !remoteMode
 if (!remoteMode) setInterval(syncFrameStream, 3000);
 
 const screenSize = ({ width, height }) => width.toLocaleString('en-US') + ' × ' + height.toLocaleString('en-US');
-// Projector windows keep the fog and relay settings of the page that opened them.
+// Exhibition windows keep the fog, relay, roof, and rotation settings of the page that opened them.
 const carriedParams = () => {
   const params = new URLSearchParams(location.search);
-  return ['fog', 'relay'].filter((key) => params.has(key))
+  return ['fog', 'relay', 'roof', 'every'].filter((key) => params.has(key))
     .map((key) => '&' + key + '=' + encodeURIComponent(params.get(key))).join('');
 };
-const screenUrl = (id) => '?screen=' + encodeURIComponent(id) + carriedParams();
+const syncClockParams = () => {
+  const clock = windowSequence?.getClock?.();
+  return clock ? '&start=' + clock.startIndex + '&t0=' + clock.sessionStart : '';
+};
+const screenUrl = (id, withClock = false) =>
+  '?screen=' + encodeURIComponent(id) + carriedParams() + (withClock ? syncClockParams() : '');
 const viewportAspect = ({ width, height }) => width + ' / ' + height;
+
+function popupRects() {
+  const gap = 16;
+  const availLeft = typeof window.screen.availLeft === 'number' ? window.screen.availLeft : 0;
+  const availTop = typeof window.screen.availTop === 'number' ? window.screen.availTop : 0;
+  const availW = window.screen.availWidth || 1440;
+  const availH = window.screen.availHeight || 900;
+  const circle = Math.max(360, Math.min(620, Math.floor((availW - gap * 3) / 2), Math.floor(availH * 0.54)));
+  const roofW = Math.min(availW - gap * 2, circle * 2 + gap);
+  const roofH = Math.max(240, Math.min(Math.round(roofW * 1560 / 3840), Math.max(240, availH - circle - gap * 3)));
+  return {
+    plaza: { left: availLeft + gap, top: availTop + gap, width: circle, height: circle },
+    arcade: { left: availLeft + gap * 2 + circle, top: availTop + gap, width: circle, height: circle },
+    roof: { left: availLeft + gap, top: availTop + circle + gap * 2, width: roofW, height: roofH }
+  };
+}
+
+function openSurfaceWindow(surface, rect) {
+  const features = 'popup,left=' + rect.left + ',top=' + rect.top + ',width=' + rect.width + ',height=' + rect.height;
+  const popup = window.open(screenUrl(surface.id, true), 'hyperbolic-' + surface.id, features);
+  if (!popup || popup.closed) return null;
+  try { popup.focus(); } catch {}
+  return popup;
+}
 
 function viewportFor(surface) {
   const viewport = document.createElement('div');
@@ -85,7 +117,7 @@ function viewportFor(surface) {
   viewport.dataset.shape = surface.shape;
   viewport.style.setProperty('--aspect', viewportAspect(surface));
   viewport.setAttribute('role', 'img');
-  viewport.setAttribute('aria-label', surface.label + ' live 3D view');
+  viewport.setAttribute('aria-label', surface.label + ' live view');
   return viewport;
 }
 
@@ -98,11 +130,21 @@ function makeCard(surface) {
   well.append(viewport);
   const caption = document.createElement('div');
   caption.className = 'screen-caption';
+  const meta = document.createElement('div');
   const name = document.createElement('h2');
   name.textContent = surface.label;
   const size = document.createElement('p');
   size.textContent = screenSize(surface);
-  caption.append(name, size);
+  meta.append(name, size);
+  const openOne = document.createElement('button');
+  openOne.type = 'button';
+  openOne.className = 'button button-secondary screen-open';
+  openOne.textContent = 'Open ↗';
+  openOne.addEventListener('click', () => {
+    const rects = popupRects();
+    openSurfaceWindow(surface, rects[surface.id]);
+  });
+  caption.append(meta, openOne);
   card.append(well, caption);
   deck.append(card);
   return { viewport, surface };
@@ -114,7 +156,7 @@ let viewer;
 let viewerTask;
 
 function syncViewer() {
-  const windowViews = activeViews.filter(({ surface }) => surface.shape === 'circle');
+  const windowViews = activeViews.filter(({ surface }) => surface.shape === 'circle' || (!roof3d && surface.id === 'roof'));
   if (windowViews.length && !windowSequence) {
     windowSequence = createWindowSequence(
       (message) => {
@@ -131,7 +173,7 @@ function syncViewer() {
   }
   windowSequence?.setViews(windowViews);
   syncFrameStream();
-  const roofViews = activeViews.filter(({ surface }) => surface.id === 'roof');
+  const roofViews = roof3d ? activeViews.filter(({ surface }) => surface.id === 'roof') : [];
   canvas.hidden = !roofViews.length;
   if (viewer) {
     viewer.setViews(roofViews);
@@ -143,7 +185,7 @@ function syncViewer() {
   renderStatus.hidden = false;
   viewerTask = import('./viewer.js').then(({ createViewer }) => {
     viewer = createViewer(canvas, surfaces, () => { renderStatus.hidden = true; }, wipeMasks);
-    viewer.setViews(activeViews.filter(({ surface }) => surface.id === 'roof'));
+    viewer.setViews(roofViews);
   }).catch((error) => {
     viewerTask = null;
     if (activeViews.length) {
@@ -158,6 +200,7 @@ function updateMode() {
   const params = new URLSearchParams(location.search);
   const surface = surfaces.find(({ id }) => params.get('screen') === id);
   const showBoard = !surface && params.get('view') === 'screens';
+  const showControls = params.has('controls');
   brief.hidden = showBoard || Boolean(surface);
   screenBoard.hidden = !showBoard;
   projection.hidden = !surface;
@@ -167,7 +210,9 @@ function updateMode() {
   document.querySelector('#venue-label').hidden = Boolean(surface);
   document.querySelector('#back-to-screens').hidden = !surface;
   document.body.classList.toggle('projection-mode', Boolean(surface));
-  document.body.classList.toggle('kiosk-mode', Boolean(surface) && (params.has('kiosk') || params.has('full')));
+  // Exhibition screen URLs (?screen=plaza|arcade|roof) are always frameless with zero margins or panels.
+  // Add &controls only if you explicitly want the header/fullscreen bar.
+  document.body.classList.toggle('kiosk-mode', Boolean(surface) && !showControls);
   document.body.classList.toggle('camera-mode', brief.hidden);
 
   if (surface) {
@@ -202,31 +247,34 @@ closeButton.addEventListener('click', () => {
 window.addEventListener('popstate', updateMode);
 
 document.querySelector('#launch-screens').addEventListener('click', () => {
+  const rects = popupRects();
   const blocked = [];
   for (const surface of surfaces) {
-    const width = surface.shape === 'circle' ? 760 : 1000;
-    const height = surface.shape === 'circle' ? 760 : 500;
-    const popup = window.open(screenUrl(surface.id), 'hyperbolic-' + surface.id,
-      'popup,width=' + width + ',height=' + height);
-    if (popup) popup.opener = null;
-    else blocked.push(surface);
+    const popup = openSurfaceWindow(surface, rects[surface.id]);
+    if (!popup) blocked.push(surface);
   }
 
   launchStatus.replaceChildren();
   launchStatus.hidden = !blocked.length;
   if (blocked.length) {
     const message = document.createElement('p');
-    message.textContent = 'The browser blocked some windows. Allow pop-ups for this site, or open the remaining feeds here.';
-    launchStatus.append(message);
+    message.textContent = 'Your browser blocked ' + blocked.length + ' of the 3 pop-up windows. Allow pop-ups for this site to launch all 3 at once, or open the remaining window' + (blocked.length > 1 ? 's' : '') + ' here:';
+    const actions = document.createElement('div');
+    actions.className = 'launch-actions';
     for (const surface of blocked) {
-      const link = document.createElement('a');
-      link.className = 'brief-link';
-      link.href = screenUrl(surface.id);
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.textContent = surface.label + ' ↗';
-      launchStatus.append(link);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'button button-secondary';
+      btn.textContent = 'Open ' + surface.label + ' ↗';
+      btn.addEventListener('click', () => {
+        if (openSurfaceWindow(surface, rects[surface.id])) {
+          btn.remove();
+          if (!actions.childElementCount) launchStatus.hidden = true;
+        }
+      });
+      actions.append(btn);
     }
+    launchStatus.append(message, actions);
   }
 });
 
@@ -236,13 +284,23 @@ if (remoteMode) {
   import('./wipe-remote.js').then(({ startRemote }) => startRemote(surfaces));
 }
 
-fullscreenButton.hidden = !document.fullscreenEnabled;
-fullscreenButton.addEventListener('click', async () => {
+async function toggleFullscreen() {
+  if (!document.fullscreenEnabled) return;
   try {
-    await document.body.requestFullscreen();
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.body.requestFullscreen();
   } catch {
     renderStatus.textContent = 'Fullscreen is unavailable in this browser window.';
     renderStatus.hidden = false;
+  }
+}
+
+fullscreenButton.hidden = !document.fullscreenEnabled;
+fullscreenButton.addEventListener('click', toggleFullscreen);
+projectionScreen.addEventListener('dblclick', toggleFullscreen);
+window.addEventListener('keydown', (e) => {
+  if ((e.key === 'f' || e.key === 'F') && document.body.classList.contains('projection-mode')) {
+    toggleFullscreen();
   }
 });
 document.addEventListener('fullscreenchange', () => { renderStatus.hidden = true; });

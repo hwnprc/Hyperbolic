@@ -1,3 +1,5 @@
+import { createRoofBand } from './roof-band.js';
+
 export const windowScenes = [
   ['01-warm', 'Warm'],
   ['02-circle-limit', 'Circle Limit Rain'],
@@ -22,6 +24,20 @@ function readSceneDuration() {
   return DEFAULT_DURATION_MS;
 }
 
+function readSyncedClock() {
+  const params = new URLSearchParams(location.search);
+  const rawStart = params.get('start');
+  const rawT0 = params.get('t0');
+  if (rawStart === null) return null;
+  const idx = Number(rawStart);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= windowScenes.length) return null;
+  const t0 = Number(rawT0);
+  return {
+    startIndex: idx,
+    sessionStart: Number.isFinite(t0) && t0 > 0 ? t0 : Date.now()
+  };
+}
+
 function pickRandomStartIndex() {
   const count = windowScenes.length;
   let last = -1;
@@ -35,7 +51,9 @@ function pickRandomStartIndex() {
 export const sceneDuration = readSceneDuration();
 
 export function createWindowSequence(onError, onLocalStroke = () => {}, { standalone = false } = {}) {
-  const channel = standalone ? null : new BroadcastChannel('hyperbolic-window-sequence');
+  const channel = standalone || typeof BroadcastChannel === 'undefined'
+    ? null
+    : new BroadcastChannel('hyperbolic-window-sequence');
   const composite = document.createElement('canvas');
   composite.width = composite.height = SIZE;
   const context = composite.getContext('2d');
@@ -45,18 +63,32 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   const lastFrame = document.createElement('canvas');
   lastFrame.width = lastFrame.height = SIZE;
   const lastContext = lastFrame.getContext('2d');
+  // The roof gets the same frame without the windows' fog: nobody can reach the ceiling to wipe it.
+  const clean = document.createElement('canvas');
+  clean.width = clean.height = SIZE;
+  const cleanContext = clean.getContext('2d');
+  const lastClean = document.createElement('canvas');
+  lastClean.width = lastClean.height = SIZE;
+  const lastCleanContext = lastClean.getContext('2d');
   const preview = document.createElement('canvas');
   preview.width = preview.height = 480;
   const previewContext = preview.getContext('2d');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // Fresh random starting scene on every load/refresh, advancing every 3 minutes with a zoom transition.
-  const startIndex = pickRandomStartIndex();
-  let sessionStart = Date.now();
+  // Fresh random starting scene on every load/refresh, unless launched with a synced clock (?start=&t0=).
+  const initialClock = readSyncedClock();
+  let startIndex = initialClock ? initialClock.startIndex : pickRandomStartIndex();
+  let sessionStart = initialClock ? initialClock.sessionStart : Date.now();
   let views = [], current = null, incoming = null;
-  let controller = null, release = null, rafId = 0, lastFrameAt = 0, leading = false;
+  let controller = null, release = null, rafId = 0, lastFrameAt = 0;
+  let leading = false, fallbackRendering = false, bcFramesSupported = true;
+  let followersUntil = 0, lastRemoteFrameAt = 0, watchdogTimer = 0, helloTimer = 0;
   let publishing = false, frameStep = null, lastName = '', lastStreamAt = 0;
+  // Any open roof, in this tab or another projector tab, asks the renderer for the fog-free frame.
+  let roofWanted = true;
   let streamHandler = null, streamActive = false, streamDirty = false;
+
+  const isRendering = () => leading || fallbackRendering;
 
   function stepState(now) {
     const sinceStart = Math.max(0, now - sessionStart);
@@ -66,22 +98,52 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     return { step, index, elapsed };
   }
 
-  function present(source, step, name) {
+  function present(source, step, name, roofSource = source) {
     lastContext.drawImage(source, 0, 0, SIZE, SIZE);
+    if (roofSource !== lastClean) lastCleanContext.drawImage(roofSource, 0, 0, SIZE, SIZE);
     frameStep = step;
     lastName = name;
-    for (const { canvas, viewport } of views) {
-      canvas.getContext('2d').drawImage(source, 0, 0, SIZE, SIZE);
+    for (const { canvas, viewport, band } of views) {
+      if (band) band.draw(roofSource);
+      else canvas.getContext('2d')?.drawImage(source, 0, 0, SIZE, SIZE);
       viewport.dataset.scene = name;
       viewport.dataset.slot = String(step);
     }
   }
 
+  function broadcastClock() {
+    if (!channel || !leading) return;
+    try { channel.postMessage({ type: 'clock', startIndex, sessionStart }); } catch {}
+  }
+
   if (channel) {
     channel.onmessage = ({ data }) => {
+      if (!data) return;
+      if (data.type === 'hello-follower') {
+        followersUntil = Date.now() + 12_000;
+        if (leading) broadcastClock();
+        return;
+      }
+      if (data.type === 'clock' && !leading) {
+        if (Number.isInteger(data.startIndex) && Number.isFinite(data.sessionStart)) {
+          const changed = data.startIndex !== startIndex || Math.abs(data.sessionStart - sessionStart) > 500;
+          startIndex = data.startIndex;
+          sessionStart = data.sessionStart;
+          if (changed && fallbackRendering) {
+            current?.iframe.remove();
+            incoming?.iframe.remove();
+            current = incoming = null;
+          }
+        }
+        return;
+      }
       if (data.type !== 'frame') return;
-      if (views.length && !leading) present(data.image, data.slot, data.name);
-      data.image.close();
+      lastRemoteFrameAt = performance.now();
+      // If the leader resumed pushing frames, yield our local fallback to avoid duplicate GPU work.
+      if (fallbackRendering && !leading) stopRenderLoop();
+      if (views.length && !leading) present(data.image, data.slot, data.name, data.clean || data.image);
+      data.image?.close?.();
+      data.clean?.close?.();
     };
   }
 
@@ -97,6 +159,9 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       entry.ready = Boolean(iframe.contentWindow.stepVariant && iframe.contentDocument.querySelector('#c'));
       entry.readyAt = Date.now();
       if (!entry.ready) onError('Unable to load the next window scene. Reload to try again.');
+      else if (isRendering() && !rafId) {
+        void draw().catch(error => { onError(error.message); stop(); });
+      }
     };
     iframe.src = '/variants/' + windowScenes[index][0] + '.html?screen=plaza&embedded';
     document.body.append(iframe);
@@ -117,6 +182,17 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     context.drawImage(canvas, 0, 0, SIZE, SIZE);
     const glass = win.variantGlass;
     if (glass?.behind?.width) context.drawImage(glass.behind, 0, 0, SIZE, SIZE);
+    if (roofWanted) {
+      cleanContext.save();
+      cleanContext.globalAlpha = opacity;
+      cleanContext.translate(SIZE / 2, SIZE / 2);
+      cleanContext.scale(scale, scale);
+      cleanContext.translate(-SIZE / 2, -SIZE / 2);
+      cleanContext.drawImage(canvas, 0, 0, SIZE, SIZE);
+      if (glass?.behind?.width) cleanContext.drawImage(glass.behind, 0, 0, SIZE, SIZE);
+      if (glass?.overlay?.width) cleanContext.drawImage(glass.overlay, 0, 0, SIZE, SIZE);
+      cleanContext.restore();
+    }
     if (glass && !glass.fog.classList.contains('off')) {
       fogContext.clearRect(0, 0, SIZE, SIZE);
       fogContext.filter = 'blur(10px) brightness(1.07) saturate(.7)';
@@ -134,7 +210,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   }
 
   async function draw() {
-    if (!leading) return;
+    if (!isRendering()) return;
     const now = Date.now();
     const { step, elapsed } = stepState(now);
     if (!current) current = loadScene(step);
@@ -148,6 +224,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     if (current.ready) {
       context.fillStyle = '#000';
       context.fillRect(0, 0, SIZE, SIZE);
+      if (roofWanted) { cleanContext.fillStyle = '#000'; cleanContext.fillRect(0, 0, SIZE, SIZE); }
       if (incoming?.ready && incoming.step === step) {
         const scheduledAt = sessionStart + step * sceneDuration;
         const started = Math.max(scheduledAt, incoming.readyAt);
@@ -165,7 +242,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         drawScene(current, 1, 1);
       }
       const name = windowScenes[current.index][1];
-      present(composite, current.step, name);
+      present(composite, current.step, name, clean);
       if (streamActive && streamHandler && (streamDirty || now - lastStreamAt >= 180)) {
         lastStreamAt = now;
         streamDirty = false;
@@ -177,18 +254,28 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
           dataUrl: preview.toDataURL('image/jpeg', 0.72)
         });
       }
-      if (channel && !publishing) {
+      if (leading && channel && bcFramesSupported && !publishing && now < followersUntil) {
         publishing = true;
+        let image = null, roofImage = null;
         try {
-          const image = await createImageBitmap(composite);
-          if (leading) channel.postMessage({ type: 'frame', image, slot: current.step, name });
-          image.close();
-        } finally { publishing = false; }
+          image = await createImageBitmap(composite);
+          roofImage = roofWanted ? await createImageBitmap(clean) : null;
+          if (leading) channel.postMessage({ type: 'frame', image, clean: roofImage, slot: current.step, name });
+        } catch {
+          // Safari and some embedded contexts cannot clone ImageBitmap over BroadcastChannel;
+          // followers automatically switch to synced local rendering via their watchdog.
+          bcFramesSupported = false;
+        } finally {
+          image?.close?.();
+          roofImage?.close?.();
+          publishing = false;
+        }
       }
     }
-    if (leading) {
+    if (!current.ready) return;
+    if (isRendering()) {
       rafId = requestAnimationFrame((ts) => {
-        if (!leading) return;
+        if (!isRendering()) return;
         if (ts - lastFrameAt < 30) {
           rafId = requestAnimationFrame(() => {
             lastFrameAt = performance.now();
@@ -202,24 +289,66 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     }
   }
 
-  function stop() {
-    leading = false;
+  function stopRenderLoop() {
+    fallbackRendering = false;
     cancelAnimationFrame(rafId);
     rafId = 0;
     current?.iframe.remove();
     incoming?.iframe.remove();
     current = incoming = null;
+  }
+
+  function stopFollowerTimers() {
+    clearInterval(watchdogTimer);
+    clearInterval(helloTimer);
+    watchdogTimer = 0;
+    helloTimer = 0;
+  }
+
+  function stop() {
+    leading = false;
+    stopFollowerTimers();
+    stopRenderLoop();
     controller?.abort();
     controller = null;
     release?.();
     release = null;
   }
 
-  function startLeading() {
-    leading = true;
-    sessionStart = Date.now();
+  function startRenderLoop() {
+    if (rafId) return;
     lastFrameAt = 0;
     void draw().catch(error => { onError(error.message); stop(); });
+  }
+
+  function startLeading() {
+    stopFollowerTimers();
+    leading = true;
+    fallbackRendering = false;
+    broadcastClock();
+    startRenderLoop();
+  }
+
+  function startFollowerWatchdog() {
+    if (watchdogTimer) return;
+    const ping = () => {
+      if (!leading && channel && !document.hidden) {
+        try { channel.postMessage({ type: 'hello-follower' }); } catch {}
+      }
+    };
+    ping();
+    helloTimer = setInterval(ping, 4000);
+    const joinedAt = performance.now();
+    watchdogTimer = setInterval(() => {
+      if (leading || !views.length || document.hidden) return;
+      const now = performance.now();
+      const sinceFrame = lastRemoteFrameAt ? now - lastRemoteFrameAt : now - joinedAt;
+      // If the leader tab is throttled behind popups or cannot clone bitmaps, render locally in sync.
+      if (!fallbackRendering && sinceFrame > 900) {
+        fallbackRendering = true;
+        startRenderLoop();
+      }
+    }, 350);
   }
 
   function coordinate() {
@@ -230,19 +359,50 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       return;
     }
     controller = new AbortController();
-    // Keep a gentle heartbeat frame active while the Web Locks IPC resolves.
-    const pendingRaf = requestAnimationFrame(() => {});
-    // One tab renders. The board and both projector tabs share its completed frames.
-    navigator.locks.request('hyperbolic-window-renderer', { signal: controller.signal }, async () => {
-      cancelAnimationFrame(pendingRaf);
+    let lockResolved = false;
+    // If Web Locks IPC is unavailable or stalled in a sandboxed/embedded frame, start rendering anyway.
+    const lockTimer = setTimeout(() => {
+      if (lockResolved || !controller) return;
+      lockResolved = true;
+      controller = null;
+      startLeading();
+    }, 150);
+
+    const holdLock = async (lock) => {
+      clearTimeout(lockTimer);
+      lockResolved = true;
+      if (!lock) return false;
       await new Promise(resolve => {
         release = resolve;
         startLeading();
       });
+      return true;
+    };
+
+    // Fast path: grab leadership immediately if no other tab holds the renderer lock.
+    navigator.locks.request('hyperbolic-window-renderer', { ifAvailable: true }, async (lock) => {
+      if (lockResolved) return;
+      if (lock) return holdLock(lock);
+      clearTimeout(lockTimer);
+      lockResolved = true;
+      // Another tab holds the lock: subscribe to its frames, with a 900ms synced local fallback,
+      // and wait to take over leadership if that tab closes.
+      startFollowerWatchdog();
+      navigator.locks.request('hyperbolic-window-renderer', { signal: controller.signal }, async () => {
+        await new Promise(resolve => {
+          release = resolve;
+          startLeading();
+        });
+      }).catch(error => {
+        if (error.name === 'AbortError') return;
+        controller = null;
+        startLeading();
+      });
     }).catch(error => {
-      cancelAnimationFrame(pendingRaf);
+      clearTimeout(lockTimer);
+      if (lockResolved) return;
+      lockResolved = true;
       if (error.name === 'AbortError') return;
-      // Sandboxed iframes can deny Web Locks; fall back cleanly to independent rendering.
       controller = null;
       startLeading();
     });
@@ -289,23 +449,29 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   document.addEventListener('visibilitychange', coordinate);
   window.addEventListener('pagehide', stop);
   return {
+    getClock() {
+      return { startIndex, sessionStart };
+    },
     setViews(next) {
       views = next.map(({ viewport, surface }) => {
-        let canvas = viewport.querySelector('.window-film');
+        const roof = surface.shape === 'rectangle';
+        let canvas = viewport.querySelector(roof ? '.roof-film' : '.window-film');
         if (!canvas) {
           canvas = document.createElement('canvas');
-          canvas.className = 'window-film';
-          canvas.width = canvas.height = SIZE;
+          canvas.className = roof ? 'roof-film' : 'window-film';
+          canvas.width = roof ? 1920 : SIZE;
+          canvas.height = roof ? Math.round(1920 * surface.height / surface.width) : SIZE;
+          if (roof) canvas.band = createRoofBand(canvas);
           attachDirectWipe(canvas, surface.id);
           viewport.append(canvas);
         }
-        return { viewport, canvas };
+        return { viewport, canvas, band: canvas.band };
       });
-      if (frameStep !== null) present(lastFrame, frameStep, lastName);
+      if (frameStep !== null) present(lastFrame, frameStep, lastName, lastClean);
       coordinate();
     },
     stroke(stroke) {
-      if (!leading) return;
+      if (!isRendering()) return;
       // Both circular windows display the same scene; roof wipes still feed the shared snow meter.
       const targetScreen = stroke.screen === 'roof' ? 'roof' : 'plaza';
       for (const entry of [current, incoming]) {
