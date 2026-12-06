@@ -37,7 +37,7 @@ html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.4 Inter,sy
 </div>
 
 <script id="fs" type="x-shader/x-fragment">
-uniform vec2 R; uniform float T; uniform float H; uniform float F; uniform float TR;
+uniform vec2 R; uniform float T; uniform float H; uniform float F; uniform float TR; uniform float RV;
 uniform sampler2D S;
 uniform vec3 RP[24];
 uniform vec4 WK[3]; uniform vec3 WC[3];
@@ -55,9 +55,11 @@ vec3 pal(float h){
 }
 /* the puddle's reflection of the street, sky and tree, in hyperbolic coordinates */
 vec3 refl(vec2 z){
-  vec2 a=H*vec2(.12*sin(T*.037),.09*cos(T*.029));
-  z=mob(z,a);
-  float ang=T*.006; z=cmul(z,vec2(cos(ang),sin(ang)));
+  if(RV<.5){
+    vec2 a=H*vec2(.12*sin(T*.037),.09*cos(T*.029));
+    z=mob(z,a);
+    float ang=T*.006; z=cmul(z,vec2(cos(ang),sin(ang)));
+  }
   if(F>.5)z.y=-z.y;
   float r=min(length(z),.9993);
   float d=mix(r*3.6,2.*atanh_(r),H);
@@ -183,8 +185,8 @@ void main(){
       }
     }
   }
-  /* slow breathing of the water surface */
-  gs+=.12*vec2(sin(p.y*23.+T*.7)+sin(p.x*17.-T*.5),cos(p.x*19.+T*.6)+cos(p.y*29.+T*.4))*.02;
+  /* slow breathing of the water surface (circle puddle only; roof stays still) */
+  if(RV<.5) gs+=.12*vec2(sin(p.y*23.+T*.7)+sin(p.x*17.-T*.5),cos(p.x*19.+T*.6)+cos(p.y*29.+T*.4))*.02;
   vec2 pr=p+gs*.05;
   if(length(pr)>.9995)pr*=.9995/length(pr);
   vec3 col=refl(pr);
@@ -403,8 +405,11 @@ const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,DD?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-const U={};for(const n of ['R','T','H','F','S','TR','RP','WK','WC'])U[n]=gl.getUniformLocation(pr,n);
+const U={};for(const n of ['R','T','H','F','S','TR','RV','RP','WK','WC'])U[n]=gl.getUniformLocation(pr,n);
 gl.uniform1i(U.S,0);
+const isRoofView=new URLSearchParams(location.search).has('roofview');
+const isNoDrops=new URLSearchParams(location.search).has('nodrops');
+gl.uniform1f(U.RV,isRoofView?1:0);
 
 /* ---------- drops + ripples: 24 recycled slots (x, y, impact time) ---------- */
 const NR=24,AIR=.55,LIFE=3.4,rp=new Float32Array(NR*3);
@@ -417,7 +422,7 @@ function spawnDrop(at){
   const a=Math.random()*6.2832,rr=Math.sqrt(Math.random())*.93;
   rp[best*3]=Math.cos(a)*rr;rp[best*3+1]=Math.sin(a)*rr;rp[best*3+2]=at;
 }
-for(let i=0;i<15;i++)spawnDrop(tr-Math.random()*3.2+.3);
+if(!isNoDrops)for(let i=0;i<15;i++)spawnDrop(tr-Math.random()*3.2+.3);
 
 /* ---------- walkers seen from above, crossing the puddle's edge ---------- */
 const UCOL=[[.08,.08,.1],[.75,.12,.14],[.12,.25,.5],[.85,.82,.74],[.18,.4,.24],[.8,.55,.15],[.4,.17,.45]];
@@ -458,7 +463,8 @@ function frame(now){
   const mdt=RM?0:dt;
   paintFrame(t,mdt);
   const dtr=mdt*(.35+ +spdEl.value);tr+=dtr;
-  acc+=dtr*(.5+ +drpEl.value*7);while(acc>1){acc--;spawnDrop(tr+AIR*(.6+Math.random()*.4));}
+  const drpRate=+drpEl.value;
+  if(!isNoDrops&&drpRate>0){acc+=dtr*(.5+drpRate*7);while(acc>1){acc--;spawnDrop(tr+AIR*(.6+Math.random()*.4));}}
   updWalkers(mdt);
   gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,st);
   if(DD)gl.generateMipmap(gl.TEXTURE_2D);
