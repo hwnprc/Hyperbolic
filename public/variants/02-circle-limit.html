@@ -587,12 +587,11 @@ if(canvas){
     if(!snowing)energy=Math.max(0,energy-dt*.005);
     let st={still:0,frost:0,glass:0,hide:0,morph:0,snow:0};
     if(!base&&nowMs>1500)base={fall:fallEl?.value,drop:dropEl?.value};
-    if(base&&!storyAt&&fallEl){const want=(+base.fall)*(1-.6*energy);if(Math.abs(want-fallEl.value)>.01)setSlider(fallEl,want);}
     if(storyAt){const e=(nowMs-storyAt)/1000;st=story(e);
-      if(saved){if(fallEl)setSlider(fallEl,(+saved.fall)*(1-.97*st.still));if(dropEl)setSlider(dropEl,(+saved.drop)*(1-.95*st.hide));}
+      if(saved){if(dropEl)setSlider(dropEl,(+saved.drop)*(1-.95*st.hide));}
       if(e>5&&!rang.snow){rang.snow=true;snowBegins();}
       if(e>50&&!rang.thaw){rang.thaw=true;thawSound();}
-      if(e>=60){storyAt=0;if(saved){setSlider(fallEl,saved.fall);setSlider(dropEl,saved.drop);saved=null;}}}
+      if(e>=60){storyAt=0;if(saved){setSlider(dropEl,saved.drop);saved=null;}}}
     snowAmt=st.snow;
     const target=FOG*(1-.35*snowAmt);
     if(Math.abs(level-target)>.002){level+=Math.sign(target-level)*Math.min(Math.abs(target-level),dt/4);dirty=true;}
