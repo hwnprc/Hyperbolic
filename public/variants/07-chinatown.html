@@ -135,16 +135,28 @@ const bulbs=[];   /* twinkling string-light bulbs [x,y,col,r,ph] */
 const neons=[];   /* neon outlines drawn per frame */
 const bc=document.createElement('canvas');bc.width=512;bc.height=256;const bx=bc.getContext('2d');
 
-/* abstract glyph-like marks (not real characters) inside an s x s box */
-function glyph(c,x,y,s,col,lw){
-  c.strokeStyle=col;c.lineWidth=lw||s*.11;c.lineCap='square';c.beginPath();
-  const P=k=>x+s*(.15+.35*k),Q=k=>y+s*(.15+.35*k);
-  const n=4+Math.floor(rnd()*3);
-  for(let i=0;i<n;i++){
-    const a=Math.floor(rnd()*3),b0=Math.floor(rnd()*2),L=1+Math.floor(rnd()*(2-b0));
-    if(rnd()<.5){c.moveTo(P(b0),Q(a));c.lineTo(P(b0+L),Q(a));}else{c.moveTo(P(a),Q(b0));c.lineTo(P(a),Q(b0+L));}
+/* Authentic San Francisco Chinatown Traditional Chinese calligraphy signs */
+const CN_FONT='"Songti TC","STSong","Hiragino Mincho ProN","Noto Serif TC","PingFang TC","Heiti TC",serif';
+const SHOP_SIGNS=['金龍茶樓','聖誕快樂','福星酒家','永安藥房','金山餅家','珍寶點心','華埠夜市','平安如意','翡翠酒樓','吉祥麵家'];
+const VERT_SIGNS=['金龍茶樓','珍寶點心','福星酒家','聖誕快樂','永安參茸','金山餅家','翡翠海鮮','華埠茶室','平安大吉','古玩玉器'];
+let shopSignIdx=0,vertSignIdx=0;
+function drawChineseText(c,text,cx,cy,size,col,vertical){
+  c.save();
+  c.font=`700 ${Math.round(size)}px ${CN_FONT}`;
+  c.textAlign='center';c.textBaseline='middle';
+  c.shadowColor='rgba(255,180,60,.55)';c.shadowBlur=size*.28;
+  c.fillStyle=col;
+  const chars=[...text];
+  if(vertical){
+    const step=size*1.12;
+    const startY=cy-((chars.length-1)*step)/2;
+    chars.forEach((ch,i)=>c.fillText(ch,cx,startY+i*step));
+  }else{
+    const step=size*1.18;
+    const startX=cx-((chars.length-1)*step)/2;
+    chars.forEach((ch,i)=>c.fillText(ch,startX+i*step,cy));
   }
-  c.stroke();
+  c.restore();
 }
 
 /* pagoda eave: green glazed tiles, upturned corners, red fascia, lights along the edge */
@@ -242,11 +254,13 @@ function building(L,R,top){
   else{b.fillStyle='#1a4a32';b.fillRect(L-4,top-8,w+8,12);b.fillStyle='#7d1414';b.fillRect(L-4,top+4,w+8,6);}
   /* mid eave above the shops */
   eave(b,L+2,R-2,shopTop-8,14,rnd()<.6?'warm':null);
-  /* fascia sign band with gold glyphs */
+  /* fascia sign band with authentic Traditional Chinese calligraphy */
   const sb=pick(['#8c1616','#1b5236','#6a1010','#2a2a2a']);
   b.fillStyle=sb;b.fillRect(L+8,shopTop+4,w-16,34);
   b.strokeStyle='#d8a540';b.lineWidth=2;b.strokeRect(L+10,shopTop+6,w-20,30);
-  for(let x=L+20;x<R-44;x+=34)glyph(b,x,shopTop+8,26,'#f1c45a',3);
+  const signText=SHOP_SIGNS[shopSignIdx++%SHOP_SIGNS.length];
+  const fSize=Math.min(24,(w-34)/(signText.length*1.25));
+  drawChineseText(b,signText,(L+R)/2,shopTop+22,fSize,'#f7d06b',false);
   /* fogged shop window and door */
   const doorX=L+40+rnd()*Math.max(0,w-140);
   const sp1=shopfront(b,L+10,doorX-4,shopTop+46,HZ-6);
@@ -255,10 +269,12 @@ function building(L,R,top){
   b.fillStyle='rgba(255,190,110,.35)';b.fillRect(doorX+6,shopTop+54,24,50);
   /* vertical protruding neon sign */
   if(rnd()<.6&&w>120){
-    const sx=rnd()<.5?L+14:R-46,sy=top+60+rnd()*80,sh2=150+rnd()*90;
-    b.fillStyle=pick(['#5a0c10','#0f2b22','#2a0c24']);b.fillRect(sx,sy,32,sh2);
-    for(let y=sy+8;y<sy+sh2-28;y+=30)glyph(b,sx+4,y,24,'#f6d38a',3);
-    neons.push({x:sx,y:sy,w:32,h:sh2,col:pick(['255,60,90','255,40,40','80,255,190','255,150,60']),ph:rnd()*9,flick:rnd()<.25});
+    const sx=rnd()<.5?L+14:R-46,sy=top+60+rnd()*80,sh2=148+rnd()*64;
+    b.fillStyle=pick(['#5a0c10','#0f2b22','#2a0c24']);b.fillRect(sx,sy,36,sh2);
+    const vText=VERT_SIGNS[vertSignIdx++%VERT_SIGNS.length];
+    const vSize=Math.min(25,(sh2-20)/(vText.length*1.16));
+    drawChineseText(b,vText,sx+18,sy+sh2/2,vSize,'#fae096',true);
+    neons.push({x:sx,y:sy,w:36,h:sh2,col:pick(['255,60,90','255,40,40','80,255,190','255,150,60']),ph:rnd()*9,flick:rnd()<.25});
   }
   return [sp1,sp2];
 }
@@ -289,8 +305,8 @@ function farStreet(){
   b.fillStyle='#5a1010';b.fillRect(cx-80,base-180,160,26);
   eave(b,cx-92,cx+92,base-182,24,'warm');
   eave(b,cx-50,cx+50,base-214,16,null);
-  b.fillStyle='#14361f';b.fillRect(cx-36,base-176,72,22);b.strokeStyle='#d8a540';b.lineWidth=2;b.strokeRect(cx-36,base-176,72,22);
-  for(let x=cx-32;x<cx+30;x+=21)glyph(b,x,base-174,18,'#f1c45a',2);
+  b.fillStyle='#14361f';b.fillRect(cx-40,base-176,80,22);b.strokeStyle='#d8a540';b.lineWidth=2;b.strokeRect(cx-40,base-176,80,22);
+  drawChineseText(b,'天下為公',cx,base-165,14,'#f7d06b',false);
   /* tiny lanterns on the gate */
   b.restore();
   for(const x of [cx-106,cx+106])for(let y=base-210;y<base-60;y+=50)bulbs.push([x,y,'#ff3a2a',5,rnd()*6]);

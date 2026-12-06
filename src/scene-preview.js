@@ -4,7 +4,7 @@ import { windowScenes } from './window-sequence.js';
 const SIZE = 1280;
 const ROOF_W = 1600;
 const ROOF_H = Math.round(ROOF_W * 1560 / 3840);
-const FLAT_ROOF_SCENES = new Set(['10-train-window', '11-golden-gate', '12-dolores-park']);
+const FLAT_ROOF_SCENES = new Set(['06-embarcadero', '10-train-window', '11-golden-gate', '12-dolores-park']);
 const TOP_DOWN_ROOF_SCENES = new Set(['04-puddle-mirror', '09-ice-rink', '10-train-window', '11-golden-gate', '12-dolores-park']);
 
 function releaseIframe(entry) {
@@ -142,7 +142,9 @@ export function startScenePreview() {
     openCircleLink.href = `?screen=plaza&scene=${encodeURIComponent(id)}`;
     openRoofLink.href = `?screen=roof&scene=${encodeURIComponent(id)}`;
     roofMeta.textContent = FLAT_ROOF_SCENES.has(id)
-      ? '3840 × 1560 · flat top-down roof view (fog-free)'
+      ? (TOP_DOWN_ROOF_SCENES.has(id)
+          ? '3840 × 1560 · flat top-down roof view (fog-free)'
+          : '3840 × 1560 · panoramic roof view (fog-free)')
       : '3840 × 1560 · dome roof view (fog-free)';
   }
 
