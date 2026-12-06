@@ -37,8 +37,8 @@ button { cursor: pointer; }
   display: inline-flex; align-items: center; gap: 13px;
   text-transform: uppercase; letter-spacing: .23em; font-size: .76rem; font-weight: 600;
 }
-/* The mark: a round window drawn as a Poincare disk (an ideal triangle of geodesics, a smaller one
-   nested toward the rim), capped like a Christmas ornament, with the glint of a raindrop lens. */
+/* The mark: a raindrop that is also a Christmas ornament (its hanging loop on top), holding two
+   geodesics of the hyperbolic disk and the glint of a lens. */
 .brand-mark { width: 30px; height: auto; flex: none; filter: drop-shadow(0 0 6px #ebc68a55); transition: filter .4s; }
 .brand:hover .brand-mark { filter: drop-shadow(0 0 10px #ebc68a99); }
 .brand-word { font: 400 1.32rem/1 var(--serif); letter-spacing: .01em; text-transform: none; }
