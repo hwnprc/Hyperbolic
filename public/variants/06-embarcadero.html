@@ -204,23 +204,23 @@ function palm(x,base,h,lean){
   const top=[x+lean,base-h],ctl=[x+lean*.15,base-h*.55];
   const P=(u)=>{const a=(1-u)*(1-u),bq=2*u*(1-u),c=u*u;return [a*x+bq*ctl[0]+c*top[0],a*base+bq*ctl[1]+c*top[1]];};
   f.fillStyle='#0c1020';f.beginPath();
-  for(let i=0;i<=20;i++){const [px,py]=P(i/20),w=9-4*i/20;i?f.lineTo(px-w,py):f.moveTo(px-w,py);}
-  for(let i=20;i>=0;i--){const [px,py]=P(i/20),w=9-4*i/20;f.lineTo(px+w,py);}
+  for(let i=0;i<=20;i++){const [px,py]=P(i/20),w=6.5-3*i/20;i?f.lineTo(px-w,py):f.moveTo(px-w,py);}
+  for(let i=20;i>=0;i--){const [px,py]=P(i/20),w=6.5-3*i/20;f.lineTo(px+w,py);}
   f.closePath();f.fill();
-  /* fronds: drooping cut-paper leaves */
+  /* fronds: drooping cut-paper leaves (scaled cleanly for lower waterfront palms) */
   const nf=9;
   for(let k=0;k<nf;k++){
-    const a=-Math.PI*.98+k/(nf-1)*Math.PI*.96+(rnd()-.5)*.2,L=95+rnd()*40,dx=Math.cos(a),dy=Math.sin(a);
+    const a=-Math.PI*.98+k/(nf-1)*Math.PI*.96+(rnd()-.5)*.2,L=50+rnd()*22,dx=Math.cos(a),dy=Math.sin(a);
     const ex=top[0]+dx*L,ey=top[1]+dy*L*.45+L*.42;
-    const cx=top[0]+dx*L*.55,cy=top[1]+dy*L*.5-18;
+    const cx=top[0]+dx*L*.55,cy=top[1]+dy*L*.5-10;
     f.beginPath();f.moveTo(top[0],top[1]);
-    f.quadraticCurveTo(cx-dy*10,cy-6,ex,ey);f.quadraticCurveTo(cx+dy*6,cy+12,top[0],top[1]+4);f.fill();
-    for(let i=2;i<=7;i++){const u=i/8,qx=(1-u)*(1-u)*top[0]+2*u*(1-u)*cx+u*u*ex,qy=(1-u)*(1-u)*top[1]+2*u*(1-u)*cy+u*u*ey;bulbs.push([qx,qy+2,rnd()<.5?'#fff1d2':'#9effc4',2.2,rnd()*6,1]);}
+    f.quadraticCurveTo(cx-dy*6,cy-4,ex,ey);f.quadraticCurveTo(cx+dy*4,cy+7,top[0],top[1]+3);f.fill();
+    for(let i=2;i<=6;i++){const u=i/7,qx=(1-u)*(1-u)*top[0]+2*u*(1-u)*cx+u*u*ex,qy=(1-u)*(1-u)*top[1]+2*u*(1-u)*cy+u*u*ey;bulbs.push([qx,qy+1.5,rnd()<.5?'#fff1d2':'#9effc4',1.8,rnd()*6,1]);}
   }
-  f.beginPath();f.arc(top[0],top[1]+4,11,0,TAU);f.fill();
+  f.beginPath();f.arc(top[0],top[1]+3,7.5,0,TAU);f.fill();
   /* lights spiralling up the trunk */
-  for(let i=0;i<70;i++){const u=.04+i/70*.9,[px,py]=P(u),w=9-4*u,s=Math.sin(u*TAU*9);if(Math.cos(u*TAU*9)<-.2)continue;
-    bulbs.push([px+s*w*.9,py,WARMB[i%4],2.3,rnd()*6,1]);}
+  for(let i=0;i<38;i++){const u=.05+i/38*.9,[px,py]=P(u),w=6.5-3*u,s=Math.sin(u*TAU*5);if(Math.cos(u*TAU*5)<-.2)continue;
+    bulbs.push([px+s*w*.9,py,WARMB[i%4],2.0,rnd()*6,1]);}
 }
 function lamp(x,base){
   f.fillStyle='#0b0f1c';f.fillRect(x-3,base-150,6,150);f.fillRect(x-8,base-14,16,14);f.fillRect(x-9,base-150,18,6);
@@ -279,9 +279,9 @@ function paintFront(){
   noShadow(f);
   for(let i=0;i<70;i++){const u=rnd(),y=tb-200+u*196,w=u*76;bulbs.push([tx+(rnd()*2-1)*w*.85,y,['#ffcf73','#ff6b4a','#fff1c9','#7dffa6'][i%4],2.4,rnd()*6,1]);}
   bulbs.push([tx,tb-206,'#ffe3a0',6,0,1]);
-  /* palms and lamps along the promenade */
+  /* palms and lamps along the promenade (lower waterfront palms at ~half height) */
   layerShadow(f,20,7,.75);
-  for(const [x,h,ln] of [[150,330,-30],[450,350,22],[770,310,-20],[1275,320,24],[1560,345,-22],[1860,310,18]])palm(x,HZ+10,h,ln);
+  for(const [x,h,ln] of [[150,165,-14],[450,175,11],[770,155,-10],[1275,160,12],[1560,172,-11],[1860,155,9]])palm(x,HZ+10,h,ln);
   for(const x of [300,1000-70,1118,1420,1710,1990])lamp(x,HZ+10);
   /* railing at the water's edge */
   f.fillStyle='#0b0e1a';f.fillRect(0,HZ-20,SW,5);f.fillRect(0,HZ-6,SW,3);

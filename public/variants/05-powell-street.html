@@ -63,9 +63,9 @@ vec3 pic(vec2 u){
   vec2 q=u*(rho/max(ru,1e-5));
   /* wobbling brush edges */
   q+=(vec2(vn(q*30.),vn(q*30.+31.7))-.5)*.0065+(vec2(vn(q*8.+5.),vn(q*8.+9.3))-.5)*.006;
-  /* On ?roofview, lift framing to reveal a generous upper night sky, clouds, Bay Bridge & overhead garlands */
+  /* On ?roofview, the 2D scene is painted natively at 2.4:1 wide (no horizontal stretching in the center) */
   vec2 t=RV>.5
-    ? clamp(vec2(q.x/2.25+.5, q.y/2.20+.65),.001,.999)
+    ? clamp(vec2(q.x*.49+.5, q.y*.49+.53),.001,.999)
     : clamp(q/2.5+.5,.001,.999);
   vec3 c=texture2D(S,t).rgb;
   vec3 bl=texture2D(B,t).rgb;
@@ -145,17 +145,19 @@ void main(){
 <script>
 {
 /* ---------- the picture: a 2D canvas, painted once (static) + every frame (moving) ---------- */
-const PS=1280,PU=512,LIM=1.25;            /* picture spans [-1.25,1.25]^2 */
-const st=document.createElement('canvas');st.width=st.height=PS;const g=st.getContext('2d');
-const bg=document.createElement('canvas');bg.width=bg.height=PS;const b=bg.getContext('2d');
-const bc=document.createElement('canvas');bc.width=bc.height=320;const bx=bc.getContext('2d');
+const ROOFVIEW=new URLSearchParams(location.search).has('roofview');
+const PW=ROOFVIEW?2400:1280,PH=ROOFVIEW?1000:1280,PU=ROOFVIEW?540:512;
+const LIMX=PW/(2*PU),LIMY=PH/(2*PU);
+const st=document.createElement('canvas');st.width=PW;st.height=PH;const g=st.getContext('2d');
+const bg=document.createElement('canvas');bg.width=PW;bg.height=PH;const b=bg.getContext('2d');
+const bc=document.createElement('canvas');bc.width=ROOFVIEW?480:320;bc.height=ROOFVIEW?200:320;const bx=bc.getContext('2d');
 let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const pick=a=>a[Math.floor(rnd()*a.length)];
 
 /* camera: eye 4 m up at the foot of a steep (42%, painter's licence) hill */
 const F=1.6,E=4,S=.42,VP=.5,YH=VP-F*S,ZC=34,XB=5.8,CURB=3;
 const gnd=z=>S*z;
-function P(x,h,z){return [(F*x/z+LIM)*PU,(LIM-(YH+F*(h-E)/z))*PU];}
+function P(x,h,z){return [(F*x/z+LIMX)*PU,(LIMY-(YH+F*(h-E)/z))*PU];}
 const Pr=(x,h,z)=>P(x,gnd(z)+h,z);
 const scl=z=>F/z*PU;
 /* quad on a vertical face from a=[x,z] to b=[x,z], absolute heights */
@@ -180,7 +182,7 @@ function brush(c,pts,col,o={}){
   c.save();poly(c,amp>0?wob(pts,amp):pts);c.fillStyle=rgba(col,o.a??1);c.fill();
   if(den>0){c.clip();
     let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of pts){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1]);}
-    x0=Math.max(x0,-20);y0=Math.max(y0,-20);x1=Math.min(x1,PS+20);y1=Math.min(y1,PS+20);
+    x0=Math.max(x0,-20);y0=Math.max(y0,-20);x1=Math.min(x1,PW+20);y1=Math.min(y1,PH+20);
     const area=(x1-x0)*(y1-y0);
     if(area>4){const sw=o.sw??Math.max(1.5,Math.min(14,Math.sqrt(area)/14));const n=Math.min(o.cap??260,area/(sw*sw*3.5)*den);
       c.lineCap='round';
@@ -204,39 +206,39 @@ function wreath(c,x,y,r,flat){
 /* ---------- static painting ---------- */
 const lightsStatic=[];     /* [x,y,r,col] warm sources for wet reflections */
 function paintSky(){
-  const sk=b.createLinearGradient(0,0,0,PS*.5);
+  const sk=b.createLinearGradient(0,0,0,PH*.55);
   sk.addColorStop(0,'#141a26');sk.addColorStop(.6,'#262c3a');sk.addColorStop(1,'#3b3640');
-  b.fillStyle=sk;b.fillRect(0,0,PS,PS);
+  b.fillStyle=sk;b.fillRect(0,0,PW,PH);
   /* rain clouds lit from below by the city */
-  for(let i=0;i<160;i++){const x=rnd()*PS,y=rnd()*PS*.42,r=30+rnd()*90;
-    b.fillStyle=rgba(mixc(hx('#3a4254'),hx('#6a5450'),y/(PS*.42)),.06+rnd()*.06);b.beginPath();b.ellipse(x,y,r*1.8,r*.6,(rnd()-.5)*.3,0,7);b.fill();}
+  for(let i=0;i<200;i++){const x=rnd()*PW,y=rnd()*PH*.45,r=30+rnd()*90;
+    b.fillStyle=rgba(mixc(hx('#3a4254'),hx('#6a5450'),y/(PH*.45)),.06+rnd()*.06);b.beginPath();b.ellipse(x,y,r*1.8,r*.6,(rnd()-.5)*.3,0,7);b.fill();}
   const [,cy]=P(0,gnd(ZC),ZC);
-  glow(b,PS/2,cy,380,hx('#c87a48'),.2);
+  glow(b,PW/2,cy,380,hx('#c87a48'),.2);
   /* the far city below the crest, then the bridge's lights faint in the rain */
-  for(let i=0;i<420;i++){const x=PS/2+(rnd()-.5)*900,y=cy-4-rnd()*40*(1-Math.abs(x-PS/2)/500);
+  for(let i=0;i<420;i++){const x=PW/2+(rnd()-.5)*900,y=cy-4-rnd()*40*(1-Math.abs(x-PW/2)/500);
     b.fillStyle=rgba(rnd()<.7?GOLD:hx('#cfe0ff'),.25+rnd()*.35);b.fillRect(x,y,1.6,1.6);}
   const deck=cy-150;
   b.save();b.filter='blur(1.2px)';
-  b.strokeStyle='rgba(140,150,175,.35)';b.lineWidth=2;b.beginPath();b.moveTo(PS/2-520,deck+8);b.lineTo(PS/2+520,deck-6);b.stroke();
-  const tw=[PS/2-150,PS/2+40,PS/2+230];
+  b.strokeStyle='rgba(140,150,175,.35)';b.lineWidth=2;b.beginPath();b.moveTo(PW/2-520,deck+8);b.lineTo(PW/2+520,deck-6);b.stroke();
+  const tw=[PW/2-150,PW/2+40,PW/2+230];
   for(const t of tw){b.fillStyle='rgba(130,140,165,.55)';b.fillRect(t-3,deck-62,6,150);}
   const bridgeBulbs=[];
   for(let k=0;k<tw.length-1;k++){const x0=tw[k],x1=tw[k+1];
     b.strokeStyle='rgba(170,180,205,.28)';b.lineWidth=1.3;b.beginPath();
-    for(let j=0;j<=24;j++){const u=j/24,x=x0+(x1-x0)*u,y=deck-60+Math.sin(u*Math.PI)*52-(x-PS/2)*.013;j?b.lineTo(x,y):b.moveTo(x,y);if(j%2==0)bridgeBulbs.push([x,y]);}b.stroke();}
+    for(let j=0;j<=24;j++){const u=j/24,x=x0+(x1-x0)*u,y=deck-60+Math.sin(u*Math.PI)*52-(x-PW/2)*.013;j?b.lineTo(x,y):b.moveTo(x,y);if(j%2==0)bridgeBulbs.push([x,y]);}b.stroke();}
   for(const [x,y] of bridgeBulbs){b.fillStyle='rgba(235,240,255,.1)';b.beginPath();b.arc(x,y,6,0,7);b.fill();b.fillStyle='rgba(240,244,255,.85)';b.beginPath();b.arc(x,y,2,0,7);b.fill();}
-  for(let x=PS/2-520;x<PS/2+520;x+=12){b.fillStyle=rgba(GOLD,.7);b.fillRect(x,deck+8-(x-PS/2)*.0135-1,2.4,2.4);}
+  for(let x=PW/2-520;x<PW/2+520;x+=12){b.fillStyle=rgba(GOLD,.7);b.fillRect(x,deck+8-(x-PW/2)*.0135-1,2.4,2.4);}
   b.restore();
   /* drizzle haze over the distance */
-  const hz=b.createLinearGradient(0,cy-200,0,cy+10);hz.addColorStop(0,'rgba(80,90,110,0)');hz.addColorStop(1,'rgba(95,100,118,.35)');b.fillStyle=hz;b.fillRect(0,cy-200,PS,210);
+  const hz=b.createLinearGradient(0,cy-200,0,cy+10);hz.addColorStop(0,'rgba(80,90,110,0)');hz.addColorStop(1,'rgba(95,100,118,.35)');b.fillStyle=hz;b.fillRect(0,cy-200,PW,210);
 }
 function paintGround(){
   const [,cy]=P(0,gnd(ZC),ZC);
   /* asphalt, the whole lower picture, painted in long uphill strokes */
-  brush(b,[[0,cy],[PS,cy],[PS,PS],[0,PS]],hx('#262d3a'),{ang:-1.57,sw:10,cap:1400,tint:hx('#3a3c48')});
+  brush(b,[[0,cy],[PW,cy],[PW,PH],[0,PH]],hx('#262d3a'),{ang:-1.57,sw:10,cap:1400,tint:hx('#3a3c48')});
   /* wet sheen: sky glow near the crest, darker near us */
-  const sh=b.createLinearGradient(0,cy,0,PS);sh.addColorStop(0,'rgba(140,120,120,.35)');sh.addColorStop(.25,'rgba(70,75,95,.12)');sh.addColorStop(1,'rgba(5,8,14,.35)');
-  b.fillStyle=sh;b.fillRect(0,cy,PS,PS-cy);
+  const sh=b.createLinearGradient(0,cy,0,PH);sh.addColorStop(0,'rgba(140,120,120,.35)');sh.addColorStop(.25,'rgba(70,75,95,.12)');sh.addColorStop(1,'rgba(5,8,14,.35)');
+  b.fillStyle=sh;b.fillRect(0,cy,PW,PH-cy);
   /* sidewalks (with corners at the two intersections) */
   for(const s of [-1,1]){
     for(const [z0,z1] of [[2.2,4.0],[6.6,20.5],[23.5,ZC]]){
@@ -262,7 +264,7 @@ function paintGround(){
       const q=[P(c+o-w,gnd(z),z),P(c+o+w,gnd(z),z),P(c+o+w,gnd(z1),z1),P(c+o-w,gnd(z1),z1)];poly(b,q);b.fillStyle=rgba(col,o?.8:.9);b.fill();}
   }
   /* crest highlight */
-  b.fillStyle='rgba(200,170,150,.18)';b.fillRect(0,cy-1,PS,3);
+  b.fillStyle='rgba(200,170,150,.18)';b.fillRect(0,cy-1,PW,3);
 }
 const FAC=['#5d6f86','#7c8a6a','#c9b48e','#a0634e','#8a6c7e','#6a7f7a','#b99a6a','#9a5048','#7a86a0','#b5a27a'];
 function pane(c,q,lit,kind){
@@ -294,7 +296,7 @@ function building(a,bb,col,floors,nrm){
   /* warm wash from the shop below, cool from above */
   b.save();poly(b,face);b.clip();
   const yb=P(a[0],base,a[1])[1],yt=P(a[0],base+7,a[1])[1];
-  const wg=b.createLinearGradient(0,yb,0,yt);wg.addColorStop(0,'rgba(255,170,90,.22)');wg.addColorStop(1,'rgba(255,170,90,0)');b.fillStyle=wg;b.fillRect(0,0,PS,PS);
+  const wg=b.createLinearGradient(0,yb,0,yt);wg.addColorStop(0,'rgba(255,170,90,.22)');wg.addColorStop(1,'rgba(255,170,90,0)');b.fillStyle=wg;b.fillRect(0,0,PW,PH);
   /* clapboard lines */
   b.strokeStyle=rgba(night,.35,.7);b.lineWidth=1;
   for(let h=base+.6;h<top;h+=.45){const p=P(a[0],h,a[1]),q=P(bb[0],h,bb[1]);b.beginPath();b.moveTo(p[0],p[1]);b.lineTo(q[0],q[1]);b.stroke();}
@@ -372,6 +374,13 @@ function paintBuildings(){
   const jobs=[];
   for(const s of [-1,1])for(const [z0,z1] of rows[s])jobs.push([z0,()=>building([s*XB,z0],[s*XB,z1],pick(FAC),z0>23?2:(rnd()<.5?2:3),[-s,0])]);
   for(const s of [-1,1])jobs.push([23.49,()=>building([s*16,23.5],[s*XB,23.5],pick(FAC),2,[0,-1])]);
+  /* on wide ?roofview, fill the near cross-street corners with warm Victorian corner fronts */
+  if(ROOFVIEW){
+    for(const s of [-1,1]){
+      jobs.push([6.59,()=>building([s*11.6,6.6],[s*XB,6.6],pick(FAC),2,[0,-1])]);
+      jobs.push([6.58,()=>building([s*18.5,6.6],[s*11.6,6.6],pick(FAC),3,[0,-1])]);
+    }
+  }
   jobs.sort((p,q)=>q[0]-p[0]);
   for(const j of jobs)j[1]();
 }
@@ -644,18 +653,49 @@ function drawCar(c,cr,t){
   c.lineWidth=Math.max(.9,k*.028);{const t0=Pr(xi,2.34,z),t1=Pr(xo,2.34,z);c.beginPath();c.moveTo(t0[0],t0[1]);c.lineTo(t1[0],t1[1]);c.stroke();}
   /* cream header + maroon route board ("POWELL & HYDE") */
   poly(c,fq(E0,E1,0,1,2.62,3.02,1));c.fillStyle=creamBody;c.fill();
-  poly(c,fq(E0,E1,.12,.88,2.70,2.94,1));c.fillStyle=maroon;c.fill();
-  poly(c,fq(E0,E1,.20,.80,2.77,2.87,1));c.fillStyle='#f4dfb0';c.fill();
-  /* smooth arched overhanging roof + neatly nested clerestory crown */
-  const r0=Pr(xi-s*.12,3.02,z),r1=Pr(xo+s*.12,3.02,z),rm=Pr(cr.c,3.34,z);
-  c.fillStyle=roofDark;c.beginPath();c.moveTo(r0[0],r0[1]);c.quadraticCurveTo(rm[0],rm[1]-(r0[1]-rm[1])*.45,r1[0],r1[1]);c.closePath();c.fill();
-  const c0=Pr(xi+(xo-xi)*.26,3.22,z),c1=Pr(xi+(xo-xi)*.74,3.22,z),cm=Pr(cr.c,3.48,z);
-  c.fillStyle='#31262a';c.beginPath();c.moveTo(c0[0],c0[1]);c.quadraticCurveTo(cm[0],cm[1]-(c0[1]-cm[1])*.35,c1[0],c1[1]);c.closePath();c.fill();
-  /* subtle warm clerestory slit nested inside the crown */
-  const sl0=Pr(xi+(xo-xi)*.36,3.26,z),sl1=Pr(xi+(xo-xi)*.64,3.26,z);
-  c.strokeStyle='rgba(255,214,136,.75)';c.lineWidth=Math.max(1,k*.045);c.beginPath();c.moveTo(sl0[0],sl0[1]);c.lineTo(sl1[0],sl1[1]);c.stroke();
+  poly(c,fq(E0,E1,.10,.90,2.68,2.96,1));c.fillStyle=maroon;c.fill();
+  poly(c,fq(E0,E1,.18,.82,2.76,2.88,1));c.fillStyle='#f4dfb0';c.fill();
+  /* ---- full 3D overhanging roof deck & raised monitor clerestory extending from z to zf ---- */
+  const zNear=z-.22,zFar=zf+.22;
+  const xEaveI=xi-s*.14,xEaveO=xo+s*.14;
+  /* dark eave underside overhang right above the front cornice */
+  poly(c,[Pr(xEaveI,2.98,zNear),Pr(xEaveO,2.98,zNear),Pr(xo,3.02,z),Pr(xi,3.02,z)]);c.fillStyle='#191316';c.fill();
+  /* 3D curved main roof deck (outer slope + inner slope running the entire 8.3m length up the hill) */
+  poly(c,[Pr(cr.c,3.26,zNear),Pr(xEaveO,3.02,zNear),Pr(xEaveO,3.02,zFar),Pr(cr.c,3.26,zFar)]);c.fillStyle='#2a2227';c.fill();
+  poly(c,[Pr(xEaveI,3.02,zNear),Pr(cr.c,3.26,zNear),Pr(cr.c,3.26,zFar),Pr(xEaveI,3.02,zFar)]);c.fillStyle='#3c3138';c.fill();
+  /* crisp cream & brass side roof fascia rail running full length along the inner eave */
+  poly(c,[Pr(xEaveI,2.95,zNear),Pr(xEaveI,3.05,zNear),Pr(xEaveI,3.05,zFar),Pr(xEaveI,2.95,zFar)]);c.fillStyle=creamBody;c.fill();
+  c.strokeStyle='rgba(255,222,168,.55)';c.lineWidth=Math.max(1,k*.028);
+  {const a0=Pr(xEaveI,3.05,zNear),a1=Pr(xEaveI,3.05,zFar);c.beginPath();c.moveTo(a0[0],a0[1]);c.lineTo(a1[0],a1[1]);c.stroke();}
+  /* 3D raised monitor clerestory (signature SF cable car upper cupola) running from z+.55 to zf-.55 */
+  const clZ0=z+.55,clZ1=zf-.55,clXi=cr.c-s*.64,clXo=cr.c+s*.64;
+  /* clerestory inner vertical wall with glowing amber transom windows */
+  const clWall=[Pr(clXi,3.18,clZ0),Pr(clXi,3.18,clZ1),Pr(clXi,3.48,clZ1),Pr(clXi,3.48,clZ0)];
+  poly(c,clWall);c.fillStyle=mahog;c.fill();
+  for(let i=0;i<6;i++){
+    const u0=.06+i*.152,u1=u0+.115;
+    const wz0=clZ0+(clZ1-clZ0)*u0,wz1=clZ0+(clZ1-clZ0)*u1;
+    poly(c,[Pr(clXi,3.23,wz0),Pr(clXi,3.23,wz1),Pr(clXi,3.42,wz1),Pr(clXi,3.42,wz0)]);
+    c.fillStyle='#ffcf78';c.fill();
+  }
+  /* clerestory 3D arched top deck extending back along the car */
+  poly(c,[Pr(cr.c,3.62,clZ0-.12),Pr(clXo+s*.08,3.48,clZ0-.12),Pr(clXo+s*.08,3.48,clZ1+.12),Pr(cr.c,3.62,clZ1+.12)]);c.fillStyle='#32262a';c.fill();
+  poly(c,[Pr(clXi-s*.08,3.48,clZ0-.12),Pr(cr.c,3.62,clZ0-.12),Pr(cr.c,3.62,clZ1+.12),Pr(clXi-s*.08,3.48,clZ1+.12)]);c.fillStyle='#4a393c';c.fill();
+  /* wet moonlight/streetlight rim highlight along the clerestory crown */
+  c.strokeStyle='rgba(255,226,178,.58)';c.lineWidth=Math.max(1.1,k*.032);
+  {const m0=Pr(cr.c,3.62,clZ0-.12),m1=Pr(cr.c,3.62,clZ1+.12);c.beginPath();c.moveTo(m0[0],m0[1]);c.lineTo(m1[0],m1[1]);c.stroke();}
+  /* clerestory front gable face with warm glowing transom glass */
+  const cf0=Pr(clXi,3.22,clZ0),cf1=Pr(clXo,3.22,clZ0),cf2=Pr(clXo,3.48,clZ0),cf3=Pr(clXi,3.48,clZ0),cfm=Pr(cr.c,3.62,clZ0);
+  c.fillStyle=mahog;c.beginPath();c.moveTo(cf0[0],cf0[1]);c.lineTo(cf1[0],cf1[1]);c.lineTo(cf2[0],cf2[1]);c.quadraticCurveTo(cfm[0],cfm[1]-(cf2[1]-cfm[1])*.35,cf3[0],cf3[1]);c.closePath();c.fill();
+  const cw0=Pr(clXi+s*.14,3.27,clZ0),cw1=Pr(clXo-s*.14,3.27,clZ0),cw2=Pr(clXo-s*.14,3.43,clZ0),cw3=Pr(clXi+s*.14,3.43,clZ0);
+  poly(c,[cw0,cw1,cw2,cw3]);c.fillStyle='#ffd98a';c.fill();
+  /* front overhanging arched canopy edge + cream trim + wooden roof destination board */
+  const r0=Pr(xEaveI,3.02,zNear),r1=Pr(xEaveO,3.02,zNear),rm=Pr(cr.c,3.30,zNear);
+  c.fillStyle='#2a2226';c.beginPath();c.moveTo(r0[0],r0[1]);c.quadraticCurveTo(rm[0],rm[1]-(r0[1]-rm[1])*.40,r1[0],r1[1]);c.lineTo(Pr(xo,2.98,z)[0],Pr(xo,2.98,z)[1]);c.lineTo(Pr(xi,2.98,z)[0],Pr(xi,2.98,z)[1]);c.closePath();c.fill();
+  c.strokeStyle=creamBody;c.lineWidth=Math.max(1.2,k*.042);
+  c.beginPath();c.moveTo(r0[0],r0[1]);c.quadraticCurveTo(rm[0],rm[1]-(r0[1]-rm[1])*.40,r1[0],r1[1]);c.stroke();
   /* small brass bell tucked under roof eave */
-  const bp=Pr(cr.c,3.02,z);c.fillStyle=brass;c.beginPath();c.arc(bp[0],bp[1],k*.055,0,Math.PI);c.fill();
+  const bp=Pr(cr.c,2.99,zNear);c.fillStyle=brass;c.beginPath();c.arc(bp[0],bp[1],k*.058,0,Math.PI);c.fill();
   /* festive holly wreath centered on the dash */
   const wp=Pr(cr.c,.88,z);wreath(c,wp[0],wp[1],k*.21,1);
   /* crisp ruby tail lamps (uphill) or brass headlight (downhill) */
@@ -695,7 +735,7 @@ function drawString(c,sg,t){
 }
 
 /* ---------- per-frame picture ---------- */
-const rain=Array.from({length:380},()=>[rnd()*PS,rnd()*PS,.4+rnd()]);
+const rain=Array.from({length:ROOFVIEW?520:380},()=>[rnd()*PW,rnd()*PH,.4+rnd()]);
 const splashes=[];
 let bellCue=null;
 function paintFrame(t,dt){
@@ -733,14 +773,14 @@ function paintFrame(t,dt){
   /* rain streaks + splashes */
   g.strokeStyle='rgba(175,190,215,.24)';g.lineWidth=1.3;g.beginPath();
   for(const r of rain){r[1]+=dt*820*r[2];r[0]+=dt*90*r[2];
-    if(r[1]>PS){if(Math.random()<.6)splashes.push([(Math.random()-.5)*12,5+Math.random()*(ZC-6),0]);r[1]=-20;r[0]=Math.random()*PS;}
-    const x=r[0]%PS;g.moveTo(x,r[1]);g.lineTo(x-4*r[2],r[1]-22*r[2]);}
+    if(r[1]>PH){if(Math.random()<.6)splashes.push([(Math.random()-.5)*12,5+Math.random()*(ZC-6),0]);r[1]=-20;r[0]=Math.random()*PW;}
+    const x=r[0]%PW;g.moveTo(x,r[1]);g.lineTo(x-4*r[2],r[1]-22*r[2]);}
   g.stroke();
   g.strokeStyle='rgba(200,212,235,.4)';g.lineWidth=1;
   for(let i=splashes.length-1;i>=0;i--){const s=splashes[i];s[2]+=dt*2.6;if(s[2]>1){splashes.splice(i,1);continue;}
     const p=Pr(s[0],0,s[1]),k=scl(s[1]);g.globalAlpha=1-s[2];g.beginPath();g.ellipse(p[0],p[1],k*(.05+s[2]*.25),k*(.02+s[2]*.07),0,0,7);g.stroke();}
   g.globalAlpha=1;
-  bx.filter='blur(7px)';bx.clearRect(0,0,320,320);bx.drawImage(st,0,0,320,320);bx.filter='none';
+  bx.filter='blur(7px)';bx.clearRect(0,0,bc.width,bc.height);bx.drawImage(st,0,0,bc.width,bc.height);bx.filter='none';
 }
 
 /* ---------- WebGL ---------- */
