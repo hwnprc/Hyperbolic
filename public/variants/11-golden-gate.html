@@ -4,7 +4,7 @@
 <script src="embed.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rainy Christmas — the Golden Gate Bridge from Baker Beach</title>
+<title>Rainy Christmas — the Golden Gate Bridge and a little Christmas market</title>
 <style>
 /* VOICE: slow, tender, cinematic; a cold wet night where warm light quietly wins
    IDEA: a long lens watching the crowd through heavy wet snow; every flake is a tiny hyperbolic world turned upside down
@@ -245,31 +245,54 @@ function paintStatic(){
   }
   /* Christmas lights strung along the main cable */
   for(let x=A0+10;x<A1;x+=18)bulbs.push([x,cableY(x)+1,(x/18|0)%3===0?'#ff5a4a':(x/18|0)%3===1?'#7dffa6':'#ffcf73',1.9,rnd()*6]);
-  /* Baker Beach: the sand, the line of surf, a driftwood log, a little bonfire glow */
-  b.fillStyle=grad(640,SH,[[0,'#16151a'],[1,'#07070a']]);b.beginPath();b.moveTo(0,SH);
-  for(let x=0;x<=SW;x+=16)b.lineTo(x,640+18*Math.sin(x/SW*Math.PI*2.3+.5));b.lineTo(SW,SH);b.closePath();b.fill();
-  for(let i=0;i<3000;i++){const x=rnd()*SW,y=650+rnd()*(SH-650);b.fillStyle=rnd()<.5?'rgba(120,110,100,.08)':'rgba(0,0,0,.2)';b.fillRect(x,y,1.5,1.5);}
-  b.save();b.globalCompositeOperation='lighter';glow(b,1520,780,240,'255,140,60',.26);b.restore();
-  b.fillStyle='#24190f';b.save();b.translate(1500,800);b.rotate(-.08);b.fillRect(-110,-10,220,18);b.restore();
-  bulbs.push([1560,770,'#ffb24a',6,0]);bulbs.push([1548,778,'#ff7a3a',4,2]);
-  /* people on the beach looking at the bridge */
-  figure(b,560,820,120,'#1d2a40',.02);figure(b,620,826,104,null);figure(b,980,850,128,'#6a1e24',-.03);figure(b,1640,812,96,'#2f3a2a');figure(b,1700,818,84,null);
-  for(let i=0;i<30;i++)cars.push({u:rnd(),dir:i%2?1:-1,sp:.02+rnd()*.02});
+  /* the shore promenade under the bridge: wet paving that mirrors everything */
+  b.fillStyle=grad(640,SH,[[0,'#1a1a22'],[.4,'#10131f'],[1,'#05070d']]);b.beginPath();b.moveTo(0,SH);
+  for(let x=0;x<=SW;x+=16)b.lineTo(x,640+10*Math.sin(x/SW*Math.PI*2.3+.5));b.lineTo(SW,SH);b.closePath();b.fill();
+  b.save();b.globalAlpha=.35;b.filter='blur(3px)';b.translate(0,2*640);b.scale(1,-1);b.drawImage(bg,0,330,SW,310,0,330,SW,310);b.restore();
+  /* a small Christmas market: a row of stalls with striped awnings, warm light inside, goods on the counters */
+  const AWN=[['#a8262c','#efe6d4'],['#1f5a3a','#efe6d4'],['#2a2f6b','#e8c070'],['#8a3a2a','#efe6d4']];
+  for(let i=0;i<9;i++){const x=330+i*160,w=124,top=700,h=78,[c1,c2]=AWN[i%4];
+    b.fillStyle='#16121a';b.fillRect(x,top,w,h);
+    const lg=b.createLinearGradient(0,top+20,0,top+h);lg.addColorStop(0,'rgba(255,200,120,.85)');lg.addColorStop(1,'rgba(255,150,70,.55)');b.fillStyle=lg;b.fillRect(x+6,top+22,w-12,h-30);
+    for(let k=0;k<7;k++){b.fillStyle=['#c23030','#e8c070','#2f6a4a','#efe6d4','#d46a3a'][(k+i)%5];b.fillRect(x+12+k*15,top+h-22,10,8);}
+    for(let k=0;k<8;k++){b.fillStyle=k%2?c1:c2;b.beginPath();b.moveTo(x-6+k*(w+12)/8,top+2);b.lineTo(x-6+(k+1)*(w+12)/8,top+2);b.lineTo(x-6+(k+1)*(w+12)/8,top+20);
+      b.quadraticCurveTo(x-6+(k+.5)*(w+12)/8,top+28,x-6+k*(w+12)/8,top+20);b.closePath();b.fill();}
+    b.fillStyle='#0b0b10';b.beginPath();b.moveTo(x-10,top+3);b.lineTo(x+w/2,top-26);b.lineTo(x+w+10,top+3);b.closePath();b.fill();
+    for(let k=0;k<6;k++)bulbs.push([x-6+k*(w+12)/5,top+2+(k%2)*3,(k+i)%3?'#ffcf73':'#ff6b4a',1.9,rnd()*6]);
+    b.save();b.globalCompositeOperation='lighter';glow(b,x+w/2,top+h+20,150,'255,170,80',.22);b.restore();
+  }
+  /* strings of lights zigzagging over the market lane */
+  for(let i=0;i<16;i++){const x0=260+i*96,x1=x0+96,y0=i%2?610:650,y1=i%2?650:610;
+    b.strokeStyle='rgba(12,12,16,.9)';b.lineWidth=1.5;b.beginPath();for(let k=0;k<=16;k++){const u=k/16;const xx=lerp(x0,x1,u),yy=lerp(y0,y1,u)+Math.sin(u*Math.PI)*14;k?b.lineTo(xx,yy):b.moveTo(xx,yy);}b.stroke();
+    for(let k=1;k<16;k+=2){const u=k/16;bulbs.push([lerp(x0,x1,u),lerp(y0,y1,u)+Math.sin(u*Math.PI)*14+3,(k+i)%3?'#ffcf73':'#ff8a5a',2.3,rnd()*6]);}}
+  /* a lit tree at the end of the market */
+  const tx=1810,tb=790,th=230;b.fillStyle='#0b2a1a';
+  for(let t=0;t<4;t++){const y0=tb-th+t*th*.2,y1=y0+th*.4,w=34+t*20;b.beginPath();b.moveTo(tx,y0);b.lineTo(tx+w,y1);b.lineTo(tx-w,y1);b.closePath();b.fill();}
+  for(let i=0;i<90;i++){const t=rnd();bulbs.push([tx+(rnd()*2-1)*t*95*.9,tb-th+t*th,WARM[Math.floor(rnd()*(rnd()<.7?3:6))],2+rnd()*1.6,rnd()*6]);}
+  bulbs.push([tx,tb-th-6,'#fff4c2',9,0]);
+  for(let i=0;i<64;i++)cars.push({u:rnd(),dir:i%2?1:-1,sp:.022+rnd()*.022});
 }
 paintStatic();
 const fogs=Array.from({length:6},()=>({x:rnd()*SW,y:150+rnd()*260,w:300+rnd()*380,h:30+rnd()*50,v:8+rnd()*14}));
 const flakes=Array.from({length:560},()=>[rnd()*SW,rnd()*SH,.4+rnd(),rnd()*6.28]);
-const splashes=[],surf=Array.from({length:5},(_,i)=>({ph:i/5}));
+const splashes=[],surf=Array.from({length:3},(_,i)=>({ph:i/3}));
+/* people strolling through the market, at a few depths */
+const strollers=Array.from({length:22},(_,i)=>({x:rnd()*SW,y:800+rnd()*170,sp:(18+rnd()*26)*(i%2?1:-1),umb:rnd()<.75?['#1d3f6e','#b22a2f','#2f5a3a','#d49a2a','#e8e4da','#5b2a5e','#111318','#e0603a'][i%8]:null,ph:rnd()*6}));
 function paintFrame(t,dt){
   g.drawImage(bg,0,0);
   /* surf rolling in at the water's edge */
-  for(const s of surf){s.ph=(s.ph+dt*.08)%1;const y=lerp(630,690,s.ph),a=Math.sin(s.ph*Math.PI)*.35;
+  for(const s of surf){s.ph=(s.ph+dt*.08)%1;const y=lerp(612,640,s.ph),a=Math.sin(s.ph*Math.PI)*.3;
     g.strokeStyle=`rgba(210,220,235,${a})`;g.lineWidth=2;g.beginPath();for(let x=0;x<=SW;x+=12){const yy=y+6*Math.sin(x/90+s.ph*6)+18*Math.sin(x/SW*Math.PI*2.3+.5)*.3;x?g.lineTo(x,yy):g.moveTo(x,yy);}g.stroke();}
+  strollers.sort((p,q)=>p.y-q.y);
+  for(const p of strollers){p.x=(p.x+p.sp*dt+SW)%SW;const h=lerp(80,150,(p.y-800)/170);
+    figure(g,p.x,p.y,h,p.umb,Math.sin(t*3+p.ph)*.03);}
   g.globalCompositeOperation='lighter';
   /* traffic across the deck: headlights one way, tail lights the other */
   for(const c of cars){c.u=(c.u+c.sp*dt*c.dir+1)%1;const x=lerp(A0-80,A1+80,c.u),y=deckY(x)-3-(c.dir>0?0:1.5);
-    g.globalAlpha=.9;g.fillStyle=c.dir>0?'#ff4433':'#fff3d6';g.beginPath();g.arc(x,y,1.6,0,7);g.fill();
-    g.globalAlpha=.25;g.beginPath();g.ellipse(x-c.dir*8,y,10,1.5,0,0,7);g.fill();}
+    const col=c.dir>0?'255,70,50':'255,244,214';
+    g.globalAlpha=.35;g.fillStyle=`rgb(${col})`;g.beginPath();g.ellipse(x-c.dir*16,y,22,2.2,0,0,7);g.fill();   /* light streak */
+    g.globalAlpha=.18;g.beginPath();g.arc(x,y,9,0,7);g.fill();                                                   /* halo */
+    g.globalAlpha=1;g.beginPath();g.arc(x-1.6,y,1.9,0,7);g.arc(x+1.6,y,1.9,0,7);g.fill();}                      /* the pair of lamps */
   for(const [x,y,c,r,ph] of bulbs){const tw=.6+.4*Math.sin(t*2.+ph);
     g.globalAlpha=.14*tw;g.fillStyle=c;g.beginPath();g.arc(x,y,r*5,0,7);g.fill();
     g.globalAlpha=.95*tw;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
