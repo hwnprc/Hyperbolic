@@ -634,11 +634,11 @@ if(canvas){
   let saved=null,base=null;
   function setSlider(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}
   // Frost: branching crystals grown from the rim toward the centre.
-  const frostArms=Array.from({length:RECT?110:64},(_,i)=>{const len=.12+Math.random()*.2;
+  const frostArms=Array.from({length:RECT?160:110},(_,i)=>{const len=.05+Math.random()*.09;
     const twigs=Array.from({length:5},()=>({at:.2+Math.random()*.7,ang:(Math.random()<.5?-1:1)*(.5+Math.random()*.5),len:.25+Math.random()*.35}));
     if(RECT)return {x:Math.random(),top:i%2===0,tilt:(Math.random()-.5)*.5,len:len*.9,twigs};
-    return {a:i/64*6.283+Math.random()*.08,len,twigs};});
-  function drawFrost(c,W,f,Hh=W){if(f<.01)return;c.save();c.strokeStyle=`rgba(235,245,255,${.38*f})`;const S=Math.min(W,Hh);c.lineWidth=Math.max(1,S*.0025);c.shadowColor='rgba(220,240,255,.8)';c.shadowBlur=S*.006;
+    return {a:i/110*6.283+Math.random()*.05,len,twigs};});
+  function drawFrost(c,W,f,Hh=W){if(f<.01)return;c.save();c.strokeStyle=`rgba(235,245,255,${.38*f})`;const S=Math.min(W,Hh);c.lineWidth=Math.max(1,S*.0015);c.shadowColor='rgba(220,240,255,.8)';c.shadowBlur=S*.004;
     for(const arm of frostArms){let L,x0,y0,dx,dy;
       if(RECT){L=arm.len*f*Hh*.42;x0=arm.x*W;y0=arm.top?0:Hh;dx=Math.sin(arm.tilt);dy=(arm.top?1:-1)*Math.cos(arm.tilt);}
       else{L=arm.len*f*W*.5;x0=W/2+Math.cos(arm.a)*W*.5;y0=W/2+Math.sin(arm.a)*W*.5;dx=-Math.cos(arm.a);dy=-Math.sin(arm.a);}
