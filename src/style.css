@@ -70,6 +70,7 @@ button { cursor: pointer; }
 .credits { display: flex; flex-wrap: wrap; gap: 14px 30px; margin: 0 0 26px; }
 .credits dt { color: var(--subtle); font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 4px; }
 .credits dd { margin: 0; font-size: .89rem; color: #fff4e6; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .brief-intro .button { padding-block: 14px; }
 .brief-section { margin-top: 42px; }
 .brief-section h2 { font: 400 clamp(2.5rem, 4.15vw, 4.1rem) / .96 var(--serif); letter-spacing: -.027em; margin: 0 0 15px; }

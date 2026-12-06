@@ -85,16 +85,17 @@ vec4 layer(vec2 u,float sc,float sp,float sd,float rmax,out vec2 cu,out float ru
 vec3 shadeDrop(vec3 col,vec4 d,vec2 cu,float ru,float edge,float blur){
   if(d.w<.5||d.z>1.)return col;
   float L=d.z; vec2 n=d.xy/max(L,1e-4);
-  /* lens: inverted, hyperbolically compressed view of the hill around the drop */
-  float w=mix(L,atanh_(min(L,.985))/2.4,.5+.5*H);
-  vec3 o=pic(cu-n*w*(ru*6.+.55))*1.15;
+  /* clean glass droplet refraction: gently magnifies local street & lights behind the bead */
+  float w=mix(L,atanh_(min(L,.96))/2.2,.45+.35*H);
+  vec3 o=pic(cu-n*w*(ru*2.4+.14))*1.18;
   vec3 nn=vec3(d.xy,sqrt(max(0.,1.-L*L)));
-  o*=.5+.5*smoothstep(1.,.5,L);
-  o+=pow(max(0.,dot(nn,normalize(vec3(-.4,.55,.75)))),30.)*.8;
-  o+=vec3(.5,.6,.78)*.08*smoothstep(.7,1.,L);
-  o+=vec3(1.,.6,.26)*.36*pow(max(0.,-nn.y),2.5)*smoothstep(.45,1.,L);
+  /* subtle internal rim darkening + bright top-left glint + warm bottom caustic */
+  o*=.76+.24*smoothstep(1.,.45,L);
+  o+=vec3(1.,.96,.9)*pow(max(0.,dot(nn,normalize(vec3(-.38,.52,.78)))),44.)*.92;
+  o+=vec3(.65,.78,.95)*.10*smoothstep(.72,1.,L);
+  o+=vec3(1.,.72,.38)*.34*pow(max(0.,-nn.y),2.8)*smoothstep(.35,1.,L);
   float a=smoothstep(1.,1.-max(edge,blur),L);
-  return mix(col,o,a*(1.-blur*.6));
+  return mix(col,o,a*(1.-blur*.45));
 }
 void main(){
   float s=min(R.x,R.y);
@@ -106,22 +107,21 @@ void main(){
   float jac=max(.15,1.-r*r*H);
   vec3 col=pic(u)*.9;
   col=mix(col,col*.6+vec3(.05,.06,.09),smoothstep(.6,1.,r)*.5*H);
-  vec2 cu;float ru;vec4 d;
-  d=layer(u,11.,.55,1.7,.16,cu,ru); col=shadeDrop(col,d,cu,ru,3.*px/(ru*jac+1e-4),0.);
-  d=layer(u,6.,.9,5.3,.18,cu,ru);   col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),0.);
-  d=layer(u,3.2,1.45,9.1,.2,cu,ru); col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),0.);
-  d=layer(u,1.7,2.3,13.7,.21,cu,ru);col=shadeDrop(col,d,cu,ru,.12,.35);
-  /* gouache: matte paper grain, pigment blotches, a limited palette */
+  /* gouache street finish applied before glass drops so droplets stay crisp & glossy */
   vec2 fc=gl_FragCoord.xy/s;
   float grain=vn(fc*520.)*.45+vn(fc*190.)*.35+vn(fc*40.)*.2;
   float blot=vn(fc*9.+3.)-.5;
   float lum=dot(col,vec3(.299,.587,.114));
   col=mix(vec3(lum),col,.97);
-  /* a spoonful of warmth: split-tone, cool blue-grey shadows and amber light */
   col=mix(col*vec3(.9,.97,1.1),col*vec3(1.1,1.,.84),smoothstep(.07,.45,lum));
-  col*=.86+.24*grain+blot*.1;
-  col=pow(max(col,0.),vec3(1.14))*1.06;
+  col*=.88+.20*grain+blot*.08;
+  col=pow(max(col,0.),vec3(1.12))*1.06;
   col+=vec3(.15,.08,.02)*exp(-r*r*2.4)*.3;
+  /* crisp, jewel-like raindrops on the glass (3 balanced depth layers, no awkward giant blobs) */
+  vec2 cu;float ru;vec4 d;
+  d=layer(u,13.5,.52,1.7,.13,cu,ru); col=shadeDrop(col,d,cu,ru,2.6*px/(ru*jac+1e-4),0.);
+  d=layer(u,7.8,.85,5.3,.14,cu,ru);  col=shadeDrop(col,d,cu,ru,2.2*px/(ru*jac+1e-4),0.);
+  d=layer(u,4.6,1.35,9.1,.15,cu,ru); col=shadeDrop(col,d,cu,ru,2.0*px/(ru*jac+1e-4),0.);
   col+=vec3(.55,.62,.8)*smoothstep(.975,1.,r)*.2;
   col*=1.-.22*smoothstep(.72,1.,r);
   col=col/(1.+col*.28);
@@ -539,57 +539,113 @@ function drawCar(c,cr,t){
   const a=Math.max(0,Math.min(1,(ZC-1.5-zf)/4+.35));if(a<=0)return;
   c.save();c.globalAlpha=a;
   const k=scl(z);
-  /* wet reflection of the glowing windows, and shadow */
+  const maroon='#8e2621',crimson='#b5352d',mahog='#4a261e',creamBody='#e6d5b2',creamShade='#c6b38f',brass='#e8be6c',roofDark='#221c1f';
+  /* wet reflection of the glowing cabin windows, headlight cone, and shadow */
   c.save();c.globalCompositeOperation='lighter';
-  for(let u=.1;u<1;u+=.14){const zz=z+L*u;const p=Pr(xi,0,zz);const kk=scl(zz);const gr=c.createLinearGradient(0,p[1],0,p[1]+kk*1.6);gr.addColorStop(0,'rgba(255,170,80,.2)');gr.addColorStop(1,'rgba(255,170,80,0)');c.fillStyle=gr;c.fillRect(p[0]-kk*.18,p[1],kk*.36,kk*1.6);}
-  for(const xx of [xi,xo]){const p=Pr(xx*.95+cr.c*.05,0,z);const gr=c.createLinearGradient(0,p[1],0,p[1]+k*2.2);gr.addColorStop(0,s>0?'rgba(255,60,40,.3)':'rgba(255,220,160,.35)');gr.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=gr;c.fillRect(p[0]-k*.2,p[1],k*.4,k*2.2);}
+  for(let u=.1;u<1;u+=.13){const zz=z+L*u;const p=Pr(xi,0,zz);const kk=scl(zz);const gr=c.createLinearGradient(0,p[1],0,p[1]+kk*1.7);gr.addColorStop(0,'rgba(255,175,85,.24)');gr.addColorStop(1,'rgba(255,170,80,0)');c.fillStyle=gr;c.fillRect(p[0]-kk*.2,p[1],kk*.4,kk*1.7);}
+  for(const xx of [xi,xo]){const p=Pr(xx*.92+cr.c*.08,0,z);const gr=c.createLinearGradient(0,p[1],0,p[1]+k*2.4);gr.addColorStop(0,s>0?'rgba(255,60,40,.34)':'rgba(255,224,158,.42)');gr.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=gr;c.fillRect(p[0]-k*.22,p[1],k*.44,k*2.4);}
+  if(s<0){const hp=Pr(cr.c,0,z);const beam=c.createLinearGradient(0,hp[1],0,hp[1]+k*3.6);beam.addColorStop(0,'rgba(255,228,162,.28)');beam.addColorStop(1,'rgba(255,210,130,0)');c.fillStyle=beam;c.beginPath();c.moveTo(hp[0]-k*.5,hp[1]);c.lineTo(hp[0]+k*.5,hp[1]);c.lineTo(hp[0]+k*1.6,hp[1]+k*3.6);c.lineTo(hp[0]-k*1.6,hp[1]+k*3.6);c.closePath();c.fill();}
   c.restore();
-  poly(c,[Pr(xi,0,z),Pr(xo,0,z),Pr(xo,0,zf),Pr(xi,0,zf)]);c.fillStyle='rgba(5,6,10,.55)';c.fill();
-  /* inner side, along the hill */
+  poly(c,[Pr(xi,0,z),Pr(xo,0,z),Pr(xo,0,zf),Pr(xi,0,zf)]);c.fillStyle='rgba(5,6,10,.62)';c.fill();
+  /* iron bogie wheels & undercarriage along the inner rail */
   const A=[xi,z],Bq=[xi,zf];
-  poly(c,fq(A,Bq,0,1,.2,.45,1));c.fillStyle='#16141a';c.fill();
-  poly(c,fq(A,Bq,0,1,.45,1.3,1));c.fillStyle=rgba(RED,1,.85);c.fill();
-  poly(c,fq(A,Bq,0,1,1.3,1.48,1));c.fillStyle=rgba(CREAM,1,.85);c.fill();
-  poly(c,fq(A,Bq,0,1,1.48,2.6,1));c.fillStyle=rgba(CREAM,1,.62);c.fill();
-  for(let i=0;i<7;i++){const u0=.08+i*.12,u1=u0+.095;const q=fq(A,Bq,u0,u1,1.58,2.5,1);
-    poly(c,q);const ys=q.map(p=>p[1]);const gr=c.createLinearGradient(0,Math.min(...ys),0,Math.max(...ys));gr.addColorStop(0,'#ffe3a0');gr.addColorStop(1,'#f39a45');c.fillStyle=gr;c.fill();
-    const hp=Pr(xi+s*.3,1.95,z+L*(u0+u1)/2);const kk=scl(z+L*(u0+u1)/2);c.fillStyle='rgba(50,28,20,.75)';c.beginPath();c.arc(hp[0],hp[1],kk*.13,0,7);c.fill();c.fillRect(hp[0]-kk*.17,hp[1]+kk*.1,kk*.34,kk*.4);}
-  poly(c,fq(A,Bq,0,1,2.6,3.05,1));c.fillStyle=rgba(CREAM,1,.7);c.fill();
-  poly(c,fq(A,Bq,.2,.8,2.68,2.92,1));c.fillStyle=rgba(RED,1,.8);c.fill();
-  poly(c,fq([xi-s*.15,z-.1],[xi-s*.15,zf+.1],0,1,3.02,3.3,1));c.fillStyle='#2a2224';c.fill();
-  /* gold pinstripe */
-  c.strokeStyle='rgba(230,190,110,.8)';c.lineWidth=Math.max(1,k*.025);const p1=Pr(xi,1.1,z),p2=Pr(xi,1.1,zf);c.beginPath();c.moveTo(p1[0],p1[1]);c.lineTo(p2[0],p2[1]);c.stroke();
-  /* grab poles at the open ends */
-  c.strokeStyle='rgba(210,190,150,.9)';c.lineWidth=Math.max(1,k*.04);
-  for(const zo of [.25,1.9,6.4,8.05]){const q0=Pr(xi,.45,z+zo),q1=Pr(xi,3.0,z+zo);c.beginPath();c.moveTo(q0[0],q0[1]);c.lineTo(q1[0],q1[1]);c.stroke();}
-  /* running board */
-  poly(c,[Pr(xi,.42,z),Pr(xi-s*.35,.42,z),Pr(xi-s*.35,.42,zf),Pr(xi,.42,zf)]);c.fillStyle='#4a3a30';c.fill();
+  poly(c,fq(A,Bq,.04,.96,.12,.45,1));c.fillStyle='#141318';c.fill();
+  for(const u of [.18,.31,.69,.82]){const wp=Pr(xi+s*.1,.22,z+L*u);const kk=scl(z+L*u);c.fillStyle='#2a2a33';c.beginPath();c.arc(wp[0],wp[1],kk*.22,0,7);c.fill();c.fillStyle='#606470';c.beginPath();c.arc(wp[0],wp[1],kk*.08,0,7);c.fill();}
+  /* inner side: maroon paneled wainscot, cream belt rail, open bench ends + enclosed saloon windows */
+  poly(c,fq(A,Bq,0,1,.45,1.32,1));c.fillStyle=maroon;c.fill();
+  poly(c,fq(A,Bq,.03,.97,.58,1.18,1));c.fillStyle=crimson;c.fill();
+  /* recessed oak panel dividers along the maroon side */
+  c.strokeStyle='rgba(44,18,14,.65)';c.lineWidth=Math.max(.8,k*.02);
+  for(let i=0;i<=8;i++){const u=i/8;const q0=Pr(xi,.56,z+L*u),q1=Pr(xi,1.22,z+L*u);c.beginPath();c.moveTo(q0[0],q0[1]);c.lineTo(q1[0],q1[1]);c.stroke();}
+  poly(c,fq(A,Bq,0,1,1.32,1.50,1));c.fillStyle=creamBody;c.fill();
+  poly(c,fq(A,Bq,0,1,1.50,2.62,1));c.fillStyle=mahog;c.fill();
+  /* 7 warm glowing arched-top saloon & open-bench windows with wooden mullions + seated silhouettes */
+  for(let i=0;i<7;i++){const u0=.065+i*.128,u1=u0+.102;const q=fq(A,Bq,u0,u1,1.56,2.52,1);
+    poly(c,q);const ys=q.map(p=>p[1]);const gr=c.createLinearGradient(0,Math.min(...ys),0,Math.max(...ys));gr.addColorStop(0,'#fff0be');gr.addColorStop(.55,'#ffbf63');gr.addColorStop(1,'#df8038');c.fillStyle=gr;c.fill();
+    /* transom bar across upper third of each window */
+    const t0=Pr(xi,2.28,z+L*u0),t1=Pr(xi,2.28,z+L*u1);c.strokeStyle=mahog;c.lineWidth=Math.max(.8,k*.022);c.beginPath();c.moveTo(t0[0],t0[1]);c.lineTo(t1[0],t1[1]);c.stroke();
+    /* seated passenger silhouette */
+    if(i%3!==1){const hp=Pr(xi+s*.3,1.94,z+L*(u0+u1)/2);const kk=scl(z+L*(u0+u1)/2);c.fillStyle='rgba(58,30,20,.72)';c.beginPath();c.arc(hp[0],hp[1],kk*.12,0,7);c.fill();c.beginPath();c.ellipse(hp[0],hp[1]+kk*.32,kk*.17,kk*.24,0,0,7);c.fill();}
+  }
+  /* cream letterboard + Powell-Hyde maroon route ribbon */
+  poly(c,fq(A,Bq,0,1,2.62,3.04,1));c.fillStyle=creamShade;c.fill();
+  poly(c,fq(A,Bq,.15,.85,2.70,2.95,1));c.fillStyle=maroon;c.fill();
+  /* stepped clerestory monitor roof with warm glowing clerestory transom slits */
+  poly(c,fq([xi-s*.14,z-.12],[xi-s*.14,zf+.12],0,1,3.02,3.26,1));c.fillStyle=roofDark;c.fill();
+  poly(c,fq([xi+s*.15,z+.6],[xi+s*.15,zf-.6],0,1,3.25,3.48,1));c.fillStyle='#322626';c.fill();
+  for(let i=0;i<6;i++){const u0=.14+i*.125,u1=u0+.085;poly(c,fq([xi+s*.15,z],[xi+s*.15,zf],u0,u1,3.29,3.42,1));c.fillStyle='rgba(255,212,130,.72)';c.fill();}
+  /* double brass pinstripes */
+  c.strokeStyle=brass;c.lineWidth=Math.max(1,k*.024);
+  for(const hh of [1.18,1.36]){const p1=Pr(xi,hh,z),p2=Pr(xi,hh,zf);c.beginPath();c.moveTo(p1[0],p1[1]);c.lineTo(p2[0],p2[1]);c.stroke();}
+  /* polished brass vertical grab poles */
+  c.strokeStyle='rgba(235,204,132,.95)';c.lineWidth=Math.max(1.2,k*.038);
+  for(const zo of [.25,1.45,2.6,5.7,6.85,8.05]){const q0=Pr(xi,.45,z+zo),q1=Pr(xi,3.02,z+zo);c.beginPath();c.moveTo(q0[0],q0[1]);c.lineTo(q1[0],q1[1]);c.stroke();}
+  /* timber running board */
+  poly(c,[Pr(xi,.42,z),Pr(xi-s*.36,.42,z),Pr(xi-s*.36,.42,zf),Pr(xi,.42,zf)]);c.fillStyle='#4a362a';c.fill();
   /* riders hanging off both sides, deepest first */
   const rs=cr.riders.slice().sort((p,q)=>q.zo-p.zo);
   for(const r of rs){const sway=Math.sin(t*1.3+r.ph)*.05;
     if(r.side===0)rider(c,xi-s*.38,z+r.zo,.42,-s,r.mb,-s*.12+sway,t);
     else rider(c,xo+s*.38,z+r.zo,.42,s,r.mb,s*.12+sway,t);}
-  /* end face: open platform with the gripman, red dash, cream header, rounded roof */
+  /* end face: cast-iron bumper + cowcatcher, panelled maroon dash, brass rails, open gripman platform, glowing clerestory roof */
   const E0=[xi,z],E1=[xo,z];
-  poly(c,fq(E0,E1,0,1,.2,.45,1));c.fillStyle='#16141a';c.fill();
-  brush(c,fq(E0,E1,0,1,.45,1.3,1),mixc(RED,SLATE,.12),{den:.5,amp:0,cap:40});
-  poly(c,fq(E0,E1,0,1,1.3,2.62,1));const iq=fq(E0,E1,0,1,1.3,2.62,1);const iy=iq.map(p=>p[1]);
-  const ig=c.createLinearGradient(0,Math.min(...iy),0,Math.max(...iy));ig.addColorStop(0,'#ffdf9a');ig.addColorStop(1,'#c9763a');c.fillStyle=ig;c.fill();
-  /* passengers inside the platform */
-  for(const [u,hh,dz] of [[.18,2.0,1.2],[.36,2.15,.5],[.62,2.05,.9],[.82,2.2,.4]]){const hp=Pr(xi+(xo-xi)*u,hh,z+dz);const kk=scl(z+dz);c.fillStyle='rgba(60,34,24,.8)';c.beginPath();c.arc(hp[0],hp[1],kk*.11,0,7);c.fill();c.beginPath();c.ellipse(hp[0],hp[1]+kk*.42,kk*.2,kk*.3,0,0,7);c.fill();}
-  c.strokeStyle='rgba(60,40,30,.9)';c.lineWidth=Math.max(1,k*.05);
-  for(const u of [.03,.5,.97]){const q0=Pr(xi+(xo-xi)*u,1.3,z),q1=Pr(xi+(xo-xi)*u,2.62,z);c.beginPath();c.moveTo(q0[0],q0[1]);c.lineTo(q1[0],q1[1]);c.stroke();}
-  brush(c,fq(E0,E1,0,1,2.62,3.05,1),mixc(CREAM,SLATE,.18),{den:.4,amp:0,cap:30});
-  /* roof arc */
-  const r0=Pr(xi-s*.15,3.05,z),r1=Pr(xo+s*.15,3.05,z),rm=Pr(cr.c,3.45,z);
-  c.fillStyle='#2a2224';c.beginPath();c.moveTo(r0[0],r0[1]);c.quadraticCurveTo(rm[0],rm[1]-(r0[1]-rm[1])*.6,r1[0],r1[1]);c.closePath();c.fill();
-  c.strokeStyle='rgba(230,190,110,.8)';c.lineWidth=Math.max(1,k*.03);const pa=Pr(xi,1.15,z),pb=Pr(xo,1.15,z);c.beginPath();c.moveTo(pa[0],pa[1]);c.lineTo(pb[0],pb[1]);c.stroke();
-  /* small wreath on the dash */
-  const wp=Pr(cr.c,.88,z);wreath(c,wp[0],wp[1],k*.2,1);
-  /* lamps: red tail lights going up, a warm headlight coming down */
-  c.globalCompositeOperation='lighter';
-  if(s>0){for(const xx of [xi+s*.25,xo-s*.25]){const p=Pr(xx,.7,z);glow(c,p[0],p[1],k*.5,hx('#ff4030'),.7);}}
-  else{const p=Pr(cr.c,3.2,z);glow(c,p[0],p[1],k*1.1,hx('#ffe6b0'),.9);glow(c,p[0],p[1],k*.25,hx('#ffffff'),.9);}
+  /* cowcatcher / iron bumper below dash */
+  poly(c,fq(E0,E1,.04,.96,.12,.45,1));c.fillStyle='#15141a';c.fill();
+  poly(c,fq(E0,E1,.14,.86,.16,.30,1));c.fillStyle='#2a2c35';c.fill();
+  c.strokeStyle='#5a5d68';c.lineWidth=Math.max(.8,k*.02);
+  for(let u=.2;u<=.81;u+=.1){const p0=Pr(xi+(xo-xi)*u,.14,z),p1=Pr(xi+(xo-xi)*u,.32,z);c.beginPath();c.moveTo(p0[0],p0[1]);c.lineTo(p1[0],p1[1]);c.stroke();}
+  /* solid maroon & crimson paneled end dash (steady paint, zero frame flicker) */
+  poly(c,fq(E0,E1,0,1,.45,1.32,1));c.fillStyle=maroon;c.fill();
+  poly(c,fq(E0,E1,.08,.92,.56,1.18,1));c.fillStyle=crimson;c.fill();
+  /* inset cream oval car-number plaque on dash corners */
+  for(const u of [.18,.82]){const np=Pr(xi+(xo-xi)*u,.88,z);c.fillStyle=creamBody;c.beginPath();c.ellipse(np[0],np[1],k*.16,k*.11,0,0,7);c.fill();c.fillStyle=maroon;c.beginPath();c.ellipse(np[0],np[1],k*.12,k*.075,0,0,7);c.fill();}
+  /* warm illuminated open front platform + mahogany window framing */
+  const iq=fq(E0,E1,0,1,1.32,2.62,1);const iy=iq.map(p=>p[1]);
+  const ig=c.createLinearGradient(0,Math.min(...iy),0,Math.max(...iy));ig.addColorStop(0,'#fff0bf');ig.addColorStop(.5,'#ffbf63');ig.addColorStop(1,'#c86d32');
+  poly(c,iq);c.fillStyle=ig;c.fill();
+  /* interior ceiling pendant lamps */
+  for(const u of [.30,.70]){const lp=Pr(xi+(xo-xi)*u,2.52,z+.4);c.fillStyle='#fff9dc';c.beginPath();c.arc(lp[0],lp[1],k*.07,0,7);c.fill();}
+  /* gripman + passengers inside platform + iron grip lever */
+  for(const [u,hh,dz,cap] of [[.18,2.0,1.1,0],[.46,2.14,.42,1],[.68,2.04,.85,0],[.84,2.16,.48,0]]){
+    const hp=Pr(xi+(xo-xi)*u,hh,z+dz);const kk=scl(z+dz);
+    c.fillStyle='rgba(52,28,20,.82)';c.beginPath();c.arc(hp[0],hp[1],kk*.11,0,7);c.fill();
+    c.beginPath();c.ellipse(hp[0],hp[1]+kk*.38,kk*.19,kk*.29,0,0,7);c.fill();
+    if(cap){c.fillStyle='#1c2330';c.fillRect(hp[0]-kk*.13,hp[1]-kk*.12,kk*.26,kk*.06);}
+  }
+  /* brass grip lever & brake handle */
+  c.strokeStyle='#2c2220';c.lineWidth=Math.max(1,k*.035);{const g0=Pr(cr.c-.15,1.32,z+.2),g1=Pr(cr.c+.06,2.05,z+.2);c.beginPath();c.moveTo(g0[0],g0[1]);c.lineTo(g1[0],g1[1]);c.stroke();}
+  /* oak corner posts, center mullion, horizontal transom bar, and brass safety rail */
+  c.strokeStyle=mahog;c.lineWidth=Math.max(1.4,k*.065);
+  for(const u of [.02,.34,.66,.98]){const q0=Pr(xi+(xo-xi)*u,1.32,z),q1=Pr(xi+(xo-xi)*u,2.62,z);c.beginPath();c.moveTo(q0[0],q0[1]);c.lineTo(q1[0],q1[1]);c.stroke();}
+  c.lineWidth=Math.max(1,k*.04);{const t0=Pr(xi,2.30,z),t1=Pr(xo,2.30,z);c.beginPath();c.moveTo(t0[0],t0[1]);c.lineTo(t1[0],t1[1]);c.stroke();}
+  c.strokeStyle=brass;c.lineWidth=Math.max(1.2,k*.035);{const br0=Pr(xi,1.44,z),br1=Pr(xo,1.44,z);c.beginPath();c.moveTo(br0[0],br0[1]);c.lineTo(br1[0],br1[1]);c.stroke();}
+  /* cream header + destination route board ("POWELL - HYDE") */
+  poly(c,fq(E0,E1,0,1,2.62,3.04,1));c.fillStyle=creamBody;c.fill();
+  poly(c,fq(E0,E1,.14,.86,2.70,2.97,1));c.fillStyle=maroon;c.fill();
+  poly(c,fq(E0,E1,.22,.78,2.77,2.90,1));c.fillStyle='#f8e3b0';c.fill();
+  /* arched overhanging main roof + elevated clerestory dome + brass bell */
+  const r0=Pr(xi-s*.15,3.04,z),r1=Pr(xo+s*.15,3.04,z),rm=Pr(cr.c,3.40,z);
+  c.fillStyle=roofDark;c.beginPath();c.moveTo(r0[0],r0[1]);c.quadraticCurveTo(rm[0],rm[1]-(r0[1]-rm[1])*.5,r1[0],r1[1]);c.closePath();c.fill();
+  const c0=Pr(xi+(xo-xi)*.22,3.26,z),c1=Pr(xi+(xo-xi)*.78,3.26,z),cm=Pr(cr.c,3.58,z);
+  c.fillStyle='#332628';c.beginPath();c.moveTo(c0[0],c0[1]);c.quadraticCurveTo(cm[0],cm[1]-(c0[1]-cm[1])*.45,c1[0],c1[1]);c.closePath();c.fill();
+  /* glowing amber clerestory end transom + brass bell under eave */
+  poly(c,fq(E0,E1,.30,.70,3.27,3.40,1));c.fillStyle='#ffd98a';c.fill();
+  const bp=Pr(cr.c,3.04,z);c.fillStyle=brass;c.beginPath();c.arc(bp[0],bp[1],k*.07,0,Math.PI);c.fill();
+  /* double brass trim lines across the dash */
+  c.strokeStyle=brass;c.lineWidth=Math.max(1,k*.028);
+  for(const hh of [.52,1.22,1.34]){const pa=Pr(xi,hh,z),pb=Pr(xo,hh,z);c.beginPath();c.moveTo(pa[0],pa[1]);c.lineTo(pb[0],pb[1]);c.stroke();}
+  /* festive holly wreath on the dash */
+  const wp=Pr(cr.c,.88,z);wreath(c,wp[0],wp[1],k*.22,1);
+  /* brass headlight housing & glowing lamps */
+  if(s>0){
+    for(const xx of [xi+s*.24,xo-s*.24]){const p=Pr(xx,.64,z);c.fillStyle='#3a1c1c';c.beginPath();c.arc(p[0],p[1],k*.09,0,7);c.fill();c.fillStyle='#ff5844';c.beginPath();c.arc(p[0],p[1],k*.06,0,7);c.fill();}
+    c.globalCompositeOperation='lighter';
+    for(const xx of [xi+s*.24,xo-s*.24]){const p=Pr(xx,.64,z);glow(c,p[0],p[1],k*.55,hx('#ff4030'),.75);}
+  }else{
+    const p=Pr(cr.c,3.16,z);c.fillStyle=brass;c.beginPath();c.arc(p[0],p[1],k*.14,0,7);c.fill();c.fillStyle='#fff8df';c.beginPath();c.arc(p[0],p[1],k*.095,0,7);c.fill();
+    c.globalCompositeOperation='lighter';
+    glow(c,p[0],p[1],k*1.25,hx('#ffe6b0'),.92);glow(c,p[0],p[1],k*.32,hx('#ffffff'),.95);
+  }
   c.restore();
 }
 
