@@ -49,9 +49,9 @@ The glass house fogs over, and visitors clear it with their phones. Scanning a Q
 
 | Page | URL |
 | --- | --- |
-| Visitor remote (QR code target, printable card: [docs/wipe-qr.png](docs/wipe-qr.png)) | `https://hyperbolic-node.parkhaewon-co.workers.dev/?wipe` (one-Worker deploy, relay included) |
-| Fogged screen feed | `https://hyperbolic-node.parkhaewon-co.workers.dev/?screen=plaza&fog=0.85` (likewise `arcade`, `roof`) |
-| Camera wall with fog | `https://hyperbolic-node.parkhaewon-co.workers.dev/?view=screens&fog=0.85` |
+| Visitor remote (QR code target, printable card: [docs/wipe-qr.png](docs/wipe-qr.png)) | `https://hyperbolic-node.pages.dev/?wipe` (mirrors the live circular window via the shared Worker relay) |
+| Fogged screen feed | `https://hyperbolic-node.pages.dev/?screen=plaza&kiosk` (likewise `arcade`, `roof`) |
+| Camera wall | `https://hyperbolic-node.pages.dev/?view=screens` |
 
 - `fog` sets how thick the condensation is (0–1). Without it the glass stays dry and clear, exactly as in the acceptance renders. Wiping still clears drops either way.
 - Tabs in the same browser reach each other directly, so you can test with a remote in one tab and a feed in another. Phones reach the screens through the relay in [`relay/`](relay/), a small Cloudflare Worker with one Durable Object per room. Strokes are sent as normalized points (0–1), so the remote never needs to know a screen's resolution.
@@ -61,7 +61,7 @@ The glass house fogs over, and visitors clear it with their phones. Scanning a Q
 
 ### Ten circle variants
 
-[`public/variants/`](public/variants/) holds ten alternative scenes for the round LEDs (served at `/variants/`). Each fogs over and listens to the same wipe remote: open one with `?screen=plaza` to stand in for Circular LED 1, or `?screen=arcade` for Circular LED 2. Live: `https://hyperbolic-node.parkhaewon-co.workers.dev/variants/`
+[`public/variants/`](public/variants/) holds ten alternative scenes for the round LEDs (served at `/variants/`). Each fogs over and listens to the same wipe remote: open one with `?screen=plaza` to stand in for Circular LED 1, or `?screen=arcade` for Circular LED 2. Matching ceiling previews ([`ceiling.html`](public/variants/ceiling.html), [`ceiling-warm.html`](public/variants/ceiling-warm.html)) and a whole-room preview ([`room.html`](public/variants/room.html)) share the same snow meter through the relay: when the room has wiped enough, the drops stop, turn into big snowflakes for about 15 seconds, and thaw back to rain. Live: `https://hyperbolic-node.pages.dev/variants/`
 
 Code: [wipe.js](src/wipe.js) (masks, refog timing, transport) · [wipe-remote.js](src/wipe-remote.js) (phone page) · [rain-refraction.glsl](src/shaders/rain-refraction.glsl) (fog and wipe) · [relay](relay/src/index.js)
 

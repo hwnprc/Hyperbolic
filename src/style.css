@@ -178,3 +178,30 @@ body.wipe-mode #venue-label, body.wipe-mode #back-to-screens { display: none; }
 .wipe-mirror { object-fit: cover; display: block; border-radius: 50%; pointer-events: none; user-select: none; }
 .wipe-touch { touch-action: none; cursor: crosshair; z-index: 3; }
 .wipe-status { color: var(--subtle); font-size: .85rem; margin: 0; min-height: 1.3em; text-align: center; }
+
+/* Wipe the glass: QR section on the brief */
+.wipe-section { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(20px, 5vw, 64px); align-items: center; }
+.brief-section .brief-link { margin-right: 18px; }
+/* The QR is one of the round windows: the Warm street behind fogged glass, with the code
+   wiped into the fog by a finger. Dark modules are where the glass is clear and the night shows. */
+.wipe-window { --img: url(/variants/01-warm.jpg); position: relative; display: block; width: clamp(220px, 26vw, 320px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; isolation: isolate; box-shadow: 0 0 0 1px #dac6a23d, 0 24px 60px -20px #000; }
+.wipe-window > span { position: absolute; inset: 0; border-radius: inherit; }
+.ww-scene { background: var(--img) center / cover; }
+.ww-fog { inset: -12px !important; background: linear-gradient(#d4dde24d, #b9c5cc66), var(--img) center / cover; filter: blur(9px) saturate(.8);
+  -webkit-mask: radial-gradient(ellipse 34% 11% at 30% 86%, transparent 55%, #000 100%); mask: radial-gradient(ellipse 34% 11% at 30% 86%, transparent 55%, #000 100%); animation: ww-breathe 9s ease-in-out infinite; }
+.ww-drops { background:
+  radial-gradient(circle at 18% 22%, #fff9 0 1.6%, #ffffff26 2.4%, transparent 3%),
+  radial-gradient(circle at 82% 30%, #fff8 0 1.1%, #ffffff22 1.8%, transparent 2.3%),
+  radial-gradient(circle at 14% 64%, #fff8 0 1.3%, #ffffff22 2%, transparent 2.6%),
+  radial-gradient(circle at 86% 70%, #fff9 0 1.8%, #ffffff26 2.7%, transparent 3.3%),
+  radial-gradient(circle at 70% 88%, #fff7 0 1%, transparent 1.8%),
+  radial-gradient(circle at 50% 9%, #fff7 0 .9%, transparent 1.6%);
+  animation: ww-slide 14s linear infinite; }
+.ww-pane { inset: 21% !important; border-radius: 12% !important; background: #eef1efed; box-shadow: 0 0 26px 20px #eef1efb0; padding: 7%; }
+.ww-pane img { display: block; width: 100%; height: 100%; }
+.wipe-window:focus-visible { outline: 2px solid var(--sand, #ebc68a); outline-offset: 4px; }
+.ww-cap { text-align: center; width: 100%; margin: 12px 0 0 !important; font-size: 14px; color: #bdc9cb !important; max-width: none !important; }
+@keyframes ww-breathe { 50% { opacity: .92; } }
+@keyframes ww-slide { from { background-position: 0 -6px; } to { background-position: 0 14px; } }
+@media (prefers-reduced-motion: reduce) { .ww-fog, .ww-drops { animation: none; } }
+@media (max-width: 700px) { .wipe-section { grid-template-columns: 1fr; } .wipe-figure { justify-self: start; } }

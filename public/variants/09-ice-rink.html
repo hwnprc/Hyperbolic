@@ -617,6 +617,8 @@ requestAnimationFrame(frame);
 {
 const canvas=document.querySelector('canvas');
 if(canvas){
+  // The circles are round; the ceiling (WIPE_SHAPE='rect') is a 32:13 band.
+  const RECT=window.WIPE_SHAPE==='rect',ASP=RECT?(window.WIPE_ASPECT||3840/1560):1;
   const fog=document.createElement('div');fog.className='wipe-fog';fog.setAttribute('role','img');
   fog.setAttribute('aria-label','Fogged glass. Rub to wipe it clear.');
   canvas.after(fog);
@@ -625,25 +627,33 @@ if(canvas){
   const sx=sc.getContext('2d');
   const rc=document.createElement('canvas');rc.style.cssText='position:fixed;border-radius:50%;pointer-events:none';fog.after(rc);
   const rx=rc.getContext('2d');
+  for(const el of [fog,sc,rc])el.style.borderRadius=RECT?'0':'50%';
+  // The roof stays clear: nobody can reach it, and the open sky above contrasts with the fogged windows.
+  if(RECT)fog.style.display='none';
   const hint=document.createElement('div');hint.className='wipe-hint';hint.textContent='Rub the glass or wipe from your phone · wipe together to make it snow · W: fog';
+  if(RECT)hint.textContent='Wipe the windows together from your phones and it will snow here too';
   document.body.append(hint);
-  const N=192,clear=new Float32Array(N*N),age=new Float32Array(N*N).fill(1e3),trace=new Float32Array(N*N);
-  const mc=document.createElement('canvas');mc.width=mc.height=N;const mx=mc.getContext('2d');const img=mx.createImageData(N,N);
+  const NX=RECT?256:192,NY=RECT?Math.round(256/ASP):192;
+  const clear=new Float32Array(NX*NY),age=new Float32Array(NX*NY).fill(1e3),trace=new Float32Array(NX*NY);
+  const mc=document.createElement('canvas');mc.width=NX;mc.height=NY;const mx=mc.getContext('2d');const img=mx.createImageData(NX,NY);
   window.variantGlass = { mask: mc, fog, behind: sc, overlay: rc };
   const FOG=.86,DELAY=2.2,REFOG=9;let level=0,on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
-    const box={left:r.left+(r.width-s)/2+'px',top:r.top+(r.height-s)/2+'px',width:s+'px',height:s+'px'};
-    Object.assign(fog.style,box);Object.assign(sc.style,box);Object.assign(rc.style,box);const px=Math.round(Math.min(900,s*Math.min(2,devicePixelRatio||1)));sc.width=sc.height=rc.width=rc.height=px;}
+    const w=RECT?r.width:s,h=RECT?r.height:s;
+    const box={left:r.left+(r.width-w)/2+'px',top:r.top+(r.height-h)/2+'px',width:w+'px',height:h+'px'};
+    Object.assign(fog.style,box);Object.assign(sc.style,box);Object.assign(rc.style,box);
+    const pw=Math.round(Math.min(RECT?1600:900,w*Math.min(2,devicePixelRatio||1))),ph=Math.round(pw*h/w);
+    sc.width=rc.width=pw;sc.height=rc.height=ph;}
   addEventListener('resize',place);place();setTimeout(place,300);
-  function stamp(x,y,rr=.075){const r=N*rr,cx=x*N,cy=y*N;
-    for(let j=Math.max(0,cy-r|0);j<=Math.min(N-1,cy+r);j++)for(let i=Math.max(0,cx-r|0);i<=Math.min(N-1,cx+r);i++){
-      const d=Math.hypot(i+.5-cx,j+.5-cy)/r;if(d>=1)continue;const k=j*N+i;clear[k]=Math.min(1,clear[k]+(1-d*d)*.9);age[k]=0;trace[k]=Math.max(trace[k],1-d*d*d);}
+  function stamp(x,y,rr=.075){const r=Math.min(NX,NY)*rr,cx=x*NX,cy=y*NY;
+    for(let j=Math.max(0,cy-r|0);j<=Math.min(NY-1,cy+r);j++)for(let i=Math.max(0,cx-r|0);i<=Math.min(NX-1,cx+r);i++){
+      const d=Math.hypot(i+.5-cx,j+.5-cy)/r;if(d>=1)continue;const k=j*NX+i;clear[k]=Math.min(1,clear[k]+(1-d*d)*.9);age[k]=0;trace[k]=Math.max(trace[k],1-d*d*d);}
     dirty=true;}
   function wipeTo(x,y,rr=.075){if(last){const n=Math.ceil(Math.hypot(x-last[0],y-last[1])/(rr*.27));for(let s=1;s<n;s++){const t=s/n;stamp(last[0]+(x-last[0])*t,last[1]+(y-last[1])*t,rr);}}stamp(x,y,rr);last=[x,y];}
   // Everyone's wiping fills one shared meter. Full meter: the rain turns to snow for a while.
   let energy=0,snowUntil=0,snowAmt=0;
   // Each particle starts as a clear glass drop and swells into a fluffy snowflake (함박눈).
-  const flakes=Array.from({length:80},(_,i)=>{const big=i<34;return {x:.08+Math.random()*.84,y:.05+Math.random()*.9,
+  const flakes=Array.from({length:RECT?150:80},(_,i)=>{const big=i<(RECT?60:34);return {x:RECT?Math.random():.08+Math.random()*.84,y:.05+Math.random()*.9,
     r:big?.02+Math.random()*.018:.009+Math.random()*.007,v:big?.035+Math.random()*.03:.05+Math.random()*.05,
     p:Math.random()*6.3,rot:Math.random()*6.3,spin:(Math.random()-.5)*.6,spr:i%8,delay:Math.random()*.6};});
   function sprite(draw){const c=document.createElement('canvas');c.width=c.height=128;draw(c.getContext('2d'));return c;}
@@ -656,7 +666,7 @@ if(canvas){
       const g=c.createRadialGradient(x-r*.2,y-r*.25,1,x,y,r);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.55,'rgba(245,249,255,.75)');
       g.addColorStop(.85,'rgba(215,228,245,.35)');g.addColorStop(1,'rgba(210,225,245,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,6.283);c.fill();}}));
   function addEnergy(len){const now=performance.now();if(now<snowUntil)return;energy=Math.min(1,energy+len*.13);
-    if(energy>=1){energy=0;snowUntil=now+60000;storyAt=now;rang={snow:false,thaw:false};saved=base||{fall:fallEl?.value,drop:dropEl?.value};freezeSound();}}
+    if(energy>=1){energy=0;snowUntil=now+30000;storyAt=now;rang={snow:false,thaw:false};saved=base||{fall:fallEl?.value,drop:dropEl?.value};freezeSound();}}
   const pathLen=pts=>{let L=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(a&&b)L+=Math.hypot((+b[0]||0)-(+a[0]||0),(+b[1]||0)-(+a[1]||0));}return Math.min(L,3);};
   const norm=e=>{const r=fog.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];};
   let rubT=0,rubP=null;
@@ -666,10 +676,18 @@ if(canvas){
   fog.addEventListener('pointerup',()=>last=null);fog.addEventListener('pointercancel',()=>last=null);
   addEventListener('keydown',e=>{if(e.key==='w'||e.key==='W'){on=!on;fog.classList.toggle('off',!on);}});
   setTimeout(()=>{hint.style.opacity=0;},9000);
+  // Room preview (?demo): no panel or hint, and a slow ghost hand wipes the glass now and then so the
+  // drops behind the fog show. These strokes stay on this page; they never reach the real screens.
+  if(new URLSearchParams(location.search).has('demo')){
+    hint.remove();const st=document.createElement('style');st.textContent='.ui,#snd{display:none!important}';document.head.append(st);
+    if(!RECT){const ghost=()=>{const cx=.3+Math.random()*.4,cy=.22+Math.random()*.4,w=.12+Math.random()*.1;let i=0;last=null;
+        const id=setInterval(()=>{wipeTo(cx+w*Math.sin(i*.45),cy+i*.007,.085);if(++i>34){clearInterval(id);last=null;}},35);};
+      setTimeout(ghost,600);setInterval(ghost,3200);}
+  }
 
   // Phones: the same wipe protocol as the main site (src/wipe.js). This page answers to one
   // screen id (?screen=plaza by default, so it can stand in for Circular LED 1).
-  const screenId=new URLSearchParams(location.search).get('screen')||'plaza';
+  const screenId=new URLSearchParams(location.search).get('screen')||window.WIPE_SCREEN||(RECT?'roof':'plaza');
   function remoteStroke(m){
     if(!m||m.type!=='wipe'||m.screen!==screenId||!Array.isArray(m.points))return;
     const rr=Math.min(.2,Math.max(.02,+m.radius||.07));const keep=last;last=null;
@@ -684,7 +702,7 @@ if(canvas){
     try{bc=new BroadcastChannel('hyperbolic-wipe');bc.onmessage=e=>onMessage(e.data);}catch(e){}
     let retry=0;
     (function open(){
-      try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?room=node');}catch(e){return;}
+      try{ws=new WebSocket(location.hostname.endsWith('.pages.dev')?'wss://hyperbolic-node.dalrae-jin-work.workers.dev/ws?room=node':(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?room=node');}catch(e){return;}
       ws.onopen=()=>{retry=0;};
       ws.onmessage=e=>{try{onMessage(JSON.parse(e.data));}catch(err){}};
       ws.onclose=()=>setTimeout(open,Math.min(8000,500*2**retry++));
@@ -790,16 +808,16 @@ if(canvas){
   if(!own)addEventListener('keydown',e=>{if((e.key==='s'||e.key==='S')&&ac){muted=!muted;master.gain.setTargetAtTime(muted?0:.9,ac.currentTime,.05);}});
 
   // ---------- the story: rain → stillness → frost → snow → thaw ----------
-  // A full meter starts a 60 s scene. Drops slow and hang, frost creeps in from the
+  // A full meter starts a 30 s scene. Drops slow and hang, frost creeps in from the
   // rim (the edge at infinity), the hanging drops fade as snow begins, then it thaws.
   let storyAt=0,rang={snow:false,thaw:false};
   const ramp=(e,a,b)=>Math.max(0,Math.min(1,(e-a)/(b-a)));
   function story(e){
-    const still=ramp(e,0,4)*(1-ramp(e,50,58));            // drops slow and hang
-    const frost=Math.min(ramp(e,1,7)*(1-.7*ramp(e,12,20)),1)*(1-ramp(e,50,58));
-    const glass=ramp(e,1,3)*(1-ramp(e,55,59));            // our drops fade in over the scene's own
-    const hide=ramp(e,1.5,3.5)*(1-ramp(e,54,58));         // the scene's drops step back
-    const morph=ramp(e,4,9)*(1-ramp(e,49,55));            // drop → fluffy snowflake, and back
+    const still=ramp(e,0,4)*(1-ramp(e,22,27));            // drops slow and hang
+    const frost=Math.min(ramp(e,1,7)*(1-.7*ramp(e,12,18)),1)*(1-ramp(e,21,26));
+    const glass=ramp(e,1,3)*(1-ramp(e,26,29));            // our drops fade in over the scene's own
+    const hide=ramp(e,1.5,3.5)*(1-ramp(e,25,28));         // the scene's drops step back
+    const morph=ramp(e,4,9)*(1-ramp(e,20,25));            // drop → fluffy snowflake, and back
     const snow=morph;
     return {still,frost,glass,hide,morph,snow};
   }
@@ -811,10 +829,14 @@ if(canvas){
   let saved=null,base=null;
   function setSlider(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}
   // Frost: branching crystals grown from the rim toward the centre.
-  const frostArms=Array.from({length:64},(_,i)=>{const a=i/64*6.283+Math.random()*.08;const len=.12+Math.random()*.2;
-    const twigs=Array.from({length:5},()=>({at:.2+Math.random()*.7,ang:(Math.random()<.5?-1:1)*(.5+Math.random()*.5),len:.25+Math.random()*.35}));return {a,len,twigs};});
-  function drawFrost(c,W,f){if(f<.01)return;c.save();c.strokeStyle=`rgba(235,245,255,${.38*f})`;c.lineWidth=Math.max(1,W*.0025);c.shadowColor='rgba(220,240,255,.8)';c.shadowBlur=W*.006;
-    for(const arm of frostArms){const L=arm.len*f*W*.5,x0=W/2+Math.cos(arm.a)*W*.5,y0=W/2+Math.sin(arm.a)*W*.5,dx=-Math.cos(arm.a),dy=-Math.sin(arm.a);
+  const frostArms=Array.from({length:RECT?110:64},(_,i)=>{const len=.12+Math.random()*.2;
+    const twigs=Array.from({length:5},()=>({at:.2+Math.random()*.7,ang:(Math.random()<.5?-1:1)*(.5+Math.random()*.5),len:.25+Math.random()*.35}));
+    if(RECT)return {x:Math.random(),top:i%2===0,tilt:(Math.random()-.5)*.5,len:len*.9,twigs};
+    return {a:i/64*6.283+Math.random()*.08,len,twigs};});
+  function drawFrost(c,W,f,Hh=W){if(f<.01)return;c.save();c.strokeStyle=`rgba(235,245,255,${.38*f})`;const S=Math.min(W,Hh);c.lineWidth=Math.max(1,S*.0025);c.shadowColor='rgba(220,240,255,.8)';c.shadowBlur=S*.006;
+    for(const arm of frostArms){let L,x0,y0,dx,dy;
+      if(RECT){L=arm.len*f*Hh*.42;x0=arm.x*W;y0=arm.top?0:Hh;dx=Math.sin(arm.tilt);dy=(arm.top?1:-1)*Math.cos(arm.tilt);}
+      else{L=arm.len*f*W*.5;x0=W/2+Math.cos(arm.a)*W*.5;y0=W/2+Math.sin(arm.a)*W*.5;dx=-Math.cos(arm.a);dy=-Math.sin(arm.a);}
       c.beginPath();c.moveTo(x0,y0);c.lineTo(x0+dx*L,y0+dy*L);
       for(const t of arm.twigs){const px=x0+dx*L*t.at,py=y0+dy*L*t.at,ca=Math.cos(t.ang),sa=Math.sin(t.ang),tl=L*t.len*(1-t.at*.5);
         c.moveTo(px,py);c.lineTo(px+(dx*ca-dy*sa)*tl,py+(dx*sa+dy*ca)*tl);}
@@ -833,32 +855,35 @@ if(canvas){
     if(!snowing)energy=Math.max(0,energy-dt*.005);
     let st={still:0,frost:0,glass:0,hide:0,morph:0,snow:0};
     if(!base&&nowMs>1500)base={fall:fallEl?.value,drop:dropEl?.value};
-    if(base&&!storyAt&&fallEl){const want=(+base.fall)*(1-.6*energy);if(Math.abs(want-fallEl.value)>.01)setSlider(fallEl,want);}
     if(storyAt){const e=(nowMs-storyAt)/1000;st=story(e);
-      if(saved){if(fallEl)setSlider(fallEl,(+saved.fall)*(1-.97*st.still));if(dropEl)setSlider(dropEl,(+saved.drop)*(1-.95*st.hide));}
+      // Never touch the scene's fall speed: its drops are placed by time × speed, so changing
+      // speed makes every drop jump. Its drops just fade; the hanging drops are our own.
+      if(saved&&dropEl)setSlider(dropEl,(+saved.drop)*(1-.95*st.hide));
       if(e>5&&!rang.snow){rang.snow=true;snowBegins();}
-      if(e>50&&!rang.thaw){rang.thaw=true;thawSound();}
-      if(e>=60){storyAt=0;if(saved){setSlider(fallEl,saved.fall);setSlider(dropEl,saved.drop);saved=null;}}}
+      if(e>20&&!rang.thaw){rang.thaw=true;thawSound();}
+      if(e>=30){storyAt=0;if(saved){setSlider(dropEl,saved.drop);saved=null;}}}
     snowAmt=st.snow;
     const target=FOG*(1-.35*snowAmt);
     if(Math.abs(level-target)>.002){level+=Math.sign(target-level)*Math.min(Math.abs(target-level),dt/4);dirty=true;}
     for(let k=0;k<trace.length;k++)if(trace[k]>0)trace[k]=Math.max(0,trace[k]-dt/75);
     if(((nowMs/500)|0)!==(((nowMs-dt*1000)/500)|0))dirty=true;
-    if(sc.width){const W=sc.width;let c=rx;c.clearRect(0,0,W,W);sx.clearRect(0,0,W,W);
-      const lw=W*.014,R=W/2-lw*1.6;
+    if(sc.width){const W=sc.width,Hh=sc.height,S=Math.min(W,Hh);let c=rx;c.clearRect(0,0,W,Hh);sx.clearRect(0,0,W,Hh);
       const warmth=Math.max(energy,st.snow*.6);
-      if(warmth>.01){const g=c.createRadialGradient(W/2,W/2,W*.22,W/2,W/2,W*.5);
-        g.addColorStop(0,'rgba(255,190,120,0)');g.addColorStop(.75,`rgba(255,180,105,${.10*warmth})`);g.addColorStop(1,`rgba(255,170,95,${.28*warmth})`);
-        c.fillStyle=g;c.fillRect(0,0,W,W);}
-      drawFrost(c,W,st.frost);
+      if(warmth>.01){let g;
+        if(RECT){g=c.createLinearGradient(0,0,0,Hh);g.addColorStop(0,`rgba(255,170,95,${.28*warmth})`);g.addColorStop(.25,'rgba(255,190,120,0)');
+          g.addColorStop(.75,'rgba(255,190,120,0)');g.addColorStop(1,`rgba(255,170,95,${.28*warmth})`);}
+        else{g=c.createRadialGradient(W/2,W/2,W*.22,W/2,W/2,W*.5);
+          g.addColorStop(0,'rgba(255,190,120,0)');g.addColorStop(.75,`rgba(255,180,105,${.10*warmth})`);g.addColorStop(1,`rgba(255,170,95,${.28*warmth})`);}
+        c.fillStyle=g;c.fillRect(0,0,W,Hh);}
+      drawFrost(c,W,st.frost,Hh);
       if(st.glass>.01){
         for(const f of flakes){
           const m=Math.max(0,Math.min(1,(st.morph-f.delay*.5)/.5));       // each drop turns at its own moment
           const fall=Math.max(.04,m)*(1-st.still*(1-m));                   // hanging, then drifting down
-          f.y+=f.v*fall*dt;f.x+=Math.sin(nowMs/1700+f.p)*.00045*m;f.rot+=f.spin*dt*m;
-          if(f.y>1.04){f.y=-.04;f.x=.08+Math.random()*.84;}
-          const rx=f.x-.5,ry=f.y-.5;if(rx*rx+ry*ry>.25)continue;
-          const R=f.r*W*(1+.3*m),X=f.x*W,Y=f.y*W;
+          f.y+=f.v*fall*dt*(RECT?.55:1);f.x+=Math.sin(nowMs/1700+f.p)*.00045*m;f.rot+=f.spin*dt*m;
+          if(f.y>1.04){f.y=-.04;f.x=RECT?Math.random():.08+Math.random()*.84;}
+          const rx=f.x-.5,ry=f.y-.5;if(!RECT&&rx*rx+ry*ry>.25)continue;
+          const R=f.r*S*(1+.3*m),X=f.x*W,Y=f.y*Hh;
           c.save();c.translate(X,Y);c.rotate(f.rot);
           if(m<1){c.globalAlpha=st.glass*(1-m);c.drawImage(dropSprite,-R*.62,-R*.62,R*1.24,R*1.24);}
           if(m>0){c.globalAlpha=st.glass*m*.82;c.drawImage(flakeSprites[f.spr],-R,-R,R*2,R*2);}
