@@ -38,15 +38,19 @@ html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.4 Inter,sy
 
 <script id="fs" type="x-shader/x-fragment">
 uniform vec2 R; uniform float T; uniform float TF; uniform float H; uniform float F;
-uniform float DEN;
+uniform float DEN; uniform float RV;
 uniform sampler2D S;
 float atanh_(float x){return .5*log((1.+x)/(1.-x));}
 float tanh_(float x){float e=exp(2.*clamp(x,-9.,9.));return (e-1.)/(e+1.);}
 float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
-/* disk -> plane: flat in the middle, hyperbolic (Poincare) only toward the rim */
+/* disk -> plane: flat in the middle, hyperbolic (Poincare) only toward the rim (gentle on ?roofview) */
 vec2 toU(vec2 p){
   float r=length(p);if(r<1e-4)return p;
+  if(RV>.5){
+    float k=mix(1.,atanh_(min(r*.72,.96))/max(r*.72,1e-4),H*.18);
+    return p*k;
+  }
   float k=mix(1.,atanh_(min(r,.997))/r,H*smoothstep(.3,1.,r));
   return p*k;
 }
@@ -54,6 +58,10 @@ vec2 toU(vec2 p){
 vec2 suv(vec2 q){
   if(F>.5)q=-q;
   /* asymmetric soft framing: more sky for the tree above, never reaching the texture floor below */
+  if(RV>.5){
+    float v=.47+.47*tanh_(q.y*.48/.47);
+    return vec2(.5+q.x*.33,v);
+  }
   float v=q.y>0.?.41+.53*tanh_(q.y*.5/.53):.41+.39*tanh_(q.y*.5/.39);
   return vec2(.5+q.x*.25,v);
 }
@@ -143,7 +151,7 @@ void main(){
   vec2 p=(gl_FragCoord.xy-.5*R)/(.5*s);
   float r=length(p);
   float px=1./(.5*s);
-  if(r>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+  if(RV<.5&&r>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
   vec2 u=toU(p);
   float k=length(toU(p+vec2(px,0.))-u)/px;        /* local stretch of the plane */
   float pu=px*k;                                  /* one screen pixel in plane units */
@@ -152,7 +160,7 @@ void main(){
   vec3 b1=street(u,3.5),b2=street(u,6.);
   vec3 glow=max(b1-.32,0.)*.9+max(b2-.22,0.)*1.1;
   col+=glow*vec3(1.2,.78,.42);
-  col=mix(col,col*.6+vec3(.03,.045,.08),smoothstep(.6,1.,r)*.5*H);
+  if(RV<.5)col=mix(col,col*.6+vec3(.03,.045,.08),smoothstep(.6,1.,r)*.5*H);
   vec2 cu;float ru;vec4 d;float h;
   /* far glints */
   d=layer(u,30.,2.4,2.3,.033,.067,DEN*.8,.75,cu,ru,h);   col=glint(col,d,cu,ru,pu/max(ru,1e-5),h);
@@ -170,8 +178,10 @@ void main(){
   col=max(col,0.);
   col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);                              /* filmic */
   col=pow(col,vec3(.96));
-  col+=vec3(.55,.62,.8)*smoothstep(.978,1.,r)*.12;
-  col*=1.-.38*smoothstep(.55,1.,r);
+  if(RV<.5){
+    col+=vec3(.55,.62,.8)*smoothstep(.978,1.,r)*.12;
+    col*=1.-.38*smoothstep(.55,1.,r);
+  }
   col+=(hs(gl_FragCoord.xy+fract(T*7.)*91.)-.5)*.025;                             /* grain */
   gl_FragColor=vec4(clamp(col,0.,1.),1.);
 }
@@ -218,14 +228,151 @@ function paintStatic(){
     b.fillStyle=['#a3262a','#1f5a3a','#2a2f6b','#6a1c2c'][Math.floor(rnd()*4)];b.fillRect(bx+6,HZ-140,bw-12,22);
     b.fillStyle='rgba(255,230,180,.5)';for(let k=bx+16;k<bx+bw-16;k+=14)b.fillRect(k,HZ-132,6,3);
   }
-  /* plaza tree */
-  const tx=1024,tb=HZ+30,th=470;
-  const tg=b.createLinearGradient(0,tb-th,0,tb);tg.addColorStop(0,'#0f3320');tg.addColorStop(1,'#0a2416');
-  b.fillStyle=tg;
-  for(let t=0;t<5;t++){const y0=tb-th+t*th*.17,y1=y0+th*.36,w=60+t*28;b.beginPath();b.moveTo(tx,y0);b.lineTo(tx+w,y1);b.lineTo(tx-w,y1);b.closePath();b.fill();}
-  b.beginPath();b.moveTo(tx,tb-th);b.lineTo(tx+165,tb);b.lineTo(tx-165,tb);b.closePath();b.fill();
-  for(let i=0;i<220;i++){const t=rnd();const y=tb-th+t*th;const w=t*165;bulbs.push([tx+(rnd()*2-1)*w*.9,y,WARM[Math.floor(rnd()*(rnd()<.7?3:6))],2.4+rnd()*2.2,rnd()*6]);}
-  bulbs.push([tx,tb-th-8,'#fff4c2',13,0]);
+  /* 3D conical spruce plaza tree (volumetric tiers, cylindrical shading, helical garlands & 3D ornaments) */
+  const tx=1024,tb=HZ+32,th=475,tipY=tb-th;
+  /* warm ambient spill behind & beneath the tree base */
+  const baseAura=b.createRadialGradient(tx,tb-90,18,tx,tb-90,235);
+  baseAura.addColorStop(0,'rgba(255,190,105,.18)');baseAura.addColorStop(1,'rgba(255,150,70,0)');
+  b.fillStyle=baseAura;b.fillRect(tx-240,tipY-30,480,th+80);
+  /* 3D cylindrical wooden planter plinth & trunk */
+  const plY=tb-16,plW=48,plH=22;
+  const plG=b.createLinearGradient(tx-plW,0,tx+plW,0);
+  plG.addColorStop(0,'#140d0a');plG.addColorStop(.45,'#3c2419');plG.addColorStop(.82,'#5e3824');plG.addColorStop(1,'#22130d');
+  b.fillStyle=plG;
+  b.beginPath();b.ellipse(tx,plY+plH,plW,11,0,0,Math.PI);b.lineTo(tx-plW,plY);b.ellipse(tx,plY,plW,10,0,Math.PI,0,true);b.closePath();b.fill();
+  b.strokeStyle='rgba(255,205,130,.38)';b.lineWidth=2;b.beginPath();b.ellipse(tx,plY,plW,10,0,0,Math.PI);b.stroke();
+  b.fillStyle='#1b110c';b.beginPath();b.ellipse(tx,plY,plW*.92,8,0,0,Math.PI*2);b.fill();
+  const trG=b.createLinearGradient(tx-20,0,tx+20,0);
+  trG.addColorStop(0,'#100b08');trG.addColorStop(.5,'#2e1e14');trG.addColorStop(.85,'#452c1b');trG.addColorStop(1,'#180f0a');
+  b.fillStyle=trG;b.fillRect(tx-18,tb-56,36,46);
+  /* deep volumetric interior shadow cone so gaps between boughs read as 3D depth */
+  const coreG=b.createLinearGradient(tx-165,0,tx+165,0);
+  coreG.addColorStop(0,'#030d08');coreG.addColorStop(.45,'#092115');coreG.addColorStop(.78,'#133522');coreG.addColorStop(1,'#06140c');
+  b.fillStyle=coreG;
+  b.beginPath();b.moveTo(tx,tipY+10);b.lineTo(tx+146,tb-34);b.quadraticCurveTo(tx,tb+4,tx-146,tb-34);b.closePath();b.fill();
+  /* 9 overlapping 3D circular bough tiers drawn bottom-to-top with curved elliptical front skirts & cast shadows */
+  const TIERS=9;
+  for(let ti=TIERS-1;ti>=0;ti--){
+    const frac=(ti+1)/TIERS;
+    const yTop=tipY+ti*(th-44)/TIERS;
+    const yBot=yTop+52+frac*42;
+    const rx=22+Math.pow(frac,.92)*154;
+    const ey=rx*.24;
+    /* soft cast shadow underneath each overhanging tier onto the tier below */
+    b.save();
+    const shG=b.createLinearGradient(tx,yBot-6,tx,yBot+ey+26);
+    shG.addColorStop(0,'rgba(2,7,5,.65)');shG.addColorStop(1,'rgba(2,7,5,0)');
+    b.fillStyle=shG;
+    b.beginPath();
+    b.moveTo(tx-rx*.94,yBot+2);
+    b.quadraticCurveTo(tx,yBot+ey*1.38+16,tx+rx*.94,yBot+2);
+    b.quadraticCurveTo(tx,yBot+ey*.4,tx-rx*.94,yBot+2);
+    b.closePath();b.fill();
+    b.restore();
+    /* individual 3D pine boughs wrapping around the front half of the cone (back flanks first, closest front bough last) */
+    const nBoughs=7+Math.round(frac*11);
+    const idxs=[];
+    for(let k=0;k<nBoughs;k++)idxs.push(k);
+    idxs.sort((a,c)=>Math.abs(c/(nBoughs-1)-.5)-Math.abs(a/(nBoughs-1)-.5));
+    for(const k of idxs){
+      const u=nBoughs>1?k/(nBoughs-1):.5;
+      const ang=(u-.5)*Math.PI*1.04;
+      const sx=Math.sin(ang),sz=Math.cos(ang);
+      const bxTip=tx+sx*rx*(.94+rnd()*.10);
+      const byTip=yBot+sz*ey+(rnd()-.5)*7;
+      const bxRoot=tx+sx*rx*.30;
+      const byRoot=yTop+sz*ey*.22;
+      const bW=(15+frac*19)*(.55+.45*sz);
+      /* 3D cylindrical lighting: deep cool pine shadow left, rich dark spruce center, warm amber-lit right flank */
+      const lit=Math.max(0,Math.min(1,.18+.46*sz+.34*Math.max(0,sx)-.18*Math.max(0,-sx)));
+      const rCol=Math.round(5+lit*28+(sx>.25?sx*22:0));
+      const gCol=Math.round(18+lit*56+(sx>.25?sx*12:0));
+      const bCol=Math.round(13+lit*26+(sx<-.2?-sx*10:0));
+      const frG=b.createLinearGradient(bxRoot,byRoot,bxTip,byTip);
+      frG.addColorStop(0,`rgb(${Math.max(4,rCol-10)},${Math.max(12,gCol-18)},${Math.max(9,bCol-10)})`);
+      frG.addColorStop(.72,`rgb(${rCol},${gCol},${bCol})`);
+      frG.addColorStop(1,`rgb(${Math.min(255,rCol+24)},${Math.min(255,gCol+28)},${Math.min(255,bCol+20)})`);
+      b.fillStyle=frG;
+      b.beginPath();
+      b.moveTo(bxRoot,byRoot-4);
+      b.quadraticCurveTo((bxRoot+bxTip)*.5-bW*.65,(byRoot+byTip)*.5+3,bxTip-bW*.38,byTip-2);
+      b.quadraticCurveTo(bxTip,byTip+bW*.38,bxTip+bW*.38,byTip-2);
+      b.quadraticCurveTo((bxRoot+bxTip)*.5+bW*.65,(byRoot+byTip)*.5+3,bxRoot,byRoot-4);
+      b.closePath();b.fill();
+      /* feathery pine needle tufts & frosty/warm tip glints */
+      b.strokeStyle=`rgba(${Math.min(255,rCol+42)},${Math.min(255,gCol+52)},${Math.min(255,bCol+38)},${.32+.28*sz})`;
+      b.lineWidth=1.4;
+      for(let n=-1;n<=1;n++){
+        b.beginPath();
+        b.moveTo((bxRoot+bxTip)*.5+n*bW*.16,(byRoot+byTip)*.5);
+        b.lineTo(bxTip+n*bW*.32,byTip+bW*.16);
+        b.stroke();
+      }
+      if(sz>.25&&rnd()<.55){
+        b.fillStyle=sx>.2?`rgba(255,215,145,${.12+.14*sz})`:`rgba(185,220,235,${.10+.12*sz})`;
+        b.beginPath();b.ellipse(bxTip,byTip+1,bW*.26,bW*.10,sx*.35,0,Math.PI*2);b.fill();
+      }
+    }
+  }
+  /* 5 sweeping 3D helical golden garlands wrapping around the front of the cone */
+  for(let gIdx=0;gIdx<5;gIdx++){
+    const f0=.14+gIdx*.165,f1=Math.min(.94,f0+.13);
+    const steps=28;
+    for(let s=0;s<steps;s++){
+      const u0=s/steps,u1=(s+1)/steps,um=(u0+u1)*.5;
+      const a0=(u0-.5)*Math.PI*.96,a1=(u1-.5)*Math.PI*.96,am=(a0+a1)*.5;
+      const fr0=f0+(f1-f0)*u0,fr1=f0+(f1-f0)*u1;
+      const r0=18+Math.pow(fr0,.92)*152,r1=18+Math.pow(fr1,.92)*152;
+      const x0=tx+Math.sin(a0)*r0,y0=tipY+fr0*(th-32)+Math.cos(a0)*r0*.24+Math.sin(u0*Math.PI)*14;
+      const x1=tx+Math.sin(a1)*r1,y1=tipY+fr1*(th-32)+Math.cos(a1)*r1*.24+Math.sin(u1*Math.PI)*14;
+      const sz=Math.cos(am);
+      b.strokeStyle=`rgba(255,${Math.round(175+55*sz)},${Math.round(70+75*sz)},${.22+.62*sz})`;
+      b.lineWidth=1.5+sz*3.0;
+      b.lineCap='round';
+      b.beginPath();b.moveTo(x0,y0);b.lineTo(x1,y1);b.stroke();
+    }
+  }
+  /* 3D shaded spherical glass ornaments nestled across the curved front surface */
+  const ORN=[['#ff5e52','#b81c1c','#4a0808'],['#ffe699','#d49226','#5c3608'],['#fff6dc','#c8b68e','#4e4432'],['#6cd4ff','#1b6ca8','#092542'],['#78eba6','#1f8a4c','#0a361d']];
+  for(let i=0;i<48;i++){
+    const fr=.14+Math.pow(rnd(),.78)*.80;
+    const ang=(rnd()*2-1)*1.28;
+    const sz=Math.cos(ang),sx=Math.sin(ang);
+    const rCone=16+Math.pow(fr,.92)*150;
+    const ox=tx+sx*rCone*.90;
+    const oy=tipY+fr*(th-34)+sz*rCone*.23;
+    const or=(4.0+rnd()*3.2)*(.75+.25*sz);
+    const pal=ORN[Math.floor(rnd()*ORN.length)];
+    const og=b.createRadialGradient(ox-or*.32,oy-or*.34,or*.1,ox,oy,or);
+    og.addColorStop(0,pal[0]);og.addColorStop(.55,pal[1]);og.addColorStop(1,pal[2]);
+    b.fillStyle=og;b.beginPath();b.arc(ox,oy,or,0,Math.PI*2);b.fill();
+    b.fillStyle='rgba(255,255,255,.78)';b.beginPath();b.arc(ox-or*.30,oy-or*.32,or*.24,0,Math.PI*2);b.fill();
+  }
+  /* 3D-distributed fairy light bulbs across the curved conical volume */
+  for(let i=0;i<260;i++){
+    const fr=.05+Math.pow(rnd(),.76)*.92;
+    const ang=(rnd()*2-1)*1.42;
+    const sz=Math.cos(ang),sx=Math.sin(ang);
+    const rCone=12+Math.pow(fr,.92)*156;
+    const bx=tx+sx*rCone*(.88+rnd()*.10);
+    const by=tipY+fr*(th-32)+sz*rCone*.24+(rnd()-.5)*8;
+    bulbs.push([bx,by,WARM[Math.floor(rnd()*(rnd()<.72?3:6))],(2.0+rnd()*2.1)*(.75+.35*sz),rnd()*6]);
+  }
+  /* 3D faceted golden star topper */
+  const stY=tipY-14,stR=24,stRi=10;
+  const sgStar=b.createRadialGradient(tx,stY,2,tx,stY,48);
+  sgStar.addColorStop(0,'rgba(255,244,195,.75)');sgStar.addColorStop(.4,'rgba(255,195,95,.28)');sgStar.addColorStop(1,'rgba(255,170,70,0)');
+  b.fillStyle=sgStar;b.beginPath();b.arc(tx,stY,48,0,Math.PI*2);b.fill();
+  for(let k=0;k<5;k++){
+    const a0=-Math.PI/2+k*Math.PI*2/5;
+    const aL=a0-Math.PI/5,aR=a0+Math.PI/5;
+    const px=tx+Math.cos(a0)*stR,py=stY+Math.sin(a0)*stR;
+    const lx=tx+Math.cos(aL)*stRi,ly=stY+Math.sin(aL)*stRi;
+    const rx2=tx+Math.cos(aR)*stRi,ry2=stY+Math.sin(aR)*stRi;
+    b.fillStyle='#fff6d2';b.beginPath();b.moveTo(tx,stY);b.lineTo(px,py);b.lineTo(lx,ly);b.closePath();b.fill();
+    b.fillStyle='#df9c34';b.beginPath();b.moveTo(tx,stY);b.lineTo(px,py);b.lineTo(rx2,ry2);b.closePath();b.fill();
+  }
+  bulbs.push([tx,stY,'#fff6cc',11,0]);
   /* string lights */
   for(let s=0;s<10;s++){
     const x0=s*SW/10-40,x1=x0+SW/10+80,y0=200+rnd()*80,sag=50+rnd()*40;
@@ -394,7 +541,8 @@ const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-const U={};for(const n of ['R','T','TF','H','F','S','DEN'])U[n]=gl.getUniformLocation(pr,n);
+const U={};for(const n of ['R','T','TF','H','F','S','DEN','RV'])U[n]=gl.getUniformLocation(pr,n);
+gl.uniform1f(U.RV,new URLSearchParams(location.search).has('roofview')?1:0);
 gl.uniform1i(U.S,0);
 
 function resize(){const dpr=Math.min(devicePixelRatio||1,2);const size=Math.min(innerWidth,innerHeight);cv.style.width=cv.style.height=size+'px';cv.width=cv.height=Math.floor(size*dpr);gl.viewport(0,0,cv.width,cv.height);}
@@ -460,7 +608,7 @@ if(canvas){
   const clear=new Float32Array(NX*NY),age=new Float32Array(NX*NY).fill(1e3),trace=new Float32Array(NX*NY);
   const mc=document.createElement('canvas');mc.width=NX;mc.height=NY;const mx=mc.getContext('2d');const img=mx.createImageData(NX,NY);
   window.variantGlass = { mask: mc, fog, behind: sc, overlay: rc };
-  const FOG=.86,DELAY=2.2,REFOG=9;const fogWave=p=>{let u=-1;if(p<30)u=p/30;else if(p>=80&&p<110)u=(p-80)/30;else if(p>=185&&p<215)u=(p-185)/30;return u<0?0:FOG*Math.pow(Math.sin(Math.PI*u),1.3);};let level=RECT?0:fogWave((Date.now()/1000)%290),on=true,busy=false,last=null,dirty=true;
+  const FOG=.86,MIN_FOG=.24,DELAY=2.2,REFOG=9;const fogWave=p=>{let u=-1;if(p<30)u=p/30;else if(p>=80&&p<110)u=(p-80)/30;else if(p>=185&&p<215)u=(p-185)/30;return u<0?MIN_FOG:MIN_FOG+(FOG-MIN_FOG)*Math.pow(Math.sin(Math.PI*u),1.3);};let level=RECT?0:fogWave((Date.now()/1000)%290),on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
     const w=RECT?r.width:s,h=RECT?r.height:s;
     const box={left:r.left+(r.width-w)/2+'px',top:r.top+(r.height-h)/2+'px',width:w+'px',height:h+'px'};
@@ -655,7 +803,7 @@ if(canvas){
     if(fs>0&&fs<4&&fallEl){fallEl.value=String(+fallEl.value*fs);fallEl.dispatchEvent(new Event('input',{bubbles:true}));}}
   // ?nodrops: the ceiling draws its own drops (running down both slopes), so its copy of the scene has none.
   if(new URLSearchParams(location.search).has('nodrops')&&dropEl){dropEl.value='0';dropEl.dispatchEvent(new Event('input',{bubbles:true}));}
-    let saved=null,base={fall:fallEl?.value,drop:dropEl?.value},autoSnowSlot=-1;
+    let saved=null,base={fall:fallEl?.value,drop:dropEl?.value};
   function setSlider(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}
   // Frost: branching crystals grown from the rim toward the centre.
   const frostArms=Array.from({length:RECT?160:110},(_,i)=>{const len=.05+Math.random()*.09;
@@ -681,22 +829,8 @@ if(canvas){
   let prev=performance.now(),acc=0;
   (function tick(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
     const nowMs=performance.now();
-    // World-clock 290 s rhythm (synchronized across every screen):
-    // foggy(30s) -> clear(50s) -> foggy(30s) -> snow(25s) -> clear(50s) -> foggy(30s) -> clear(50s) -> snow(25s)
-    // Roof stays clear of fog; snow runs on both circles and roof.
-    const worldSec=Date.now()/1000,cycle=Math.floor(worldSec/290),phase=worldSec%290;
-    let snowSlot=-1,snowAge=-1;
-    if(phase>=110&&phase<135){snowSlot=cycle*2;snowAge=phase-110;}
-    else if(phase>=265){snowSlot=cycle*2+1;snowAge=phase-265;}
-    if(snowSlot>=0&&autoSnowSlot!==snowSlot){
-      autoSnowSlot=snowSlot;
-      if(!storyAt){
-        storyAt=nowMs-snowAge*1000;snowUntil=storyAt+25000;
-        rang={snow:snowAge>4.2,thaw:snowAge>16.7};
-        saved={fall:base.fall,drop:base.drop};
-        if(snowAge<2)freezeSound();
-      }
-    }
+    // Synchronized gentle fog breathing (always lightly foggy at clearest); snow triggers interactively on heavy wiping.
+    const phase=(Date.now()/1000)%290;
     const snowing=nowMs<snowUntil;
     if(!snowing)energy=Math.max(0,energy-dt*.005);
     let st={still:0,frost:0,glass:0,hide:0,morph:0,snow:0};

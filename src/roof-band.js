@@ -30,6 +30,15 @@ float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 disk(vec2 z){return texture2D(img,.5+.5*z*.975).rgb;}
 vec3 diskSoft(vec2 z){vec3 c=vec3(0.);for(int i=0;i<5;i++){float a=float(i)*1.2566;c+=disk(z+.035*vec2(cos(a),sin(a)));}return c/5.;}
 uniform float flatSrc;
+uniform float bend;
+vec2 gentleBand(vec2 q,float shift){
+  float k=clamp(bend,.18,1.);
+  vec2 w=vec2(q.x*aspect*PI*.56*k-shift,q.y*PI*.82*k);
+  vec2 z=ctanh(w*.5);
+  float sx=tanh_(aspect*PI*.14*k);
+  float sy=tan(PI*.205*k);
+  return vec2(z.x/max(sx,.05),z.y/max(sy,.05))*.91;
+}
 vec3 band(vec2 q,float shift){
   if(flatSrc>.5){   // a scene's own flat roof view, with a soft warm bloom around its lights
     vec2 uv0=clamp(q+vec2(shift/(aspect*PI),0.)+.5,0.,1.);
@@ -37,6 +46,10 @@ vec3 band(vec2 q,float shift){
     for(int i=0;i<12;i++){float a=float(i)*.5236,rr=(i<6?.012:.03);
       vec3 sm=texture2D(img,clamp(uv0+rr*vec2(cos(a)/aspect,sin(a)),0.,1.)).rgb;glow+=max(sm-.58,0.);}
     return mix(base,base+glow/12.*vec3(1.3,.85,.5)*1.5,1.)*1.;
+  }
+  if(bend<.98){
+    vec2 z=gentleBand(q,shift);
+    return texture2D(img,clamp(.5+.5*z,.002,.998)).rgb*(1.-.18*smoothstep(.75,1.15,length(z)));
   }
   // Gently curved glass-dome projection: relaxed conformal band so streets & houses read wide, clean, and less stretched.
   vec2 w=vec2(q.x*aspect*PI*.62-shift,q.y*PI*.88);
@@ -50,6 +63,13 @@ uniform float drops;
 uniform float dropMode;
 vec2 roofHyperU(vec2 q){
   if(flatSrc>.5)return vec2(q.x*aspect,q.y)*.82;
+  if(bend<.98){
+    float k=clamp(bend,.18,1.);
+    vec2 w=vec2(q.x*aspect*PI*.56*k,q.y*PI*.82*k);
+    vec2 z=ctanh(w*.5);
+    float sy=tan(PI*.205*k);
+    return z/max(sy,.05)*.62;
+  }
   vec2 w=vec2(q.x*aspect*PI*.62,q.y*PI*.88);
   vec2 z=ctanh(w*.5);
   float r=length(z);
@@ -266,7 +286,7 @@ void main(){
 export function createRoofBand(canvas, style = 1) {
   const gl = canvas.getContext('webgl', { alpha: false, preserveDrawingBuffer: true });
   if (!gl) return null;
-  let prog, uAspect, uTime, uStyle, uDrops, uDropMode, uFlat, tex;
+  let prog, uAspect, uTime, uStyle, uDrops, uDropMode, uFlat, uBend, tex;
   const start = performance.now();
 
   function setup() {
@@ -298,6 +318,7 @@ export function createRoofBand(canvas, style = 1) {
     uDrops = u('drops');
     uDropMode = u('dropMode');
     uFlat = u('flatSrc');
+    uBend = u('bend');
   }
 
   setup();
@@ -310,7 +331,7 @@ export function createRoofBand(canvas, style = 1) {
     style,
     // flat: the source is already laid out for the ceiling (a scene's own roof view).
     // topDown: bird's-eye scene (04, 09, 10) where drops fall straight down into ground ripples.
-    draw(source, flat = false, topDown = false) {
+    draw(source, flat = false, topDown = false, bend = 1) {
       if (gl.isContextLost()) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(prog);
@@ -322,6 +343,7 @@ export function createRoofBand(canvas, style = 1) {
       gl.uniform1f(uDrops, topDown === 'own' ? 0 : (this.drops ?? 1));
       gl.uniform1f(uDropMode, topDown === true ? 1 : 0);
       gl.uniform1f(uFlat, flat ? 1 : 0);
+      gl.uniform1f(uBend, bend);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }

@@ -44,11 +44,19 @@ uniform sampler2D S; uniform sampler2D B;
 float atanh_(float x){return .5*log((1.+x)/(1.-x));}
 float tanh_(float x){float e=exp(2.*clamp(x,-9.,9.));return (e-1.)/(e+1.);}
 float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-/* disk point -> hyperbolic plane coordinates (blend with flat by H) */
-vec2 toU(vec2 p){float r=length(p);if(r<1e-4)return p;return p*mix(1.,atanh_(min(r,.996))/r*.62,H);}
+/* disk point -> hyperbolic plane coordinates (blend with flat by H; gentle on ?roofview) */
+vec2 toU(vec2 p){
+  float r=length(p);if(r<1e-4)return p;
+  if(RV>.5){
+    return p*mix(1.,atanh_(min(r*.72,.95))/max(r*.72,1e-4)*.75,H*.12);
+  }
+  return p*mix(1.,atanh_(min(r,.996))/r*.62,H);
+}
 vec3 street(vec2 q){
   if(F>.5)q=-q;
-  vec2 uv=vec2(.5+q.x*.36,.43+.5*tanh_(q.y*1.45));
+  vec2 uv=RV>.5
+    ? vec2(.5+q.x*.44,.47+.46*tanh_(q.y*.95))
+    : vec2(.5+q.x*.36,.43+.5*tanh_(q.y*1.45));
   vec2 t=vec2(fract(uv.x),clamp(uv.y,.002,.998));
   vec3 c=texture2D(S,t).rgb;
   vec3 bl=texture2D(B,t).rgb;
@@ -90,31 +98,16 @@ vec3 shadeDrop(vec3 col,vec4 d,vec2 cu,float ru,float edge,float blur){
   return mix(col,o,a*(1.-blur*.6));
 }
 void main(){
-  if(RV>.5){
-    /* Gentle, wide panoramic roof view for Embarcadero (much less curved than the conformal band) */
-    vec2 qf=gl_FragCoord.xy/R-.5;
-    float arch=.065*qf.x*qf.x;
-    vec2 uv=vec2(.5+qf.x*.86,clamp(.49+qf.y*.94+arch,.004,.996));
-    vec2 t=vec2(fract(uv.x),uv.y);
-    vec3 col=texture2D(S,t).rgb;
-    vec3 bl=texture2D(B,t).rgb;
-    col=col+max(bl-.2,0.)*vec3(1.2,.95,.72)*1.05;
-    float lum=dot(col,vec3(.299,.587,.114));
-    col=mix(col*vec3(.88,.96,1.1),col*vec3(1.12,1.,.85),smoothstep(.08,.48,lum));
-    col*=1.-.18*smoothstep(.38,.58,length(qf*vec2(1.0,1.25)));
-    col=col/(1.+col*.16);
-    gl_FragColor=vec4(col,1.);
-    return;
-  }
   float s=min(R.x,R.y);
   vec2 p=(gl_FragCoord.xy-.5*R)/(.5*s);
   float r=length(p);
-  if(r>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+  if(RV<.5&&r>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
   vec2 u=toU(p);
   float px=1./(.5*s);
-  float jac=max(.15,1.-r*r*H); /* how much hyperbolic space is squeezed here */
+  float h=RV>.5?H*.12:H;
+  float jac=max(.15,1.-r*r*h); /* how much hyperbolic space is squeezed here */
   vec3 col=street(u)*.82;
-  col=mix(col,col*.55+vec3(.05,.06,.1),smoothstep(.55,1.,r)*.55*H);
+  if(RV<.5)col=mix(col,col*.55+vec3(.05,.06,.1),smoothstep(.55,1.,r)*.55*h);
   vec2 cu;float ru;vec4 d;
   d=layer(u,11.,.55,1.7,.16,cu,ru); col=shadeDrop(col,d,cu,ru,3.*px/(ru*jac+1e-4),0.);
   d=layer(u,6.,.9,5.3,.18,cu,ru);   col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),0.);
@@ -123,9 +116,11 @@ void main(){
   /* a spoonful of warmth: split-tone, cool shadows and amber light */
   float lum=dot(col,vec3(.299,.587,.114));
   col=mix(col*vec3(.92,.97,1.08),col*vec3(1.08,1.,.88),smoothstep(.08,.5,lum));
-  col+=vec3(.16,.08,.02)*exp(-r*r*2.2)*.35;
-  col+=vec3(.55,.62,.8)*smoothstep(.975,1.,r)*.22;
-  col*=1.-.25*smoothstep(.7,1.,r);
+  if(RV<.5){
+    col+=vec3(.16,.08,.02)*exp(-r*r*2.2)*.35;
+    col+=vec3(.55,.62,.8)*smoothstep(.975,1.,r)*.22;
+    col*=1.-.25*smoothstep(.7,1.,r);
+  }
   col=col/(1.+col*.2);
   gl_FragColor=vec4(col,1.);
 }
@@ -704,7 +699,7 @@ if(canvas){
   const clear=new Float32Array(NX*NY),age=new Float32Array(NX*NY).fill(1e3),trace=new Float32Array(NX*NY);
   const mc=document.createElement('canvas');mc.width=NX;mc.height=NY;const mx=mc.getContext('2d');const img=mx.createImageData(NX,NY);
   window.variantGlass = { mask: mc, fog, behind: sc, overlay: rc };
-  const FOG=.86,DELAY=2.2,REFOG=9;const fogWave=p=>{let u=-1;if(p<30)u=p/30;else if(p>=80&&p<110)u=(p-80)/30;else if(p>=185&&p<215)u=(p-185)/30;return u<0?0:FOG*Math.pow(Math.sin(Math.PI*u),1.3);};let level=RECT?0:fogWave((Date.now()/1000)%290),on=true,busy=false,last=null,dirty=true;
+  const FOG=.86,MIN_FOG=.24,DELAY=2.2,REFOG=9;const fogWave=p=>{let u=-1;if(p<30)u=p/30;else if(p>=80&&p<110)u=(p-80)/30;else if(p>=185&&p<215)u=(p-185)/30;return u<0?MIN_FOG:MIN_FOG+(FOG-MIN_FOG)*Math.pow(Math.sin(Math.PI*u),1.3);};let level=RECT?0:fogWave((Date.now()/1000)%290),on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
     const w=RECT?r.width:s,h=RECT?r.height:s;
     const box={left:r.left+(r.width-w)/2+'px',top:r.top+(r.height-h)/2+'px',width:w+'px',height:h+'px'};
@@ -899,7 +894,7 @@ if(canvas){
     if(fs>0&&fs<4&&fallEl){fallEl.value=String(+fallEl.value*fs);fallEl.dispatchEvent(new Event('input',{bubbles:true}));}}
   // ?nodrops: the ceiling draws its own drops (running down both slopes), so its copy of the scene has none.
   if(new URLSearchParams(location.search).has('nodrops')&&dropEl){dropEl.value='0';dropEl.dispatchEvent(new Event('input',{bubbles:true}));}
-    let saved=null,base={fall:fallEl?.value,drop:dropEl?.value},autoSnowSlot=-1;
+    let saved=null,base={fall:fallEl?.value,drop:dropEl?.value};
   function setSlider(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}
   // Frost: branching crystals grown from the rim toward the centre.
   const frostArms=Array.from({length:RECT?160:110},(_,i)=>{const len=.05+Math.random()*.09;
@@ -925,22 +920,8 @@ if(canvas){
   let prev=performance.now(),acc=0;
   (function tick(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
     const nowMs=performance.now();
-    // World-clock 290 s rhythm (synchronized across every screen):
-    // foggy(30s) -> clear(50s) -> foggy(30s) -> snow(25s) -> clear(50s) -> foggy(30s) -> clear(50s) -> snow(25s)
-    // Roof stays clear of fog; snow runs on both circles and roof.
-    const worldSec=Date.now()/1000,cycle=Math.floor(worldSec/290),phase=worldSec%290;
-    let snowSlot=-1,snowAge=-1;
-    if(phase>=110&&phase<135){snowSlot=cycle*2;snowAge=phase-110;}
-    else if(phase>=265){snowSlot=cycle*2+1;snowAge=phase-265;}
-    if(snowSlot>=0&&autoSnowSlot!==snowSlot){
-      autoSnowSlot=snowSlot;
-      if(!storyAt){
-        storyAt=nowMs-snowAge*1000;snowUntil=storyAt+25000;
-        rang={snow:snowAge>4.2,thaw:snowAge>16.7};
-        saved={fall:base.fall,drop:base.drop};
-        if(snowAge<2)freezeSound();
-      }
-    }
+    // Synchronized gentle fog breathing (always lightly foggy at clearest); snow triggers interactively on heavy wiping.
+    const phase=(Date.now()/1000)%290;
     const snowing=nowMs<snowUntil;
     if(!snowing)energy=Math.max(0,energy-dt*.005);
     let st={still:0,frost:0,glass:0,hide:0,morph:0,snow:0};

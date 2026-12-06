@@ -37,11 +37,13 @@ const ROOF_FALL = Math.min(1, Math.max(.2, Number(new URLSearchParams(location.s
 // ?roofstyle=1..6 picks how the ceiling continues the circles (see roof-band.js).
 const roofStyle = Math.min(6, Math.max(1, Math.round(Number(new URLSearchParams(location.search).get('roofstyle')) || 1)));
 // Scenes that paint their own flat view for the ceiling (?roofview).
-const FLAT_ROOF_SCENES = new Set(['06-embarcadero', '10-train-window', '11-golden-gate', '12-dolores-park']);
+const FLAT_ROOF_SCENES = new Set(['10-train-window', '11-golden-gate', '12-dolores-park']);
 // Scenes whose roof view paints its own rain, so the roof shader adds no drops over it.
 const OWN_RAIN_ROOF_SCENES = new Set(['12-dolores-park']);
 // Top-down / bird's-eye scenes where roof raindrops fall straight down to the ground & ripple.
 const TOP_DOWN_ROOF_SCENES = new Set(['04-puddle-mirror', '09-ice-rink', '10-train-window', '11-golden-gate']);
+// Gentler dome curvature factors for street roof views that read best less bowed (still curved, never flat).
+const ROOF_BEND = { '03-snowfall': 0.56, '05-powell-street': 0.48, '06-embarcadero': 0.45 };
 
 export const sceneDuration = readSceneDuration();
 
@@ -83,7 +85,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   let controller = null, release = null, rafId = 0, lastFrameAt = 0;
   let leading = false, fallbackRendering = false, bcFramesSupported = true;
   let followersUntil = 0, lastRemoteFrameAt = 0, watchdogTimer = 0, helloTimer = 0;
-  let publishing = false, frameStep = null, lastName = '', lastFlat = false, lastTopDown = false, lastStreamAt = 0;
+  let publishing = false, frameStep = null, lastName = '', lastFlat = false, lastTopDown = false, lastBend = 1, lastStreamAt = 0;
   let streamHandler = null, streamActive = false, streamDirty = false;
 
   const isRendering = () => leading || fallbackRendering;
@@ -95,6 +97,8 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     return TOP_DOWN_ROOF_SCENES.has(id) ? true : OWN_RAIN_ROOF_SCENES.has(id) ? 'own' : false;
   };
 
+  const bendForEntry = (entry) => (isRoofTrack && entry?.ready ? (ROOF_BEND[windowScenes[entry.index][0]] ?? 1) : 1);
+
   function stepState(now) {
     const step = Math.floor(now / sceneDuration);
     const elapsed = now % sceneDuration;
@@ -102,14 +106,15 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     return { step, index, elapsed };
   }
 
-  function present(source, step, name, flat = false, topDown = false) {
+  function present(source, step, name, flat = false, topDown = false, bend = 1) {
     lastFlat = flat;
     lastTopDown = topDown;
+    lastBend = bend;
     lastContext.drawImage(source, 0, 0, SIZE, SIZE);
     frameStep = step;
     lastName = name;
     for (const { canvas, viewport, band } of views) {
-      if (band) band.draw(source, flat, topDown);
+      if (band) band.draw(source, flat, topDown, bend);
       else canvas.getContext('2d')?.drawImage(source, 0, 0, SIZE, SIZE);
       viewport.dataset.scene = name;
       viewport.dataset.slot = String(step);
@@ -126,7 +131,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       if (data.type !== 'frame') return;
       lastRemoteFrameAt = performance.now();
       if (fallbackRendering && !leading) stopRenderLoop();
-      if (views.length && !leading) present(data.image, data.slot, data.name, Boolean(data.flat), data.topDown === 'own' ? 'own' : Boolean(data.topDown));
+      if (views.length && !leading) present(data.image, data.slot, data.name, Boolean(data.flat), data.topDown === 'own' ? 'own' : Boolean(data.topDown), Number(data.bend) || 1);
       data.image?.close?.();
     };
   }
@@ -212,16 +217,17 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     if (current.ready) {
       context.fillStyle = '#000';
       context.fillRect(0, 0, SIZE, SIZE);
-      let flat = false, topDown = false;
+      let flat = false, topDown = false, bend = 1;
       if (incoming?.ready && incoming.step === step) {
         const scheduledAt = step * sceneDuration;
         const started = Math.max(scheduledAt, incoming.readyAt);
         const progress = Math.min(1, Math.max(0, (now - started) / TRANSITION_DURATION_MS));
         const blend = progress * progress * (3 - 2 * progress);
-        const sameKind = isFlatEntry(current) === isFlatEntry(incoming);
+        const sameKind = isFlatEntry(current) === isFlatEntry(incoming) && bendForEntry(current) === bendForEntry(incoming);
         const activeEntry = blend > .5 ? incoming : current;
         flat = isFlatEntry(activeEntry);
         topDown = isTopDownEntry(activeEntry);
+        bend = bendForEntry(activeEntry);
         // Cinematic hyperbolic zoom transition (cut at midpoint if flat roof <-> band roof).
         drawScene(current, sameKind ? 1 - blend * 0.85 : (blend > .5 ? 0 : 1), reducedMotion.matches ? 1 : 1 + .42 * blend);
         drawScene(incoming, sameKind ? blend : (blend > .5 ? 1 : 0), reducedMotion.matches ? 1 : .74 + .26 * blend);
@@ -233,10 +239,11 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       } else {
         flat = isFlatEntry(current);
         topDown = isTopDownEntry(current);
+        bend = bendForEntry(current);
         drawScene(current, 1, 1);
       }
       const name = windowScenes[current.index][1];
-      present(composite, current.step, name, flat, topDown);
+      present(composite, current.step, name, flat, topDown, bend);
       if (streamActive && streamHandler && (streamDirty || now - lastStreamAt >= 180)) {
         lastStreamAt = now;
         streamDirty = false;
@@ -253,7 +260,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         let image = null;
         try {
           image = await createImageBitmap(composite);
-          if (leading) channel.postMessage({ type: 'frame', image, flat, topDown, slot: current.step, name });
+          if (leading) channel.postMessage({ type: 'frame', image, flat, topDown, bend, slot: current.step, name });
         } catch {
           bcFramesSupported = false;
         } finally {
@@ -448,7 +455,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         }
         return { viewport, canvas, band: canvas.band };
       });
-      if (frameStep !== null) present(lastFrame, frameStep, lastName, lastFlat, lastTopDown);
+      if (frameStep !== null) present(lastFrame, frameStep, lastName, lastFlat, lastTopDown, lastBend);
       coordinate();
     },
     stroke(stroke) {
