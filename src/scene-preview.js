@@ -5,7 +5,9 @@ const SIZE = 1280;
 const ROOF_W = 1600;
 const ROOF_H = Math.round(ROOF_W * 1560 / 3840);
 const FLAT_ROOF_SCENES = new Set(['06-embarcadero', '10-train-window', '11-golden-gate', '12-dolores-park']);
-const TOP_DOWN_ROOF_SCENES = new Set(['04-puddle-mirror', '09-ice-rink', '10-train-window', '11-golden-gate', '12-dolores-park']);
+// Scenes whose roof view paints its own rain, so the roof shader adds no drops over it.
+const OWN_RAIN_ROOF_SCENES = new Set(['12-dolores-park']);
+const TOP_DOWN_ROOF_SCENES = new Set(['04-puddle-mirror', '09-ice-rink', '10-train-window', '11-golden-gate']);
 
 function releaseIframe(entry) {
   if (!entry?.iframe) return;
@@ -199,7 +201,7 @@ export function startScenePreview() {
     const glass = win.variantGlass;
     if (glass?.behind?.width) roofCompositeCtx.drawImage(glass.behind, 0, 0, SIZE, SIZE);
     if (glass?.overlay?.width) roofCompositeCtx.drawImage(glass.overlay, 0, 0, SIZE, SIZE);
-    band.draw(roofComposite, FLAT_ROOF_SCENES.has(roofEntry.sceneId), TOP_DOWN_ROOF_SCENES.has(roofEntry.sceneId));
+    band.draw(roofComposite, FLAT_ROOF_SCENES.has(roofEntry.sceneId), OWN_RAIN_ROOF_SCENES.has(roofEntry.sceneId) ? 'own' : TOP_DOWN_ROOF_SCENES.has(roofEntry.sceneId));
   }
 
   function tick(ts) {

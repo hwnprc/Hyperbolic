@@ -318,8 +318,9 @@ export function createRoofBand(canvas, style = 1) {
       gl.uniform1f(uAspect, canvas.width / canvas.height);
       gl.uniform1f(uTime, (performance.now() - start) / 1000);
       gl.uniform1f(uStyle, this.style);
-      gl.uniform1f(uDrops, this.drops ?? 1);
-      gl.uniform1f(uDropMode, topDown ? 1 : 0);
+      // topDown === 'own': the scene paints its own rain, so the roof adds no drops of its own.
+      gl.uniform1f(uDrops, topDown === 'own' ? 0 : (this.drops ?? 1));
+      gl.uniform1f(uDropMode, topDown === true ? 1 : 0);
       gl.uniform1f(uFlat, flat ? 1 : 0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

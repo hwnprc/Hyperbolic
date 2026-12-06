@@ -38,8 +38,10 @@ const ROOF_FALL = Math.min(1, Math.max(.2, Number(new URLSearchParams(location.s
 const roofStyle = Math.min(6, Math.max(1, Math.round(Number(new URLSearchParams(location.search).get('roofstyle')) || 1)));
 // Scenes that paint their own flat view for the ceiling (?roofview).
 const FLAT_ROOF_SCENES = new Set(['06-embarcadero', '10-train-window', '11-golden-gate', '12-dolores-park']);
+// Scenes whose roof view paints its own rain, so the roof shader adds no drops over it.
+const OWN_RAIN_ROOF_SCENES = new Set(['12-dolores-park']);
 // Top-down / bird's-eye scenes where roof raindrops fall straight down to the ground & ripple.
-const TOP_DOWN_ROOF_SCENES = new Set(['04-puddle-mirror', '09-ice-rink', '10-train-window', '11-golden-gate', '12-dolores-park']);
+const TOP_DOWN_ROOF_SCENES = new Set(['04-puddle-mirror', '09-ice-rink', '10-train-window', '11-golden-gate']);
 
 export const sceneDuration = readSceneDuration();
 
@@ -86,7 +88,12 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
 
   const isRendering = () => leading || fallbackRendering;
   const isFlatEntry = (entry) => isRoofTrack && Boolean(entry?.ready && FLAT_ROOF_SCENES.has(windowScenes[entry.index][0]));
-  const isTopDownEntry = (entry) => isRoofTrack && Boolean(entry?.ready && TOP_DOWN_ROOF_SCENES.has(windowScenes[entry.index][0]));
+  // true: drops fall to the ground and ripple; 'own': the scene paints its own rain, so no drops are added.
+  const isTopDownEntry = (entry) => {
+    if (!isRoofTrack || !entry?.ready) return false;
+    const id = windowScenes[entry.index][0];
+    return TOP_DOWN_ROOF_SCENES.has(id) ? true : OWN_RAIN_ROOF_SCENES.has(id) ? 'own' : false;
+  };
 
   function stepState(now) {
     const step = Math.floor(now / sceneDuration);
@@ -119,7 +126,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       if (data.type !== 'frame') return;
       lastRemoteFrameAt = performance.now();
       if (fallbackRendering && !leading) stopRenderLoop();
-      if (views.length && !leading) present(data.image, data.slot, data.name, Boolean(data.flat), Boolean(data.topDown));
+      if (views.length && !leading) present(data.image, data.slot, data.name, Boolean(data.flat), data.topDown === 'own' ? 'own' : Boolean(data.topDown));
       data.image?.close?.();
     };
   }
