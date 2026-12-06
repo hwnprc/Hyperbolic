@@ -1,4 +1,4 @@
-import { createRoofBand, roofStyles } from './roof-band.js';
+import { createRoofBand } from './roof-band.js';
 import { windowScenes } from './window-sequence.js';
 
 const SIZE = 1280;
@@ -21,7 +21,7 @@ export function startScenePreview() {
   const initialSceneParam = params.get('scene') || '';
   let sceneIndex = Math.max(0, windowScenes.findIndex(([id]) => id === initialSceneParam || id.startsWith(initialSceneParam)));
   if (!initialSceneParam) sceneIndex = 0;
-  let roofStyle = Math.min(6, Math.max(1, Math.round(Number(params.get('roofstyle')) || 1)));
+  const roofStyle = Math.min(6, Math.max(1, Math.round(Number(params.get('roofstyle')) || 1)));
 
   const root = document.createElement('main');
   root.className = 'scene-preview';
@@ -40,10 +40,6 @@ export function startScenePreview() {
           </label>
           <button type="button" class="button button-secondary preview-step" data-dir="1" aria-label="Next scene">→</button>
         </div>
-        <label class="preview-select-wrap">
-          <span class="sr-only">Roof style</span>
-          <select id="preview-roof-style" class="preview-select preview-select-compact"></select>
-        </label>
         <a id="preview-open-circle" class="button button-secondary" target="_blank" rel="noopener">Circle ↗</a>
         <a id="preview-open-roof" class="button button-primary" target="_blank" rel="noopener">Roof ↗</a>
       </div>
@@ -85,7 +81,6 @@ export function startScenePreview() {
   document.querySelector('.shell').append(root);
 
   const sceneSelect = root.querySelector('#preview-scene');
-  const styleSelect = root.querySelector('#preview-roof-style');
   const openCircleLink = root.querySelector('#preview-open-circle');
   const openRoofLink = root.querySelector('#preview-open-roof');
   const circleCanvas = root.querySelector('#preview-circle-canvas');
@@ -101,14 +96,6 @@ export function startScenePreview() {
     sceneSelect.append(opt);
   });
   sceneSelect.value = String(sceneIndex);
-
-  roofStyles.forEach((label, idx) => {
-    const opt = document.createElement('option');
-    opt.value = String(idx + 1);
-    opt.textContent = `Roof ${idx + 1} · ${label}`;
-    styleSelect.append(opt);
-  });
-  styleSelect.value = String(roofStyle);
 
   const circleCtx = circleCanvas.getContext('2d');
   const fogLayer = document.createElement('canvas');
@@ -134,7 +121,7 @@ export function startScenePreview() {
     iframe.onload = () => {
       entry.ready = Boolean(iframe.contentWindow?.stepVariant && iframe.contentDocument?.querySelector('#c'));
       if (isRoof && entry === roofEntry) {
-        roofStatus.textContent = entry.ready ? (FLAT_ROOF_SCENES.has(sceneId) ? 'Flat roof view' : roofStyles[roofStyle - 1]) : 'Error';
+        roofStatus.textContent = entry.ready ? (FLAT_ROOF_SCENES.has(sceneId) ? 'Flat roof' : 'Live') : 'Error';
       }
       if (!isRoof && entry === circleEntry) {
         circleStatus.textContent = entry.ready ? 'Live' : 'Error';
@@ -149,13 +136,13 @@ export function startScenePreview() {
 
   function syncUrlAndLinks() {
     const [id] = windowScenes[sceneIndex];
-    const nextUrl = `?view=preview&scene=${encodeURIComponent(id)}&roofstyle=${roofStyle}`;
+    const nextUrl = `?view=preview&scene=${encodeURIComponent(id)}`;
     history.replaceState(null, '', location.pathname + nextUrl);
     openCircleLink.href = `?screen=plaza&scene=${encodeURIComponent(id)}`;
-    openRoofLink.href = `?screen=roof&scene=${encodeURIComponent(id)}&roofstyle=${roofStyle}`;
+    openRoofLink.href = `?screen=roof&scene=${encodeURIComponent(id)}`;
     roofMeta.textContent = FLAT_ROOF_SCENES.has(id)
       ? '3840 × 1560 · flat top-down roof view (fog-free)'
-      : `3840 × 1560 · ${roofStyles[roofStyle - 1]} dome projection (fog-free)`;
+      : '3840 × 1560 · dome roof view (fog-free)';
   }
 
   function selectScene(index) {
@@ -251,14 +238,6 @@ export function startScenePreview() {
   circleCanvas.addEventListener('pointercancel', endWipe);
 
   sceneSelect.addEventListener('change', () => selectScene(Number(sceneSelect.value)));
-  styleSelect.addEventListener('change', () => {
-    roofStyle = Number(styleSelect.value);
-    if (band) band.style = roofStyle;
-    syncUrlAndLinks();
-    if (roofEntry?.ready && !FLAT_ROOF_SCENES.has(roofEntry.sceneId)) {
-      roofStatus.textContent = roofStyles[roofStyle - 1];
-    }
-  });
   for (const btn of root.querySelectorAll('.preview-step')) {
     btn.addEventListener('click', () => selectScene(sceneIndex + Number(btn.dataset.dir)));
   }
