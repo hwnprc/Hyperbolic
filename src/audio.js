@@ -1,3 +1,5 @@
+import { createSqueak, strokeLength } from './squeak.js';
+
 function rainBuffer(context) {
   const sampleRate = context.sampleRate;
   const length = Math.round(sampleRate * 9);
@@ -55,36 +57,259 @@ function sleighBellsBuffer(context) {
   return buffer;
 }
 
-// Silent Night (Franz Xaver Gruber, 1818) in C major, eighth-note durations
-const NOTES = {
-  C: 261.63, D: 293.66, E: 329.63, F: 349.23, G: 392.00, A: 440.00, B: 493.88,
-  c: 523.25, d: 587.33, e: 659.25, f: 698.46, g: 783.99
+// Chromatic equal-temperament note name -> Hz (e.g. "C4", "F#5", "Bb4", "R" for rest)
+const SEMITONES = {
+  C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4,
+  F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11
 };
-const CAROL = (
-  'G3A1G2E6G3A1G2E6' +
-  'd4d2B6c4c2G6' +
-  'A4A2c3B1A2G3A1G2E6' +
-  'A4A2c3B1A2G3A1G2E6' +
-  'd4d2f3d1B2c6e6' +
-  'c2G2E2G3F1D2C6'
-).match(/[A-Ga-g]\d+/g).map((tok) => [NOTES[tok[0]], Number(tok.slice(1))]);
 
-const CHORDS = [
-  [0, [130.81, 196.00, 261.63, 329.63]],   // C
-  [12, [130.81, 196.00, 261.63, 329.63]],  // C
-  [24, [146.83, 196.00, 246.94, 349.23]],  // G7
-  [36, [130.81, 196.00, 261.63, 329.63]],  // C
-  [48, [174.61, 220.00, 261.63, 349.23]],  // F
-  [60, [130.81, 196.00, 261.63, 329.63]],  // C
-  [72, [174.61, 220.00, 261.63, 349.23]],  // F
-  [84, [130.81, 196.00, 261.63, 329.63]],  // C
-  [96, [146.83, 196.00, 246.94, 349.23]],  // G7
-  [108, [130.81, 196.00, 261.63, 329.63]], // C
-  [120, [146.83, 196.00, 246.94, 349.23]], // G7
-  [126, [130.81, 196.00, 261.63, 329.63]]  // C
+function noteHz(name) {
+  if (!name || name === 'R') return 0;
+  const match = /^([A-G][#b]?)(\d)$/.exec(name);
+  if (!match) return 0;
+  const midi = (Number(match[2]) + 1) * 12 + SEMITONES[match[1]];
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function parseMelody(score) {
+  return score.trim().split(/\s+/).map((tok) => {
+    const match = /^(R|[A-G][#b]?\d):(\d+(?:\.\d+)?)$/.exec(tok);
+    if (!match) throw new Error('Invalid melody token: ' + tok);
+    return [noteHz(match[1]), Number(match[2])];
+  });
+}
+
+function parseChords(list) {
+  return list.map(([beat, names]) => [beat, names.map(noteHz)]);
+}
+
+// 7 Public-Domain (pre-1925) Christmas pieces with distinct warm acoustic timbres
+const SONGS = [
+  {
+    title: 'Silent Night', // Franz Xaver Gruber, 1818 (C major, 6/8)
+    voice: 'celesta',
+    unit: .36,
+    octaveShift: 2,
+    melody: parseMelody(`
+      G4:3 A4:1 G4:2 E4:6  G4:3 A4:1 G4:2 E4:6
+      D5:4 D5:2 B4:6  C5:4 C5:2 G4:6
+      A4:4 A4:2 C5:3 B4:1 A4:2  G4:3 A4:1 G4:2 E4:6
+      A4:4 A4:2 C5:3 B4:1 A4:2  G4:3 A4:1 G4:2 E4:6
+      D5:4 D5:2 F5:3 D5:1 B4:2  C5:6 E5:6
+      C5:2 G4:2 E4:2 G4:3 F4:1 D4:2  C4:10
+    `),
+    chords: parseChords([
+      [0, ['C3', 'G3', 'C4', 'E4']],
+      [12, ['C3', 'G3', 'C4', 'E4']],
+      [24, ['G2', 'D3', 'G3', 'B3', 'F4']],
+      [36, ['C3', 'G3', 'C4', 'E4']],
+      [48, ['F3', 'A3', 'C4', 'F4']],
+      [60, ['C3', 'G3', 'C4', 'E4']],
+      [72, ['F3', 'A3', 'C4', 'F4']],
+      [84, ['C3', 'G3', 'C4', 'E4']],
+      [96, ['G2', 'D3', 'G3', 'B3', 'F4']],
+      [108, ['C3', 'G3', 'C4', 'E4']],
+      [120, ['G2', 'D3', 'G3', 'B3', 'F4']],
+      [126, ['C3', 'G3', 'C4', 'E4']]
+    ])
+  },
+  {
+    title: 'Dance of the Sugar Plum Fairy', // P. I. Tchaikovsky, 1892 (E minor, 2/4)
+    voice: 'chime',
+    unit: .24,
+    octaveShift: 1,
+    pizzicato: true,
+    melody: parseMelody(`
+      R:2 G5:1 E5:1 G5:2 F#5:2  D#5:2 E5:2 D5:1 D5:1 D5:2
+      C#5:1 C#5:1 C#5:2 C5:1 C5:1 C5:2  B4:1 E5:1 C5:1 E5:1 B4:4
+      R:2 G5:1 E5:1 G5:2 F#5:2  B5:2 G5:2 F#5:1 F#5:1 F#5:2
+      E5:1 E5:1 E5:2 D#5:1 D#5:1 D#5:2  E5:1 G5:1 F#5:1 D#5:1 E5:6
+      R:2 G5:1 E5:1 G5:2 F#5:2  D#5:2 E5:2 D5:1 D5:1 D5:2
+      C#5:1 C#5:1 C#5:2 C5:1 C5:1 C5:2  B4:1 E5:1 C5:1 E5:1 B4:6
+    `),
+    chords: parseChords([
+      [0, ['E3', 'G3', 'B3']],
+      [8, ['B2', 'F#3', 'B3']],
+      [16, ['A2', 'E3', 'A3', 'C4']],
+      [24, ['B2', 'F#3', 'A3', 'D#4']],
+      [32, ['E3', 'G3', 'B3']],
+      [40, ['C3', 'G3', 'B3', 'E4']],
+      [48, ['B2', 'F#3', 'A3', 'D#4']],
+      [56, ['E3', 'G3', 'B3']],
+      [66, ['E3', 'G3', 'B3']],
+      [74, ['B2', 'F#3', 'B3']],
+      [82, ['A2', 'E3', 'A3', 'C4']],
+      [90, ['B2', 'F#3', 'A3', 'D#4']]
+    ])
+  },
+  {
+    title: 'Greensleeves (What Child Is This)', // Traditional English, 1580 (A minor, 6/8)
+    voice: 'harp',
+    unit: .30,
+    octaveShift: 1,
+    melody: parseMelody(`
+      A4:2  C5:4 D5:2 E5:3 F5:1 E5:2  D5:4 B4:2 G4:3 A4:1 B4:2
+      C5:4 A4:2 A4:3 G#4:1 A4:2  B4:4 G#4:2 E4:4 A4:2
+      C5:4 D5:2 E5:3 F5:1 E5:2  D5:4 B4:2 G4:3 A4:1 B4:2
+      C5:3 B4:1 A4:2 G#4:3 F#4:1 G#4:2  A4:6 A4:4 R:2
+      G5:6 G5:3 F#5:1 E5:2  D5:4 B4:2 G4:3 A4:1 B4:2
+      C5:4 A4:2 A4:3 G#4:1 A4:2  B4:4 G#4:2 E4:6
+      G5:6 G5:3 F#5:1 E5:2  D5:4 B4:2 G4:3 A4:1 B4:2
+      C5:3 B4:1 A4:2 G#4:3 F#4:1 G#4:2  A4:10
+    `),
+    chords: parseChords([
+      [2, ['A2', 'E3', 'A3', 'C4']],
+      [14, ['G2', 'D3', 'G3', 'B3']],
+      [26, ['F2', 'C3', 'F3', 'A3']],
+      [38, ['E2', 'B2', 'E3', 'G#3']],
+      [50, ['A2', 'E3', 'A3', 'C4']],
+      [62, ['G2', 'D3', 'G3', 'B3']],
+      [74, ['E2', 'B2', 'E3', 'G#3']],
+      [86, ['A2', 'E3', 'A3', 'C4']],
+      [98, ['C3', 'G3', 'C4', 'E4']],
+      [110, ['G2', 'D3', 'G3', 'B3']],
+      [122, ['A2', 'E3', 'A3', 'C4']],
+      [134, ['E2', 'B2', 'E3', 'G#3']],
+      [146, ['C3', 'G3', 'C4', 'E4']],
+      [158, ['G2', 'D3', 'G3', 'B3']],
+      [170, ['E2', 'B2', 'E3', 'G#3']],
+      [182, ['A2', 'E3', 'A3', 'C4']]
+    ])
+  },
+  {
+    title: 'O Tannenbaum', // Traditional German, 1824 (F major, 3/4)
+    voice: 'rhodes',
+    unit: .33,
+    octaveShift: 1,
+    melody: parseMelody(`
+      C4:2  F4:3 F4:1 F4:4 G4:2  A4:3 A4:1 A4:4 R:1 A4:1
+      G4:2 A4:2 Bb4:4 E4:2  G4:4 F4:4 R:2
+      C4:2  F4:3 F4:1 F4:4 G4:2  A4:3 A4:1 A4:4 R:1 A4:1
+      G4:2 A4:2 Bb4:4 E4:2  G4:4 F4:4 R:2
+      C5:2 C5:2 A4:2 D5:4 C5:2  C5:2 Bb4:2 Bb4:4 R:2
+      Bb4:2 Bb4:2 G4:2 C5:4 Bb4:2  Bb4:2 A4:2 A4:4 C4:2
+      F4:3 F4:1 F4:4 G4:2  A4:3 A4:1 A4:4 R:1 A4:1
+      G4:2 A4:2 Bb4:4 E4:2  G4:4 F4:8
+    `),
+    chords: parseChords([
+      [2, ['F2', 'C3', 'F3', 'A3']],
+      [12, ['F2', 'C3', 'F3', 'A3']],
+      [22, ['G2', 'D3', 'F3', 'Bb3']],
+      [28, ['C3', 'G3', 'Bb3', 'E4']],
+      [34, ['F2', 'C3', 'F3', 'A3']],
+      [44, ['F2', 'C3', 'F3', 'A3']],
+      [54, ['F2', 'C3', 'F3', 'A3']],
+      [64, ['G2', 'D3', 'F3', 'Bb3']],
+      [70, ['C3', 'G3', 'Bb3', 'E4']],
+      [76, ['F2', 'C3', 'F3', 'A3']],
+      [84, ['F2', 'C3', 'A3', 'C4']],
+      [96, ['Bb2', 'F3', 'Bb3', 'D4']],
+      [108, ['C3', 'G3', 'Bb3', 'E4']],
+      [120, ['F2', 'C3', 'F3', 'A3']],
+      [130, ['F2', 'C3', 'F3', 'A3']],
+      [140, ['F2', 'C3', 'F3', 'A3']],
+      [150, ['G2', 'D3', 'F3', 'Bb3']],
+      [156, ['C3', 'G3', 'Bb3', 'E4']],
+      [162, ['F2', 'C3', 'F3', 'A3']]
+    ])
+  },
+  {
+    title: 'Carol of the Bells', // Mykola Leontovych, 1916 (G minor, 3/4)
+    voice: 'chime',
+    unit: .24,
+    octaveShift: 1,
+    pizzicato: true,
+    melody: parseMelody(`
+      Bb4:2 A4:1 Bb4:1 G4:2  Bb4:2 A4:1 Bb4:1 G4:2
+      Bb4:2 A4:1 Bb4:1 G4:2  Bb4:2 A4:1 Bb4:1 G4:2
+      D5:2 C5:1 D5:1 Bb4:2  D5:2 C5:1 D5:1 Bb4:2
+      G5:2 G5:1 G5:1 F5:1 Eb5:1  D5:2 D5:1 D5:1 C5:1 Bb4:1
+      C5:2 C5:1 C5:1 D5:1 C5:1  Bb4:2 A4:1 Bb4:1 G4:2
+      Bb4:2 A4:1 Bb4:1 G4:2  D4:1 E4:1 F#4:1 G4:1 A4:1 Bb4:1
+      C5:1 D5:1 C5:2 Bb4:2  D4:1 E4:1 F#4:1 G4:1 A4:1 Bb4:1
+      C5:1 D5:1 C5:2 Bb4:2  Bb4:2 A4:1 Bb4:1 G4:2
+      Bb4:2 A4:1 Bb4:1 G4:2  G4:8
+    `),
+    chords: parseChords([
+      [0, ['G2', 'D3', 'G3', 'Bb3']],
+      [6, ['F2', 'C3', 'F3', 'A3']],
+      [12, ['Eb2', 'Bb2', 'Eb3', 'G3']],
+      [18, ['D2', 'A2', 'D3', 'F#3']],
+      [24, ['G2', 'D3', 'G3', 'Bb3']],
+      [30, ['Bb2', 'F3', 'Bb3', 'D4']],
+      [36, ['Eb2', 'Bb2', 'Eb3', 'G3']],
+      [42, ['G2', 'D3', 'G3', 'Bb3']],
+      [48, ['C3', 'G3', 'C4', 'Eb4']],
+      [54, ['G2', 'D3', 'G3', 'Bb3']],
+      [60, ['G2', 'D3', 'G3', 'Bb3']],
+      [66, ['D2', 'A2', 'D3', 'F#3']],
+      [78, ['D2', 'A2', 'D3', 'F#3']],
+      [90, ['G2', 'D3', 'G3', 'Bb3']],
+      [96, ['G2', 'D3', 'G3', 'Bb3']]
+    ])
+  },
+  {
+    title: 'Jingle Bells', // James Lord Pierpont, 1857 (G major, cozy lounge arrangement)
+    voice: 'rhodes',
+    unit: .27,
+    octaveShift: 1,
+    bellsOnStart: true,
+    melody: parseMelody(`
+      B4:2 B4:2 B4:4  B4:2 B4:2 B4:4  B4:2 D5:2 G4:3 A4:1  B4:8
+      C5:2 C5:2 C5:3 C5:1  C5:2 B4:2 B4:2 B4:1 B4:1  B4:2 A4:2 A4:2 B4:2  A4:4 D5:4
+      B4:2 B4:2 B4:4  B4:2 B4:2 B4:4  B4:2 D5:2 G4:3 A4:1  B4:8
+      C5:2 C5:2 C5:3 C5:1  C5:2 B4:2 B4:2 B4:1 B4:1  D5:2 D5:2 C5:2 A4:2  G4:10
+    `),
+    chords: parseChords([
+      [0, ['G2', 'D3', 'G3', 'B3', 'F#4']],
+      [16, ['G2', 'D3', 'G3', 'B3']],
+      [32, ['C3', 'G3', 'B3', 'E4']],
+      [40, ['G2', 'D3', 'G3', 'B3']],
+      [48, ['A2', 'E3', 'G3', 'C#4']],
+      [56, ['D2', 'A2', 'C3', 'F#3']],
+      [64, ['G2', 'D3', 'G3', 'B3', 'F#4']],
+      [80, ['G2', 'D3', 'G3', 'B3']],
+      [96, ['C3', 'G3', 'B3', 'E4']],
+      [104, ['G2', 'D3', 'G3', 'B3']],
+      [112, ['D2', 'A2', 'C3', 'F#3']],
+      [120, ['G2', 'D3', 'G3', 'B3', 'F#4']]
+    ])
+  },
+  {
+    title: 'We Wish You a Merry Christmas', // Traditional English, 16th c. (G major, 3/4)
+    voice: 'celesta',
+    unit: .29,
+    octaveShift: 2,
+    melody: parseMelody(`
+      D4:2  G4:2 G4:1 A4:1 G4:1 F#4:1  E4:2 E4:2 E4:2
+      A4:2 A4:1 B4:1 A4:1 G4:1  F#4:2 D4:2 D4:2
+      B4:2 B4:1 C5:1 B4:1 A4:1  G4:2 E4:2 D4:1 D4:1
+      E4:2 A4:2 F#4:2  G4:4 D4:2
+      G4:2 G4:2 G4:2  F#4:4 F#4:2  G4:2 F#4:2 E4:2  D4:4 A4:2
+      B4:2 A4:2 G4:2  D5:2 D4:2 D4:1 D4:1  E4:2 A4:2 F#4:2  G4:8
+    `),
+    chords: parseChords([
+      [2, ['G2', 'D3', 'G3', 'B3']],
+      [8, ['C3', 'G3', 'C4', 'E4']],
+      [14, ['A2', 'E3', 'A3', 'C#4']],
+      [20, ['D2', 'A2', 'D3', 'F#3']],
+      [26, ['B2', 'F#3', 'B3', 'D#4']],
+      [32, ['E2', 'B2', 'E3', 'G3']],
+      [38, ['C3', 'G3', 'C4', 'E4']],
+      [40, ['D2', 'A2', 'D3', 'F#3']],
+      [44, ['G2', 'D3', 'G3', 'B3']],
+      [50, ['G2', 'D3', 'G3', 'B3']],
+      [56, ['D2', 'A2', 'D3', 'F#3']],
+      [62, ['E2', 'B2', 'E3', 'G3']],
+      [68, ['D2', 'A2', 'D3', 'F#3']],
+      [74, ['G2', 'D3', 'G3', 'B3']],
+      [80, ['D2', 'A2', 'D3', 'F#3']],
+      [86, ['C3', 'G3', 'C4', 'E4']],
+      [88, ['D2', 'A2', 'D3', 'F#3']],
+      [92, ['G2', 'D3', 'G3', 'B3']]
+    ])
+  }
 ];
-
-import { createSqueak, strokeLength } from './squeak.js';
 
 export function createSceneAudio(onState) {
   let context, master, musicBus, padBus, bells;
@@ -93,6 +318,7 @@ export function createSceneAudio(onState) {
   let startedLoops = false;
   let revision = 0;
   let lastRing = 0;
+  let songIndex = Math.floor(Date.now() / 180_000) % SONGS.length;
 
   function playBells(level = 1) {
     const source = context.createBufferSource();
@@ -127,15 +353,99 @@ export function createSceneAudio(onState) {
     }
   }
 
-  function playPadChord(freqs, startAt, duration) {
+  function playChimeNote(freq, startAt, gainLevel, decay) {
+    for (const [mult, amp] of [[1, 1], [2, .5], [3.01, .24], [5.4, .09]]) {
+      if (freq * mult > 13500) continue;
+      const osc = context.createOscillator();
+      const env = context.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq * mult;
+      env.gain.setValueAtTime(0, startAt);
+      env.gain.linearRampToValueAtTime(gainLevel * amp, startAt + .006);
+      env.gain.exponentialRampToValueAtTime(1e-4, startAt + decay / (mult * .65 + .35));
+      osc.connect(env).connect(musicBus);
+      osc.start(startAt);
+      osc.stop(startAt + decay + .1);
+    }
+  }
+
+  function playHarpNote(freq, startAt, gainLevel, decay) {
+    for (const [mult, amp, type] of [[1, 1, 'triangle'], [2, .35, 'sine'], [3, .14, 'sine']]) {
+      if (freq * mult > 10000) continue;
+      const osc = context.createOscillator();
+      const env = context.createGain();
+      osc.type = type;
+      osc.frequency.value = freq * mult;
+      env.gain.setValueAtTime(0, startAt);
+      env.gain.linearRampToValueAtTime(gainLevel * amp, startAt + .008);
+      env.gain.exponentialRampToValueAtTime(1e-4, startAt + decay / (mult * .7 + .3));
+      osc.connect(env).connect(musicBus);
+      osc.start(startAt);
+      osc.stop(startAt + decay + .1);
+    }
+  }
+
+  function playRhodesNote(freq, startAt, gainLevel, decay) {
+    // Warm fundamental + bell-like tine attack
+    const body = context.createOscillator();
+    const bodyEnv = context.createGain();
+    body.type = 'sine';
+    body.frequency.value = freq;
+    bodyEnv.gain.setValueAtTime(0, startAt);
+    bodyEnv.gain.linearRampToValueAtTime(gainLevel * 1.15, startAt + .018);
+    bodyEnv.gain.exponentialRampToValueAtTime(1e-4, startAt + decay * 1.15);
+    body.connect(bodyEnv).connect(musicBus);
+    body.start(startAt);
+    body.stop(startAt + decay * 1.2 + .1);
+
+    for (const [mult, amp, tDec] of [[2, .28, .45], [4, .11, .14]]) {
+      if (freq * mult > 10000) continue;
+      const tine = context.createOscillator();
+      const tEnv = context.createGain();
+      tine.type = 'triangle';
+      tine.frequency.value = freq * mult;
+      tEnv.gain.setValueAtTime(0, startAt);
+      tEnv.gain.linearRampToValueAtTime(gainLevel * amp, startAt + .007);
+      tEnv.gain.exponentialRampToValueAtTime(1e-4, startAt + Math.min(decay, tDec));
+      tine.connect(tEnv).connect(musicBus);
+      tine.start(startAt);
+      tine.stop(startAt + Math.min(decay, tDec) + .08);
+    }
+  }
+
+  function playNote(voice, freq, startAt, gainLevel, decay) {
+    if (voice === 'chime') playChimeNote(freq, startAt, gainLevel * .88, decay);
+    else if (voice === 'harp') playHarpNote(freq, startAt, gainLevel * 1.05, decay * 1.15);
+    else if (voice === 'rhodes') playRhodesNote(freq, startAt, gainLevel * 1.05, decay * 1.1);
+    else playCelestaNote(freq, startAt, gainLevel, decay);
+  }
+
+  function playPadChord(freqs, startAt, duration, pizzicato = false) {
+    if (pizzicato) {
+      // Gentle plucked string accompaniment
+      freqs.forEach((freq, idx) => {
+        const at = startAt + idx * .025;
+        const osc = context.createOscillator();
+        const env = context.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        env.gain.setValueAtTime(0, at);
+        env.gain.linearRampToValueAtTime(.034, at + .012);
+        env.gain.exponentialRampToValueAtTime(1e-4, at + Math.min(1.1, duration * .75));
+        osc.connect(env).connect(padBus);
+        osc.start(at);
+        osc.stop(at + Math.min(1.2, duration * .8));
+      });
+      return;
+    }
     for (const freq of freqs) {
       const osc = context.createOscillator();
       const env = context.createGain();
       osc.type = 'triangle';
       osc.frequency.value = freq;
       env.gain.setValueAtTime(0, startAt);
-      env.gain.linearRampToValueAtTime(.022, startAt + 1.1);
-      env.gain.setValueAtTime(.022, Math.max(startAt + 1.15, startAt + duration - 1.2));
+      env.gain.linearRampToValueAtTime(.020, startAt + Math.min(1.0, duration * .35));
+      env.gain.setValueAtTime(.020, Math.max(startAt + .4, startAt + duration - Math.min(1.1, duration * .35)));
       env.gain.linearRampToValueAtTime(1e-4, startAt + duration);
       osc.connect(env).connect(padBus);
       osc.start(startAt);
@@ -143,22 +453,36 @@ export function createSceneAudio(onState) {
     }
   }
 
-  function scheduleCarol() {
+  function scheduleNextSong() {
     if (!playing || !context || context.state !== 'running') return;
-    const eighth = .36;
-    const t0 = context.currentTime + .15;
+    const song = SONGS[songIndex % SONGS.length];
+    songIndex = (songIndex + 1) % SONGS.length;
+
+    const u = song.unit;
+    const t0 = context.currentTime + .2;
+    if (song.bellsOnStart) playBells(.45);
+
     let cursor = t0;
-    for (const [freq, units] of CAROL) {
-      playCelestaNote(freq * 2, cursor, .11, Math.min(2.6, .8 + units * .32));
-      cursor += units * eighth;
+    let totalBeats = 0;
+    for (const [freq, units] of song.melody) {
+      if (freq > 0) {
+        const decay = Math.min(2.7, .65 + units * u * .95);
+        playNote(song.voice, freq * song.octaveShift, cursor, .11, decay);
+      }
+      cursor += units * u;
+      totalBeats += units;
     }
-    for (let i = 0; i < CHORDS.length; i++) {
-      const [beat, freqs] = CHORDS[i];
-      const nextBeat = i + 1 < CHORDS.length ? CHORDS[i + 1][0] : 138;
-      playPadChord(freqs, t0 + beat * eighth, (nextBeat - beat) * eighth + .4);
+
+    for (let i = 0; i < song.chords.length; i++) {
+      const [beat, freqs] = song.chords[i];
+      const nextBeat = i + 1 < song.chords.length ? song.chords[i + 1][0] : totalBeats + 2;
+      const dur = Math.max(.4, (nextBeat - beat) * u + .35);
+      playPadChord(freqs, t0 + beat * u, dur, Boolean(song.pizzicato));
     }
+
     const phraseMs = Math.round((cursor - t0) * 1000);
-    musicTimer = window.setTimeout(scheduleCarol, phraseMs + 8500 + Math.random() * 5000);
+    // Leave 6-10 s of gentle rain breathing room before the next Christmas piece
+    musicTimer = window.setTimeout(scheduleNextSong, phraseMs + 6500 + Math.random() * 3500);
   }
 
   function scheduleHorn() {
@@ -185,8 +509,8 @@ export function createSceneAudio(onState) {
 
   function jingle() {
     if (!playing || !context || context.state !== 'running') return;
-    playBells(.75);
-    jingleTimer = window.setTimeout(jingle, 15000 + Math.random() * 12000);
+    playBells(.7);
+    jingleTimer = window.setTimeout(jingle, 16000 + Math.random() * 12000);
   }
 
   function clearSchedulers() {
@@ -200,9 +524,9 @@ export function createSceneAudio(onState) {
     if (!playing || startedLoops || !context || context.state !== 'running') return;
     startedLoops = true;
     master.gain.setTargetAtTime(.68, context.currentTime, .25);
-    musicTimer = window.setTimeout(scheduleCarol, 1100);
-    jingleTimer = window.setTimeout(jingle, 4500);
-    hornTimer = window.setTimeout(scheduleHorn, 16000);
+    musicTimer = window.setTimeout(scheduleNextSong, 900);
+    jingleTimer = window.setTimeout(jingle, 5500);
+    hornTimer = window.setTimeout(scheduleHorn, 18000);
     onState(true);
   }
 
@@ -232,21 +556,21 @@ export function createSceneAudio(onState) {
     // Warm music bus with subtle stereo delay reverb
     musicBus = context.createBiquadFilter();
     musicBus.type = 'lowpass';
-    musicBus.frequency.value = 1850;
+    musicBus.frequency.value = 2100;
     const dry = context.createGain();
     dry.gain.value = .78;
     musicBus.connect(dry).connect(master);
 
     const wetFilter = context.createBiquadFilter();
     wetFilter.type = 'lowpass';
-    wetFilter.frequency.value = 1450;
+    wetFilter.frequency.value = 1550;
     for (const [delaySec, panVal] of [[.29, -.45], [.37, .45]]) {
       const delay = context.createDelay(1);
       delay.delayTime.value = delaySec;
       const fb = context.createGain();
-      fb.gain.value = .32;
+      fb.gain.value = .34;
       const wet = context.createGain();
-      wet.gain.value = .28;
+      wet.gain.value = .30;
       const pan = context.createStereoPanner();
       pan.pan.value = panVal;
       musicBus.connect(delay);
@@ -258,7 +582,7 @@ export function createSceneAudio(onState) {
     // Soft warm accompanying chord pad bus
     padBus = context.createBiquadFilter();
     padBus.type = 'lowpass';
-    padBus.frequency.value = 680;
+    padBus.frequency.value = 720;
     padBus.connect(master);
     return true;
   }
@@ -277,7 +601,6 @@ export function createSceneAudio(onState) {
     wipe(points) {
       if (!playing || !context || context.state !== 'running' || !Array.isArray(points)) return;
       squeak ??= createSqueak(context, master);
-      // Strokes arrive in ~45 ms batches, so length per batch is a fair speed.
       squeak.rub(strokeLength(points) / .045);
     },
 
