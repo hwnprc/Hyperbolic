@@ -105,17 +105,11 @@ button { cursor: pointer; }
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse closest-side, transparent 99.4%, var(--ink) 100.1%);
 }
-.screen-caption { margin-top: 9px; padding: 15px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.screen-caption { margin-top: 9px; padding: 15px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .screen-caption h2 { margin: 0 0 4px; font-size: .88rem; font-weight: 600; }
 .screen-caption p, .projection-controls p { margin: 0; color: var(--subtle); font-size: .72rem; font-variant-numeric: tabular-nums; }
+.screen-card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .screen-open { padding: 7px 11px; font-size: .74rem; flex-shrink: 0; }
-.launch-status {
-  color: #f3ecdf; font-size: .86rem; margin: 0 0 22px; padding: 14px 18px;
-  border: 1px solid #ebc68a66; border-radius: 8px; background: #19262e;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-}
-.launch-status p { margin: 0; color: var(--subtle); }
-.launch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .shader-credit { margin: 11px 0 0; color: var(--subtle); font-size: .72rem; }
 .shader-credit a { text-decoration: underline; text-underline-offset: 3px; }
 .projection-controls .shader-credit { margin-top: 5px; }

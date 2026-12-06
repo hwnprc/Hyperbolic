@@ -24,7 +24,6 @@ const projection = document.querySelector('#projection');
 const projectionScreen = document.querySelector('#projection-screen');
 const openButton = document.querySelector('#open-screens');
 const closeButton = document.querySelector('#close-screens');
-const launchStatus = document.querySelector('#launch-status');
 const fullscreenButton = document.querySelector('#fullscreen');
 const renderStatus = document.querySelector('#render-status');
 const audioToggle = document.querySelector('#audio-toggle');
@@ -79,36 +78,13 @@ const carriedParams = () => {
   return ['fog', 'relay', 'roof', 'every'].filter((key) => params.has(key))
     .map((key) => '&' + key + '=' + encodeURIComponent(params.get(key))).join('');
 };
-const syncClockParams = () => {
-  const clock = windowSequence?.getClock?.();
-  return clock ? '&start=' + clock.startIndex + '&t0=' + clock.sessionStart : '';
-};
-const screenUrl = (id, withClock = false) =>
-  '?screen=' + encodeURIComponent(id) + carriedParams() + (withClock ? syncClockParams() : '');
+const screenUrl = (id) => '?screen=' + encodeURIComponent(id) + carriedParams();
 const viewportAspect = ({ width, height }) => width + ' / ' + height;
 
-function popupRects() {
-  const gap = 16;
-  const availLeft = typeof window.screen.availLeft === 'number' ? window.screen.availLeft : 0;
-  const availTop = typeof window.screen.availTop === 'number' ? window.screen.availTop : 0;
-  const availW = window.screen.availWidth || 1440;
-  const availH = window.screen.availHeight || 900;
-  const circle = Math.max(360, Math.min(620, Math.floor((availW - gap * 3) / 2), Math.floor(availH * 0.54)));
-  const roofW = Math.min(availW - gap * 2, circle * 2 + gap);
-  const roofH = Math.max(240, Math.min(Math.round(roofW * 1560 / 3840), Math.max(240, availH - circle - gap * 3)));
-  return {
-    plaza: { left: availLeft + gap, top: availTop + gap, width: circle, height: circle },
-    arcade: { left: availLeft + gap * 2 + circle, top: availTop + gap, width: circle, height: circle },
-    roof: { left: availLeft + gap, top: availTop + circle + gap * 2, width: roofW, height: roofH }
-  };
-}
-
-function openSurfaceWindow(surface, rect) {
-  const features = 'popup,left=' + rect.left + ',top=' + rect.top + ',width=' + rect.width + ',height=' + rect.height;
-  const popup = window.open(screenUrl(surface.id, true), 'hyperbolic-' + surface.id, features);
-  if (!popup || popup.closed) return null;
-  try { popup.focus(); } catch {}
-  return popup;
+function syncScreenLinks() {
+  for (const link of document.querySelectorAll('[data-screen-link]')) {
+    link.href = screenUrl(link.dataset.screenLink);
+  }
 }
 
 function viewportFor(surface) {
@@ -136,15 +112,31 @@ function makeCard(surface) {
   const size = document.createElement('p');
   size.textContent = screenSize(surface);
   meta.append(name, size);
-  const openOne = document.createElement('button');
-  openOne.type = 'button';
-  openOne.className = 'button button-secondary screen-open';
-  openOne.textContent = 'Open ↗';
-  openOne.addEventListener('click', () => {
-    const rects = popupRects();
-    openSurfaceWindow(surface, rects[surface.id]);
+  const actions = document.createElement('div');
+  actions.className = 'screen-card-actions';
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'button button-secondary screen-open';
+  copyBtn.textContent = 'Copy URL';
+  copyBtn.addEventListener('click', async () => {
+    const fullUrl = new URL(screenUrl(surface.id), location.href).href;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      copyBtn.textContent = 'Copied ✓';
+      setTimeout(() => { copyBtn.textContent = 'Copy URL'; }, 1500);
+    } catch {
+      window.prompt('Copy screen URL:', fullUrl);
+    }
   });
-  caption.append(meta, openOne);
+  const openOne = document.createElement('a');
+  openOne.className = 'button button-primary screen-open';
+  openOne.dataset.screenLink = surface.id;
+  openOne.href = screenUrl(surface.id);
+  openOne.target = '_blank';
+  openOne.rel = 'noopener';
+  openOne.textContent = 'Open ↗';
+  actions.append(copyBtn, openOne);
+  caption.append(meta, actions);
   card.append(well, caption);
   deck.append(card);
   return { viewport, surface };
@@ -225,6 +217,7 @@ function updateMode() {
   } else {
     activeViews = showBoard ? boardViews : [];
   }
+  syncScreenLinks();
   syncViewer();
 }
 
@@ -245,38 +238,6 @@ closeButton.addEventListener('click', () => {
   openButton.focus();
 });
 window.addEventListener('popstate', updateMode);
-
-document.querySelector('#launch-screens').addEventListener('click', () => {
-  const rects = popupRects();
-  const blocked = [];
-  for (const surface of surfaces) {
-    const popup = openSurfaceWindow(surface, rects[surface.id]);
-    if (!popup) blocked.push(surface);
-  }
-
-  launchStatus.replaceChildren();
-  launchStatus.hidden = !blocked.length;
-  if (blocked.length) {
-    const message = document.createElement('p');
-    message.textContent = 'Your browser blocked ' + blocked.length + ' of the 3 pop-up windows. Allow pop-ups for this site to launch all 3 at once, or open the remaining window' + (blocked.length > 1 ? 's' : '') + ' here:';
-    const actions = document.createElement('div');
-    actions.className = 'launch-actions';
-    for (const surface of blocked) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'button button-secondary';
-      btn.textContent = 'Open ' + surface.label + ' ↗';
-      btn.addEventListener('click', () => {
-        if (openSurfaceWindow(surface, rects[surface.id])) {
-          btn.remove();
-          if (!actions.childElementCount) launchStatus.hidden = true;
-        }
-      });
-      actions.append(btn);
-    }
-    launchStatus.append(message, actions);
-  }
-});
 
 if (remoteMode) {
   document.body.classList.add('wipe-mode');
