@@ -87,16 +87,16 @@ vec4 layer(vec2 u,float sc,float sp,float sd,float rmax,out vec2 cu,out float ru
 vec3 shadeDrop(vec3 col,vec4 d,vec2 cu,float ru,float edge,float blur){
   if(d.w<.5||d.z>1.)return col;
   float L=d.z; vec2 n=d.xy/max(L,1e-4);
-  /* lens: inverted, hyperbolically compressed view of the street around the drop */
-  float w=mix(L,atanh_(min(L,.985))/2.4,.5+.5*H);
-  vec3 o=street(cu-n*w*(ru*6.+.55))*1.35;
+  /* clean glass droplet refraction matching circle scene 5 */
+  float w=mix(L,atanh_(min(L,.96))/2.2,.45+.35*H);
+  vec3 o=street(cu-n*w*(ru*2.4+.14))*1.18;
   vec3 nn=vec3(d.xy,sqrt(max(0.,1.-L*L)));
-  o*=.45+.55*smoothstep(1.,.5,L);
-  o+=pow(max(0.,dot(nn,normalize(vec3(-.4,.55,.75)))),30.)*.85;
-  o+=vec3(.5,.6,.8)*.06*smoothstep(.7,1.,L);
-  o+=vec3(1.,.42,.2)*.38*pow(max(0.,-nn.y),2.5)*smoothstep(.45,1.,L);
+  o*=.76+.24*smoothstep(1.,.45,L);
+  o+=vec3(1.,.96,.9)*pow(max(0.,dot(nn,normalize(vec3(-.38,.52,.78)))),44.)*.92;
+  o+=vec3(.65,.78,.95)*.10*smoothstep(.72,1.,L);
+  o+=vec3(1.,.72,.38)*.34*pow(max(0.,-nn.y),2.8)*smoothstep(.35,1.,L);
   float a=smoothstep(1.,1.-max(edge,blur),L);
-  return mix(col,o,a*(1.-blur*.6));
+  return mix(col,o,a*(1.-blur*.45));
 }
 void main(){
   float s=min(R.x,R.y);
@@ -112,10 +112,9 @@ void main(){
   /* light haze: lifted, red-tinted air that thickens toward the far gate in the middle */
   col+=vec3(.05,.018,.016)*(.3+.7*exp(-dot(p,p)*3.));
   vec2 cu;float ru;vec4 d;
-  d=layer(u,11.,.55,1.7,.16,cu,ru); col=shadeDrop(col,d,cu,ru,3.*px/(ru*jac+1e-4),0.);
-  d=layer(u,6.,.9,5.3,.18,cu,ru);   col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),0.);
-  d=layer(u,3.2,1.45,9.1,.2,cu,ru); col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),.0);
-  d=layer(u,1.7,2.3,13.7,.21,cu,ru);col=shadeDrop(col,d,cu,ru,.12,.35);
+  d=layer(u,13.5,.52,1.7,.13,cu,ru); col=shadeDrop(col,d,cu,ru,2.6*px/(ru*jac+1e-4),0.);
+  d=layer(u,7.8,.85,5.3,.14,cu,ru);  col=shadeDrop(col,d,cu,ru,2.2*px/(ru*jac+1e-4),0.);
+  d=layer(u,4.6,1.35,9.1,.15,cu,ru); col=shadeDrop(col,d,cu,ru,2.0*px/(ru*jac+1e-4),0.);
   /* cinematic grade: teal-black shadows, saturated red and amber light */
   float lum=dot(col,vec3(.299,.587,.114));
   col=mix(col*vec3(.82,.98,1.05),col*vec3(1.13,.96,.82),smoothstep(.05,.45,lum));
