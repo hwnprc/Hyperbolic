@@ -291,16 +291,5 @@ body:not(.camera-mode)::before {
 .brief-hero h1, .brief-section h2 { text-shadow: 0 0 34px #ebc68a24; }
 .button-primary { box-shadow: 0 0 0 1px #fae3bc, 0 10px 30px -8px #f0b45e88; }
 .button-primary:hover { box-shadow: 0 0 0 1px #fff0cf, 0 12px 36px -6px #f0b45eaa; }
-/* sections sit behind a pane of wet glass */
-.brief-details .brief-section, .wipe-section {
-  background: linear-gradient(160deg, #ffffff0d, #ffffff04 40%, #0b141b33);
-  border: 1px solid #dac6a22a; border-radius: 14px;
-  padding: clamp(18px, 3vw, 32px);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  box-shadow: inset 0 1px 0 #ffffff12, 0 30px 60px -40px #000;
-}
 a.brief-link { text-decoration: underline; text-decoration-color: #ebc68a66; text-underline-offset: 4px; }
 a.brief-link:hover { text-decoration-color: var(--sand); }
-@media (prefers-reduced-transparency: reduce) {
-  .brief-details .brief-section, .wipe-section { -webkit-backdrop-filter: none; backdrop-filter: none; background: #13222b; }
-}
