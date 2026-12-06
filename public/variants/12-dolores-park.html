@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>/* the ceiling has its own page: the whole park seen high and wide */
+if(new URLSearchParams(location.search).has('roofview'))location.replace('12-dolores-park-roof.html'+location.search);</script>
 <script src="embed.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rainy Christmas — Dolores Park, the whole park</title>
+<title>Rainy Christmas — Dolores Park</title>
 <style>
 /* VOICE: slow, tender, cinematic; a cold wet night where warm light quietly wins
    IDEA: a long lens watching the crowd through heavy wet snow; every flake is a tiny hyperbolic world turned upside down
@@ -138,9 +140,7 @@ vec3 glint(vec3 col,vec4 d,vec2 cu,float ru,float aa,float h){
   float a=smoothstep(1.+aa,0.,L)*tw*smoothstep(1.4,.6,aa);
   return col+c*a*.75;
 }
-uniform float RV;
 void main(){
-  if(RV>.5){gl_FragColor=vec4(texture2D(S,gl_FragCoord.xy/R).rgb,1.);return;}
   float s=min(R.x,R.y);
   vec2 p=(gl_FragCoord.xy-.5*R)/(.5*s);
   float r=length(p);
@@ -189,26 +189,31 @@ let seed=37;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const WARM=['#ffcf73','#ffb347','#fff1c9','#ff6b4a','#7dffa6','#8fb8ff'];
 const bulbs=[];
 
-/* ---------- Dolores Park, the whole of it, from high on its southwest corner (20th & Church) ---------- */
+/* ---------- Dolores Park from the top of the hill: the skyline beyond the wet lawn ---------- */
 const TREE=1024;
 const lerp=(a,b,t)=>a+(b-a)*t;
 function grad(y0,y1,stops){const gg=b.createLinearGradient(0,y0,0,y1);stops.forEach(([o,c])=>gg.addColorStop(o,c));return gg;}
 function glow(c,x,y,r,col,a){const gr=c.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${col},${a})`);gr.addColorStop(1,`rgba(${col},0)`);c.fillStyle=gr;c.fillRect(x-r,y-r,2*r,2*r);}
-/* the park in perspective: u runs across (Church St 0 .. Dolores St 1), v runs away from us (20th St 0 .. 18th St 1) */
-const NEAR=820,FAR=470;
-const PY=(v)=>NEAR-(NEAR-FAR)*Math.pow(v,.85);
-const PX=(u,v)=>lerp(lerp(280,650,v),lerp(1780,1400,v),u);
-const PS=(v)=>lerp(1,.42,v);
-/* the ground rises into the park's two hills; everything standing on it rides up and down with it */
-const ELEV=(u,v)=>{const vv=Math.max(0,Math.min(1,v)),uu=Math.max(0,Math.min(1,u));return 64*Math.max(0,Math.sin(vv*Math.PI*2.2+.6))+14*Math.sin(uu*Math.PI*2+vv*3)+14;};
-const P=(u,v)=>[PX(u,v),PY(v)-ELEV(u,v)*PS(v)];
-function quad(c,pts){c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();}
-/* the park's two hills: brighter on the slopes that face the city glow, a dark hollow below each crest */
-const hillShade=(u,v)=>.5+.5*Math.sin(v*Math.PI*2.2+.6)+.2*Math.sin(u*Math.PI*2+v*3);
-const LAMPS=[[.2,.15],[.45,.3],[.7,.52],[.88,.66],[.1,.34],[.6,.34],[.9,.36],[.15,.62],[.5,.61],[.82,.6],[.01,.2],[.99,.2],[.01,.5],[.99,.5],[.01,.8],[.99,.8]];
-const CART_UV=[.5,.33];
+function figure(c,x,y,h,umb,lean=0){
+  c.save();c.translate(x,y);c.rotate(lean);
+  c.fillStyle='#07080c';c.beginPath();c.moveTo(-h*.13,-h*.72);c.lineTo(h*.13,-h*.72);c.lineTo(h*.15,-h*.05);c.lineTo(-h*.15,-h*.05);c.closePath();c.fill();
+  c.fillRect(-h*.09,-h*.06,h*.06,h*.06);c.fillRect(h*.03,-h*.06,h*.06,h*.06);
+  c.beginPath();c.arc(0,-h*.8,h*.09,0,7);c.fill();
+  c.strokeStyle='rgba(255,180,110,.35)';c.lineWidth=Math.max(1,h*.02);c.beginPath();c.moveTo(-h*.13,-h*.72);c.lineTo(-h*.15,-h*.08);c.stroke();
+  if(umb){c.strokeStyle='#07080c';c.lineWidth=Math.max(1,h*.02);c.beginPath();c.moveTo(0,-h*.6);c.lineTo(0,-h*1.15);c.stroke();
+    c.fillStyle=umb;c.beginPath();c.ellipse(0,-h*1.12,h*.42,h*.2,0,Math.PI,0);c.fill();
+    c.fillStyle='rgba(255,190,120,.22)';c.beginPath();c.ellipse(-h*.12,-h*1.2,h*.2,h*.06,0,0,7);c.fill();}
+  c.restore();
+}
+/* the lawn falls from the bottom left toward the city; the J-Church line crosses it */
+/* the park's famous slopes: three crests of lawn at different depths, each rising and falling */
+const CRESTS=[[505,26,1.7,.3],[640,46,1.25,1.9],[820,70,.9,4.1]];
+const crest=(k,x)=>{const [y,a,f,p]=CRESTS[k];return y-a*Math.sin(x/SW*Math.PI*2*f+p)-a*.45*Math.sin(x/SW*Math.PI*6*f+p*2);};
+const lawnTop=(x)=>crest(0,x);
+const CART=1060;
+const trackY=(x)=>crest(1,x)-6;
+const path=(x)=>crest(2,x)+70+40*Math.sin(x/SW*Math.PI*1.5+.6);
 function paintStatic(){
-  /* (sky, downtown and the Mission rooftops are kept from the street-level view, pushed back) */
   b.fillStyle=grad(0,520,[[0,'#04060d'],[.5,'#0e1426'],[.85,'#2b2536'],[1,'#3b2d34']]);b.fillRect(0,0,SW,520);
   /* low rain clouds lit from below by the city */
   for(let i=0;i<30;i++){const x=rnd()*SW,y=40+rnd()*230,w=220+rnd()*360;glow(b,x,y,w,i%3?'110,90,110':'200,130,90',.05);}
@@ -245,67 +250,58 @@ function paintStatic(){
       if(rnd()<.55){b.fillStyle=`rgba(255,${190+rnd()*30|0},120,${.5+rnd()*.3})`;b.fillRect(x+w*.25,y0+8,6+row*2,8+row*2);}
       if(rnd()<.5)for(let k=0;k<5;k++){const u=k/4;bulbs.push([x+u*w,y0-(12+row*4)*(1-Math.abs(2*u-1))+2,['#ff6b4a','#ffcf73','#7dffa6','#8fb8ff'][(k+row)%4],1.3+row*.3,rnd()*6]);}
       x+=w;}}
-  /* Mission High's white tower above the rooftops, at the far right */
-  {const tx=1560,ty=430;b.fillStyle='#cfc6b4';b.fillRect(tx-14,ty-120,28,120);b.beginPath();b.moveTo(tx-18,ty-120);b.lineTo(tx,ty-150);b.lineTo(tx+18,ty-120);b.closePath();b.fill();
-   b.fillStyle='rgba(255,200,130,.6)';b.fillRect(tx-6,ty-100,12,14);glow(b,tx,ty-90,90,'255,210,160',.12);}
-  /* dark ground under everything, so lifting the hills never shows the sky through */
-  b.fillStyle='#0b0d14';b.fillRect(0,FAR-60,SW,SH-FAR+60);
-  /* the streets around the park, wet and shining */
-  b.fillStyle='#14161f';quad(b,[P(-.12,0),P(1.12,0),P(1.12,1),P(-.12,1)]);b.fill();
-  /* the lawn, cell by cell, shaded by the hills */
-  const N=40,M=30;
-  for(let j=0;j<M;j++)for(let i=0;i<N;i++){const u0=i/N,u1=(i+1)/N,v0=j/M,v1=(j+1)/M;
-    const h=hillShade((u0+u1)/2,(v0+v1)/2);
-    /* light on the slopes that face the city, deep shade in the hollows behind the crests */
-    const dz=ELEV((u0+u1)/2,(v0+v1)/2+.02)-ELEV((u0+u1)/2,(v0+v1)/2-.02);const lit=Math.max(0,Math.min(1,.5+dz*.035));
-    const r=Math.round(lerp(6,26,lit)),gch=Math.round(lerp(14,44,lit)),bl=Math.round(lerp(13,30,lit));
-    b.fillStyle=`rgb(${r},${gch},${bl})`;quad(b,[P(u0,v0),P(u1+.002,v0),P(u1+.002,v1+.002),P(u0,v1+.002)]);b.fill();}
-  /* crest lines catching light, so the up-and-down of the hills reads */
-  for(const vc of [.17,.62]){b.strokeStyle='rgba(255,205,140,.3)';b.lineWidth=2.5;b.beginPath();
-    for(let k=0;k<=40;k++){const u=k/40,v=vc;const [x,y]=P(u,v);k?b.lineTo(x,y):b.moveTo(x,y);}b.stroke();}
-  /* the flat field and the tennis courts at the far end, the playground in the far right corner */
-  b.fillStyle='rgba(40,80,55,.9)';quad(b,[P(.3,.78),P(.7,.78),P(.7,.97),P(.3,.97)]);b.fill();
-  b.strokeStyle='rgba(230,230,220,.35)';b.lineWidth=1;quad(b,[P(.32,.8),P(.68,.8),P(.68,.95),P(.32,.95)]);b.stroke();
-  for(const u0 of [.05,.16]){b.fillStyle='#2a4a6e';quad(b,[P(u0,.8),P(u0+.09,.8),P(u0+.09,.96),P(u0,.96)]);b.fill();
-    b.strokeStyle='rgba(240,240,240,.4)';b.beginPath();b.moveTo(...P(u0,.88));b.lineTo(...P(u0+.09,.88));b.stroke();}
-  for(let k=0;k<14;k++){const u=.78+rnd()*.17,v=.8+rnd()*.15;const [x,y]=P(u,v);b.fillStyle=['#d83a3a','#e8c070','#3a8ad8','#2f9a5a'][k%4];b.fillRect(x-4,y-8,8,8);}
-  /* the paths: one diagonal, two across, and the loop around the edge, pale and wet */
-  const pathLine=(pts,w)=>{b.strokeStyle='rgba(110,110,125,.55)';b.lineCap='round';
-    for(let k=1;k<pts.length;k++){const s=PS((pts[k][1]+pts[k-1][1])/2);b.lineWidth=w*s;b.beginPath();b.moveTo(...P(...pts[k-1]));b.lineTo(...P(...pts[k]));b.stroke();}};
-  const seg=(a,c,n=20)=>Array.from({length:n+1},(_,k)=>[lerp(a[0],c[0],k/n),lerp(a[1],c[1],k/n)]);
-  pathLine(seg([.02,.03],[.98,.72]),16);pathLine(seg([0,.33],[1,.36]),12);pathLine(seg([0,.62],[1,.6]),10);
-  pathLine(seg([.01,0],[.01,1]),9);pathLine(seg([.99,0],[.99,1]),9);
-  /* lamps along the paths, pooling warm light on the wet grass */
+  /* Mission Dolores at the left: white facade, two towers */
+  const mx=330,my=HZ0+60;b.fillStyle='#cfc6b4';b.fillRect(mx-60,my-90,120,110);
+  for(const s of [-1,1]){b.fillRect(mx+s*48-12,my-160,24,90);b.beginPath();b.arc(mx+s*48,my-160,12,Math.PI,0);b.fill();}
+  b.fillStyle='rgba(255,200,130,.6)';b.beginPath();b.arc(mx,my-40,16,0,7);b.fill();b.fillRect(mx-10,my-10,20,30);
+  glow(b,mx,my-60,150,'255,210,160',.14);
+  /* the lawn: dark wet grass falling away, mowing stripes in perspective */
+  for(let k=0;k<3;k++){
+    /* each hill: lit along its crest by the lamps and the city, dark in the hollow behind the next */
+    const top=CRESTS[k][0];
+    b.fillStyle=grad(top-80,SH,[[0,['#1a2a22','#13221b','#0e1a15'][k]],[.4,['#0c1712','#09130f','#06100c'][k]],[1,'#030706']]);
+    b.beginPath();b.moveTo(0,SH);for(let xx=0;xx<=SW;xx+=12)b.lineTo(xx,crest(k,xx));b.lineTo(SW,SH);b.closePath();b.fill();
+    b.strokeStyle=['rgba(255,190,120,.16)','rgba(255,190,120,.12)','rgba(255,190,120,.09)'][k];b.lineWidth=2+k;
+    b.beginPath();for(let xx=0;xx<=SW;xx+=12){const y=crest(k,xx);xx?b.lineTo(xx,y):b.moveTo(xx,y);}b.stroke();
+    for(let i=0;i<2200;i++){const xx=rnd()*SW,yy=crest(k,xx)+rnd()*120*(k+1);const s=.6+k*.8;b.fillStyle=rnd()<.5?'rgba(60,100,70,.12)':'rgba(5,12,8,.3)';b.fillRect(xx,yy,s,2+s*3);}
+  }
+  /* the J-Church tracks crossing the park */
+  for(const o of [0,7]){b.strokeStyle='rgba(150,150,160,.5)';b.lineWidth=1.4;b.beginPath();for(let xx=0;xx<=SW;xx+=16){const y=trackY(xx)+o;xx?b.lineTo(xx,y):b.moveTo(xx,y);}b.stroke();}
+  for(let xx=0;xx<SW;xx+=90){b.fillStyle='#1b1d24';b.fillRect(xx,trackY(xx)-60,3,60);}
+  b.strokeStyle='rgba(30,32,40,.8)';b.lineWidth=1;b.beginPath();for(let xx=0;xx<=SW;xx+=16){const y=trackY(xx)-58;xx?b.lineTo(xx,y):b.moveTo(xx,y);}b.stroke();
+  /* the wet path winding down, lamps along it, light pooling on the grass */
+  b.strokeStyle='rgba(90,90,105,.55)';for(let xx=0;xx<SW;xx+=6){const y=path(xx);const w=46;b.lineWidth=w;b.beginPath();b.moveTo(xx,y);b.lineTo(xx+6,path(xx+6));b.stroke();}
   b.save();b.globalCompositeOperation='lighter';
-  for(const [u,v] of LAMPS){const [x,y]=P(u,v),s=PS(v);glow(b,x,y,110*s,'255,190,90',.28);}
+  for(const lx of [140,520,900,1240,1540,1800]){const ly=path(lx),s=.75;
+    glow(b,lx,ly,260*s,'255,190,90',.3);
+    const sl=b.createLinearGradient(0,ly,0,ly+200*s);sl.addColorStop(0,'rgba(255,200,110,.25)');sl.addColorStop(1,'rgba(255,160,80,0)');b.fillStyle=sl;b.fillRect(lx-3*s,ly,6*s,200*s);}
   b.restore();
-  for(const [u,v] of LAMPS){const [x,y]=P(u,v),s=PS(v);b.fillStyle='#0f1118';b.fillRect(x-2*s,y-70*s,4*s,70*s);bulbs.push([x,y-72*s,'#ffd27a',4.5*s+.6,rnd()*6]);}
-  /* the J-Church tracks along Church St, and the footbridge over them */
-  for(const o of [-.05,-.08]){b.strokeStyle='rgba(150,150,160,.5)';b.lineWidth=1.2;b.beginPath();b.moveTo(...P(o,0));b.lineTo(...P(o,1));b.stroke();}
-  {const [x0,y0]=P(-.1,.4),[x1,y1]=P(.02,.4);b.strokeStyle='#3a3530';b.lineWidth=7;b.beginPath();b.moveTo(x0,y0-30);b.quadraticCurveTo((x0+x1)/2,y0-46,x1,y1-30);b.stroke();
-   b.strokeStyle='rgba(255,200,130,.35)';b.lineWidth=1;b.stroke();for(let k=0;k<5;k++)bulbs.push([lerp(x0,x1,k/4),lerp(y0,y1,k/4)-38-Math.sin(k/4*Math.PI)*8,'#ffcf73',1.6,rnd()*6]);}
-  /* the palms down the Dolores St median, wrapped in lights, shrinking into the distance */
-  for(let k=0;k<9;k++){const v=k/8,[x,y]=P(1.07,v),s=PS(v);const hgt=200*s,top=y-hgt;
-    b.strokeStyle='#120e0c';b.lineWidth=7*s;b.beginPath();b.moveTo(x,y);b.quadraticCurveTo(x+8*s,(y+top)/2,x+3*s,top);b.stroke();
-    for(let j=0;j<12;j++)bulbs.push([x+Math.sin(j*2.1)*4*s,y-hgt*j/12,j%2?'#ffcf73':'#ff6b4a',1.6*s+.4,rnd()*6]);
-    b.strokeStyle='#08120c';b.lineWidth=4*s;b.lineCap='round';
-    for(let f=0;f<8;f++){const a=-Math.PI/2+(f-3.5)*.45;b.beginPath();b.moveTo(x+3*s,top);b.quadraticCurveTo(x+3*s+Math.cos(a)*40*s,top+Math.sin(a)*22*s,x+3*s+Math.cos(a)*64*s,top+(26+Math.abs(f-3.5)*7)*s);b.stroke();}}
-  /* a lit Christmas tree in the middle of the park, and the cocoa cart below it */
-  {const [tx,tb]=P(.55,.42),s=PS(.42),th=180*s;b.fillStyle='#0b2a1a';
-   for(let t=0;t<4;t++){const y0=tb-th+t*th*.2,y1=y0+th*.4,w=(26+t*16)*s;b.beginPath();b.moveTo(tx,y0);b.lineTo(tx+w,y1);b.lineTo(tx-w,y1);b.closePath();b.fill();}
-   for(let i=0;i<70;i++){const t=rnd();bulbs.push([tx+(rnd()*2-1)*t*74*s*.9,tb-th+t*th,WARM[Math.floor(rnd()*(rnd()<.7?3:6))],(1.6+rnd()*1.2)*s+.4,rnd()*6]);}
-   bulbs.push([tx,tb-th-5*s,'#fff4c2',7*s,0]);}
-  {const [cx,cy]=P(...CART_UV),s=PS(CART_UV[1]);
-   b.fillStyle='#2a1a14';b.fillRect(cx-34*s,cy-30*s,68*s,26*s);b.fillStyle='rgba(255,190,110,.7)';b.fillRect(cx-30*s,cy-26*s,60*s,12*s);
-   for(let k=0;k<6;k++){b.fillStyle=k%2?'#efe6d4':'#a8262c';b.fillRect(cx-38*s+k*12.7*s,cy-48*s,12.7*s,10*s);}
-   b.save();b.globalCompositeOperation='lighter';glow(b,cx,cy-20*s,90*s,'255,170,80',.22);b.restore();}
-  /* the near edge: a strip of 20th St and the rooftops of the houses below us */
-  b.fillStyle=grad(NEAR,SH,[[0,'#0b0d14'],[1,'#04050a']]);b.fillRect(0,NEAR+6,SW,SH-NEAR-6);
-  for(let x=0;x<SW;x+=60+rnd()*40){const w=50+rnd()*60,y=NEAR+40+rnd()*60;b.fillStyle='#0e1018';b.beginPath();b.moveTo(x,y);b.lineTo(x+w/2,y-22);b.lineTo(x+w,y);b.lineTo(x+w,SH);b.lineTo(x,SH);b.closePath();b.fill();
-    if(rnd()<.6){b.fillStyle='rgba(255,200,120,.6)';b.fillRect(x+w*.3,y+14,9,11);}
-    for(let k=0;k<5;k++){const u=k/4;bulbs.push([x+u*w,y-22*(1-Math.abs(2*u-1))+2,['#ff6b4a','#ffcf73','#7dffa6','#8fb8ff'][(k+(x|0))%4],1.8,rnd()*6]);}}
+  for(const lx of [140,520,900,1240,1540,1800]){const ly=path(lx),s=.75;b.fillStyle='#101219';b.fillRect(lx-3*s,ly-190*s,6*s,190*s);bulbs.push([lx,ly-196*s,'#ffd27a',7*s+1,rnd()*6]);}
+  /* a lit Christmas tree on the middle hill */
+  {const tx=1480,tb=crest(1,1480)+6,th=200;b.fillStyle='#0b2a1a';
+   for(let t=0;t<4;t++){const y0=tb-th+t*th*.2,y1=y0+th*.4,w=30+t*18;b.beginPath();b.moveTo(tx,y0);b.lineTo(tx+w,y1);b.lineTo(tx-w,y1);b.closePath();b.fill();}
+   for(let i=0;i<80;i++){const t=rnd();bulbs.push([tx+(rnd()*2-1)*t*84*.9,tb-th+t*th,WARM[Math.floor(rnd()*(rnd()<.7?3:6))],1.8+rnd()*1.4,rnd()*6]);}
+   bulbs.push([tx,tb-th-5,'#fff4c2',8,0]);}
+  /* a hot cocoa cart beside the path: striped canopy, warm light, a string of bulbs */
+  {const cx=CART,cy=path(CART)-6;
+   b.fillStyle='#2a1a14';b.fillRect(cx-60,cy-56,120,50);b.fillStyle='rgba(255,190,110,.7)';b.fillRect(cx-52,cy-48,104,26);
+   for(let k=0;k<8;k++){b.fillStyle=k%2?'#efe6d4':'#a8262c';b.fillRect(cx-70+k*17.5,cy-92,17.5,18);}
+   b.fillStyle='#14100e';b.fillRect(cx-66,cy-74,3,70);b.fillRect(cx+63,cy-74,3,70);
+   for(let k=0;k<7;k++)bulbs.push([cx-62+k*20.6,cy-73,k%2?'#ffcf73':'#ff6b4a',2,rnd()*6]);
+   b.fillStyle='#0f0b0a';b.beginPath();b.arc(cx-38,cy-4,10,0,7);b.arc(cx+38,cy-4,10,0,7);b.fill();
+   b.save();b.globalCompositeOperation='lighter';glow(b,cx,cy-30,170,'255,170,80',.2);b.restore();}
+  /* palm trees along Dolores Street, receding toward the church */
+  for(let k=0;k<6;k++){const u=k/5;const px=lerp(70,560,u),base=crest(2,lerp(70,560,u))+lerp(140,-60,u),hgt=lerp(560,150,u),s=lerp(1,.3,u);
+    const top=base-hgt;
+    b.strokeStyle='#120e0c';b.lineWidth=16*s;b.beginPath();b.moveTo(px,base);b.quadraticCurveTo(px+18*s,(base+top)/2,px+6*s,top);b.stroke();
+    for(let j=0;j<24;j++){const v=j/24;bulbs.push([px+Math.sin(v*Math.PI)*10*s+Math.sin(j*2.1)*6*s,base-hgt*v,j%2?'#ffcf73':'#ff6b4a',2.2*s+.6,rnd()*6]);}
+    b.strokeStyle='#08120c';b.lineWidth=8*s;b.lineCap='round';
+    for(let f=0;f<10;f++){const a=-Math.PI/2+(f-4.5)*.4;b.beginPath();b.moveTo(px+6*s,top);b.quadraticCurveTo(px+6*s+Math.cos(a)*90*s,top+Math.sin(a)*50*s,px+6*s+Math.cos(a)*150*s,top+(60+Math.abs(f-4.5)*16)*s);b.stroke();}
+  }
 }
-/* ---------- the park's life, small in the distance ---------- */
+paintStatic();
+/* the J-Church streetcar, and a few people walking the path in the rain */
+const muni={u:0,dir:1};
 const COATS=['#7a1e24','#1f3d5c','#2f5a3a','#8a5a2a','#4a2a52','#2b2f3a','#a8452a','#5c6a4a','#6e2e3e','#c8a070','#1a1c22','#3c5a7a'];
 const UMBS=['#b22a2f','#1d3f6e','#2f5a3a','#d49a2a','#e8e4da','#5b2a5e','#111318','#e0603a','#3a6a8a'];
 const SCARVES=['#d83a3a','#e8c070','#efe6d4','#2f7a4a','#e0803a','#7aa0d8'];
@@ -379,152 +375,83 @@ function dogDraw(c,x,y,S,dir,walk,d){
   c.restore();
 }
 
-/* walkers on the paths: across the park, down the diagonal, around the edge */
-const PATHS=[[[.02,.03],[.98,.72]],[[0,.33],[1,.36]],[[0,.62],[1,.6]],[[.01,0],[.01,1]],[[.99,0],[.99,1]]];
-const walkers=[];
-for(let i=0;i<26;i++){const pa=PATHS[i%PATHS.length];const kind=rnd();
-  const w={pa,u:rnd(),sp:(.012+rnd()*.018)*(rnd()<.5?-1:1),walk:rnd()*6,members:[],dog:null,pause:0,pauseT:0,base:0};w.base=w.sp;
-  if(kind<.5)w.members.push(Object.assign(look(false),{dx:0,umb:rnd()<.75?pickR(UMBS):null}));
-  else if(kind<.75)w.members.push(Object.assign(look(false),{dx:-.16,umb:pickR(UMBS),shared:true}),Object.assign(look(false),{dx:.16,umb:null}));
-  else if(kind<.9)w.members.push(Object.assign(look(false),{dx:0,umb:pickR(UMBS)}),Object.assign(look(true),{dx:.28,umb:null,balloon:rnd()<.6?pickR(['#d83a3a','#e8c070','#3a8ad8']):null}));
-  else{w.members.push(Object.assign(look(false),{dx:0,umb:rnd()<.6?pickR(UMBS):null}));w.dog={col:pickR(['#c99a6b','#3a3330','#f1e6d2']),coat:rnd()<.5?'#c23030':null};}
-  walkers.push(w);}
-/* people lingering on the lawn under umbrellas, carolers near the tree, kids sliding down the near hill */
-const lingerers=Array.from({length:12},()=>({u:.08+rnd()*.84,v:.08+rnd()*.66,m:Object.assign(look(rnd()<.2),{dx:0,umb:pickR(UMBS)}),dir:rnd()<.5?-1:1}));
-const carolers=Array.from({length:5},(_,i)=>Object.assign(look(i===3),{dx:0,umb:null,item:null,hat:i%2?'santa':'beanie'}));
-const sledders=Array.from({length:4},(_,i)=>Object.assign(look(true),{dx:0,umb:null,item:null,ph:i/4,u:.25+i*.12}));
-const muni={v:-.3};
+/* people on the path: walking up and down the hills at their own pace, stopping at the cocoa cart */
+const strollers=[];
+for(let i=0;i<13;i++){
+  const kind=rnd();const dir=rnd()<.5?-1:1;
+  const g0={x:rnd()*SW,dir,base:16+rnd()*20,sp:0,pause:0,pauseT:0,walk:rnd()*6,members:[],dog:null};g0.sp=g0.base;
+  if(kind<.4)g0.members.push(Object.assign(look(false),{dx:0,umb:rnd()<.7?pickR(UMBS):null}));
+  else if(kind<.65){g0.members.push(Object.assign(look(false),{dx:-.16,umb:pickR(UMBS),shared:true}),Object.assign(look(false),{dx:.16,umb:null,hand:true}));}
+  else if(kind<.82){g0.members.push(Object.assign(look(false),{dx:0,umb:pickR(UMBS)}),Object.assign(look(true),{dx:.28*dir,umb:null,balloon:rnd()<.5?pickR(['#d83a3a','#e8c070','#3a8ad8']):null,hand:true}));g0.base*=.8;}
+  else{g0.members.push(Object.assign(look(false),{dx:0,umb:rnd()<.6?pickR(UMBS):null}));g0.dog={col:pickR(['#c99a6b','#3a3330','#f1e6d2','#8a6a4a']),coat:rnd()<.5?'#c23030':null};}
+  strollers.push(g0);
+}
+/* carolers under a lamp on the middle hill, with a lantern; the cocoa seller; kids sliding down the wet grass */
+const CAROL_X=700;
+const carolers=Array.from({length:4},(_,i)=>Object.assign(look(i===2),{dx:0,umb:i===0?pickR(UMBS):null,hat:i%2?'santa':'beanie',item:null}));
+const seller=Object.assign(look(false),{dx:0,umb:null,item:null,hat:'beanie'});
+const sledders=Array.from({length:3},(_,i)=>Object.assign(look(true),{dx:0,umb:null,item:null,ph:i*1.3,lane:1650+i*90}));
 const flakes=Array.from({length:560},()=>[rnd()*SW,rnd()*SH,.4+rnd(),rnd()*6.28]);
 const splashes=[];
-function paintStreetFrame(t,dt){
+function drawMuni(c,x,t){
+  const y=trackY(x),L=230,H=46;const y2=trackY(x+L);
+  c.save();
+  c.fillStyle='#e6e2d8';c.beginPath();c.moveTo(x,y-H);c.lineTo(x+L,y2-H);c.lineTo(x+L,y2);c.lineTo(x,y);c.closePath();c.fill();
+  c.fillStyle='#b8312a';c.beginPath();c.moveTo(x,y-14);c.lineTo(x+L,y2-14);c.lineTo(x+L,y2-6);c.lineTo(x,y-6);c.closePath();c.fill();
+  for(let k=0;k<9;k++){const u=(k+.3)/9;const wx=x+u*L,wy=lerp(y,y2,u);c.fillStyle='rgba(255,224,160,.9)';c.fillRect(wx,wy-H+8,L/9*.6,18);}
+  c.fillStyle='#1a1c22';c.fillRect(x+L*.45,lerp(y,y2,.45)-H-14,4,14);
+  c.restore();
+  c.globalCompositeOperation='lighter';glow(c,x+L/2,lerp(y,y2,.5)-H/2,200,'255,210,150',.18);glow(c,x-6,y-10,60,'255,250,220',.5);c.globalCompositeOperation='source-over';
+}
+function paintFrame(t,dt){
   g.drawImage(bg,0,0);
-  /* the J-Church streetcar gliding along Church St */
-  muni.v+=dt*.05;if(muni.v>1.4)muni.v=-.4;
-  if(muni.v>-.17&&muni.v<1.1){const v0=Math.max(0,muni.v),v1=Math.max(v0+.01,Math.min(1,muni.v+.18));const a=P(-.1,v0),c=P(-.03,v0),d=P(-.03,v1),e=P(-.1,v1),s=PS((v0+v1)/2);
-    g.fillStyle='#e6e2d8';g.beginPath();g.moveTo(a[0],a[1]-40*s);g.lineTo(c[0],c[1]-40*s);g.lineTo(d[0],d[1]-40*PS(v1));g.lineTo(e[0],e[1]-40*PS(v1));g.lineTo(e[0],e[1]);g.lineTo(a[0],a[1]);g.closePath();g.fill();
-    g.fillStyle='#b8312a';g.fillRect(Math.min(a[0],e[0]),a[1]-12*s,Math.abs(c[0]-a[0])+6,5*s);
-    for(let k=0;k<5;k++){const vv=lerp(v0,v1,(k+.5)/5),[x,y]=P(-.1,vv),ss=PS(vv);g.fillStyle='rgba(255,224,160,.9)';g.fillRect(x-2*ss,y-34*ss,6*ss,12*ss);}
-    g.globalCompositeOperation='lighter';glow(g,(a[0]+d[0])/2,(a[1]+d[1])/2-20*s,120*s,'255,210,150',.2);g.globalCompositeOperation='source-over';}
-  /* everyone, back to front so the near ones overlap the far ones */
-  const crowd=[];
-  for(const w of walkers){
-    const [uv0,uv1]=w.pa;const nearCart=Math.abs(lerp(uv0[0],uv1[0],w.u)-CART_UV[0])<.04&&Math.abs(lerp(uv0[1],uv1[1],w.u)-CART_UV[1])<.04;
-    if(w.pause<=0&&nearCart&&Math.random()<dt*.5){w.pause=1;w.pauseT=2+Math.random()*3;}
-    if(w.pause>0){w.pauseT-=dt;if(w.pauseT<=0)w.pause=0;}
-    const sp=w.pause>0?0:w.base;w.u+=sp*dt;if(w.u>1)w.u-=1;if(w.u<0)w.u+=1;w.walk+=dt*Math.abs(sp)*9;
-    const u=lerp(uv0[0],uv1[0],w.u),v=lerp(uv0[1],uv1[1],w.u);const [x0,y0]=P(u,v),[x1]=P(lerp(uv0[0],uv1[0],w.u+.01),lerp(uv0[1],uv1[1],w.u+.01));
-    const dir=(x1-x0)*Math.sign(w.base)>=0?1:-1;crowd.push({v,draw:()=>{const H=74*PS(v);
-      if(w.dog)dogDraw(g,x0+dir*H*.55,y0,H*.32,dir,w.walk,w.dog);
-      for(const m of w.members)person(g,m,x0+m.dx*H*dir,y0,H*m.h,dir,w.walk,w.pause>0?0:1,t,w.pause>.5);}});}
-  for(const l of lingerers)crowd.push({v:l.v,draw:()=>{const [x,y]=P(l.u,l.v);person(g,l.m,x,y,72*PS(l.v)*l.m.h,l.dir,0,0,t,false);}});
-  {const [cx,cy]=P(.55,.44);carolers.forEach((m,i)=>crowd.push({v:.44,draw:()=>{g.save();g.translate(cx+(i-2)*22*PS(.44)+40,cy);g.rotate(Math.sin(t*1.5+i*.6)*.05);person(g,m,0,0,(m.kid?46:68)*PS(.44),i<2?1:-1,0,0,t,true);g.restore();}}));}
-  for(const k of sledders){const ph=(t*.18+k.ph)%1,v=lerp(.24,.06,ph);crowd.push({v,draw:()=>{const [x,y]=P(k.u,v),s=PS(v);
-    g.fillStyle='#8a6a40';g.fillRect(x-18*s,y-4*s,36*s,5*s);person(g,k,x,y-2*s,46*s,-1,0,0,t,false);}});}
-  crowd.sort((a,c)=>c.v-a.v);for(const c of crowd)c.draw();
+  /* the streetcar comes through every so often */
+  muni.u+=dt*.05;if(muni.u>1.6)muni.u=-.4;
+  const mx=muni.u*SW;if(mx>-260&&mx<SW+20)drawMuni(g,mx,t);
+  /* carolers swaying together on the middle hill, a lantern held up */
+  carolers.forEach((m,i)=>{const x=CAROL_X+(i-1.5)*46,y=crest(1,x)+28;g.save();g.translate(x,y);g.rotate(Math.sin(t*1.5+i*.6)*.04);person(g,m,0,0,m.kid?62:92,i<2?1:-1,0,0,t,true);g.restore();});
+  {const lx=CAROL_X-80,ly=crest(1,CAROL_X-69)+28-80+Math.sin(t*1.5)*3;g.fillStyle='#ffd890';g.fillRect(lx-6,ly,12,15);g.globalCompositeOperation='lighter';glow(g,lx,ly+7,60,'255,200,120',.4);g.globalCompositeOperation='source-over';}
+  /* the cocoa seller behind the cart, steam curling up from the cups */
+  {const x=CART,y=path(CART)-20;g.save();g.beginPath();g.rect(x-60,y-110,120,62);g.clip();person(g,seller,x,y,96,Math.sin(t*.4)>0?1:-1,0,0,t,true);g.restore();
+   g.strokeStyle='rgba(240,240,240,.28)';g.lineWidth=2;g.beginPath();for(let k=0;k<4;k++){const sx=x-30+k*20;g.moveTo(sx,y-52);g.quadraticCurveTo(sx+Math.sin(t*2+k)*8,y-75,sx,y-98);}g.stroke();}
+  /* kids sliding down the wet grass on flattened cardboard, again and again */
+  for(const k of sledders){const ph=((t*.22+k.ph)%1);const x=k.lane-ph*240,y=crest(2,x)+30+ph*120;
+    const tilt=Math.atan2(crest(2,x-4)-crest(2,x+4),8)*.5-.2;
+    g.save();g.translate(x,y);g.rotate(tilt);g.fillStyle='#8a6a40';g.fillRect(-28,-6,56,8);
+    person(g,k,0,-2,62,-1,0,0,t,false);g.restore();}
+  /* people walking the path, up and down over the hills */
+  strollers.sort((p,q)=>path(p.x)-path(q.x));
+  for(const p of strollers){
+    const nearCart=Math.abs(p.x-CART)<70;
+    if(p.pause<=0&&nearCart&&dt>0&&Math.random()<dt*.3){p.pause=1;p.pauseT=2.5+Math.random()*4;}
+    if(p.pause>0){p.pauseT-=dt;if(p.pauseT<=0)p.pause=0;}
+    p.sp+=((p.pause>0?0:p.base)-p.sp)*Math.min(1,dt*1.8);
+    p.x=(p.x+p.sp*p.dir*dt+SW)%SW;p.walk+=dt*p.sp*.14;
+    const H=112,moving=p.sp/p.base;
+    for(const off of [0,-SW,SW]){const x=p.x+off;if(x<-200||x>SW+200)continue;const y=path(x)+6;
+      const lean=Math.atan2(path(x+8)-path(x-8),16)*.35;
+      g.save();g.translate(x,y);g.rotate(lean);
+      if(p.dog)dogDraw(g,p.dir*H*.55,0,H*.32,p.dir,p.walk,p.dog);
+      if(p.dog){g.strokeStyle='#d83a3a';g.lineWidth=1.2;g.beginPath();g.moveTo(p.dir*H*.1,-H*.45);g.quadraticCurveTo(p.dir*H*.4,-H*.2,p.dir*H*.72,-H*.2);g.stroke();}
+      for(const m of p.members)person(g,m,m.dx*H,0,H*m.h,p.dir,p.walk,moving,t,p.pause>.5);
+      g.restore();}
+  }
   g.globalCompositeOperation='lighter';
   for(const [x,y,c,r,ph] of bulbs){const tw=.6+.4*Math.sin(t*2.+ph);
     g.globalAlpha=.14*tw;g.fillStyle=c;g.beginPath();g.arc(x,y,r*5,0,7);g.fill();
     g.globalAlpha=.95*tw;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
   g.globalAlpha=1;g.globalCompositeOperation='source-over';
-  /* rain over the whole park */
+  /* rain, and rings on the wet path */
   g.strokeStyle='rgba(200,215,240,.26)';g.lineWidth=1.1;g.beginPath();
   for(const f of flakes){f[1]+=dt*(520+380*f[2]);f[0]-=dt*60;
-    if(f[1]>SH){if(Math.random()<.25){const u=Math.random(),v=Math.random();const [sx,sy]=P(u,v);splashes.push([sx,sy,0,PS(v)]);}f[1]=-20;f[0]=Math.random()*SW;}
+    if(f[1]>SH){if(Math.random()<.3){const sx=Math.random()*SW;splashes.push([sx,path(sx)+(Math.random()-.5)*20,0]);}f[1]=-20;f[0]=Math.random()*SW;}
     const xx=((f[0]%SW)+SW)%SW,len=10+f[2]*16;g.moveTo(xx,f[1]);g.lineTo(xx-len*.12,f[1]+len);}
   g.stroke();
-  g.strokeStyle='rgba(220,210,200,.28)';g.lineWidth=1;
+  g.strokeStyle='rgba(220,210,200,.3)';g.lineWidth=1;
   for(let i=splashes.length-1;i>=0;i--){const s=splashes[i];s[2]+=dt*2.5;if(s[2]>1){splashes.splice(i,1);continue;}
-    g.globalAlpha=1-s[2];g.beginPath();g.ellipse(s[0],s[1],(2+s[2]*10)*s[3],(1+s[2]*3)*s[3],0,0,7);g.stroke();}
+    g.globalAlpha=1-s[2];g.beginPath();g.ellipse(s[0]%SW,s[1],2+s[2]*10,1+s[2]*3,0,0,7);g.stroke();}
   g.globalAlpha=1;
 }
-
-/* ---------- the ceiling's own view (?roofview): Dolores Park and the Mission from above ----------
-   The park lies on one side, its two hills shaded by contour, paths curving with lamps, palms down
-   the Dolores St median, the lit tree and umbrellas; from it the Mission's grid of glowing streets
-   and rooftops runs the length of the ceiling, cars moving down the streets, the J-Church on Church
-   St, downtown's towers glowing at the far end. */
-const ROOFVIEW=new URLSearchParams(location.search).has('roofview');
-const tb=document.createElement('canvas');tb.width=SW;tb.height=SH;const tbx=tb.getContext('2d');
-const PK={x0:70,x1:690,y0:150,y1:874};
-const HILLS=[[260,360,300,200],[470,660,330,210]];
-const hillH=(x,y)=>HILLS.reduce((a,[hx,hy,rx,ry])=>a+Math.exp(-(((x-hx)/rx)**2+((y-hy)/ry)**2)*2),0);
-const STREETS_X=[740,900,1040,1180,1320,1460,1600,1760,1920],STREETS_Y=[100,250,400,550,700,850,980];
-const topCars=Array.from({length:60},(_,i)=>{const vert=i%3===0;return vert?{vert,x:STREETS_X[i%STREETS_X.length],y:Math.random()*SH,v:(i%2?1:-1)*(60+Math.random()*50)}:{vert,y:STREETS_Y[i%STREETS_Y.length]+(i%2?6:-6),x:740+Math.random()*1300,v:(i%2?1:-1)*(60+Math.random()*50)};});
-const parkUmb=Array.from({length:24},()=>({t:Math.random(),p:Math.floor(Math.random()*3),v:(Math.random()<.5?-1:1)*(.02+Math.random()*.025),c:['#b22a2f','#1d3f6e','#2f5a3a','#d49a2a','#e8e4da','#5b2a5e','#e0603a'][Math.floor(Math.random()*7)],r:7+Math.random()*3}));
-const PARK_PATHS=[[[90,200],[300,420],[480,560],[670,820]],[[80,520],[300,480],[520,500],[690,470]],[[100,820],[260,700],[420,330],[640,180]]];
-function pathPt(p,t){const pts=PARK_PATHS[p];const n=pts.length-1,f=Math.min(n-1e-6,Math.max(0,t*n)),i=Math.floor(f),u=f-i;return [lerp(pts[i][0],pts[i+1][0],u),lerp(pts[i][1],pts[i+1][1],u)];}
-let jcar=-.2;
-function paintTopStatic(){
-  const c=tbx;
-  c.fillStyle='#0a0c14';c.fillRect(0,0,SW,SH);
-  /* the city blocks: rooftops of different heights and colours, warm skylights, a few strings of lights */
-  for(let i=0;i<STREETS_X.length-1;i++)for(let j=0;j<STREETS_Y.length-1;j++){
-    const x0=STREETS_X[i]+14,x1=STREETS_X[i+1]-14,y0=STREETS_Y[j]+14,y1=STREETS_Y[j+1]-14;
-    for(let x=x0;x<x1-8;){const w=Math.min(x1-x,22+rnd()*34);for(let y=y0;y<y1-8;){const h=Math.min(y1-y,24+rnd()*40);
-        const sh=14+rnd()*16;c.fillStyle=`rgb(${sh+4},${sh+2},${sh+10})`;c.fillRect(x+1,y+1,w-2,h-2);
-        c.fillStyle='rgba(0,0,0,.35)';c.fillRect(x+w-5,y+1,4,h-2);
-        if(rnd()<.35){c.fillStyle=`rgba(255,${190+rnd()*40|0},120,${.45+rnd()*.35})`;c.fillRect(x+w*.3,y+h*.3,6,5);}
-        if(rnd()<.12)for(let k=0;k<5;k++)bulbs.push([x+2+k*(w-4)/4,y+2,['#ff6b4a','#ffcf73','#7dffa6','#8fb8ff'][k%4],1.4,rnd()*6]);
-        y+=h;}x+=w;}
-  }
-  /* streets: wet asphalt, lamp pools at the corners */
-  c.fillStyle='#14161f';for(const x of STREETS_X)c.fillRect(x-12,0,24,SH);for(const y of STREETS_Y)c.fillRect(740,y-12,SW-740,24);
-  /* Mission Dolores beside the park: white walls and a tiled roof */
-  c.fillStyle='#d8cfbd';c.fillRect(760,170,110,60);c.fillStyle='#8a3a2a';c.fillRect(766,176,98,48);c.fillStyle='#d8cfbd';c.fillRect(840,150,24,24);c.fillRect(766,150,24,24);
-  /* downtown at the far end: tall towers from above, their crowns lit */
-  for(let i=0;i<16;i++){const x=1790+rnd()*230,y=120+rnd()*780,w=40+rnd()*50,h=40+rnd()*60;c.fillStyle='#1c2236';c.fillRect(x,y,w,h);
-    c.strokeStyle='rgba(255,220,160,.5)';c.lineWidth=2;c.strokeRect(x+4,y+4,w-8,h-8);bulbs.push([x+w/2,y+h/2,'#ff4a3a',1.6,rnd()*6]);}
-  {const x=1890,y=470;c.fillStyle='#232a40';c.beginPath();c.arc(x,y,46,0,7);c.fill();glow(c,x,y,90,'255,230,170',.35);c.fillStyle='rgba(255,235,190,.9)';c.beginPath();c.arc(x,y,20,0,7);c.fill();}
-  /* Church St on the near side of the park (the J-Church tracks) and Dolores St with its palm median */
-  c.fillStyle='#14161f';c.fillRect(30,0,30,SH);c.strokeStyle='rgba(150,150,160,.5)';c.lineWidth=1;for(const x of [40,50]){c.beginPath();c.moveTo(x,0);c.lineTo(x,SH);c.stroke();}
-  c.fillStyle='#14161f';c.fillRect(696,0,40,SH);c.fillStyle='#1b2a1e';c.fillRect(712,0,8,SH);
-  /* the park: two hills, shaded so they rise in light and fall into shadow, with contour lines */
-  const img=c.createImageData(PK.x1-PK.x0,PK.y1-PK.y0);
-  for(let y=PK.y0;y<PK.y1;y++)for(let x=PK.x0;x<PK.x1;x++){const h=hillH(x,y),hx=hillH(x+3,y)-hillH(x-3,y),hy=hillH(x,y+3)-hillH(x,y-3);
-    const lit=Math.max(0,Math.min(1,.55-hx*2.2-hy*2.6));const k=((y-PK.y0)*(PK.x1-PK.x0)+(x-PK.x0))*4;
-    const contour=Math.abs(((h*8)%1)-.5)<.03?1:0;
-    img.data[k]=8+lit*26+contour*18;img.data[k+1]=20+lit*52+h*8+contour*22;img.data[k+2]=14+lit*26+contour*14;img.data[k+3]=255;}
-  c.putImageData(img,PK.x0,PK.y0);
-  /* tennis courts and the playground at the top of the park */
-  for(const x of [100,190]){c.fillStyle='#2a4a6e';c.fillRect(x,170,74,110);c.strokeStyle='rgba(240,240,240,.45)';c.lineWidth=1.5;c.strokeRect(x+4,174,66,102);c.beginPath();c.moveTo(x+4,225);c.lineTo(x+70,225);c.stroke();}
-  for(let k=0;k<16;k++){c.fillStyle=['#d83a3a','#e8c070','#3a8ad8','#2f9a5a'][k%4];c.fillRect(520+rnd()*140,170+rnd()*90,10,10);}
-  /* the paths, pale and wet, with lamps pooling warm light */
-  c.strokeStyle='rgba(120,120,135,.6)';c.lineWidth=10;c.lineCap='round';c.lineJoin='round';
-  for(const pts of PARK_PATHS){c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();}
-  for(const pts of PARK_PATHS)for(let k=0;k<=8;k++){const t=k/8;const n=pts.length-1,f=Math.min(n-1e-6,t*n),i=Math.floor(f),u=f-i;const x=lerp(pts[i][0],pts[i+1][0],u),y=lerp(pts[i][1],pts[i+1][1],u);
-    c.save();c.globalCompositeOperation='lighter';glow(c,x+10,y-10,46,'255,190,90',.3);c.restore();bulbs.push([x+10,y-10,'#ffd27a',3,rnd()*6]);}
-  /* the lit tree in the middle of the park, from above: a star of branches and lights */
-  {const x=380,y=520;c.fillStyle='#0b2a1a';c.beginPath();for(let k=0;k<16;k++){const a=k/16*6.283,r=k%2?26:44;c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);}c.closePath();c.fill();
-   for(let i=0;i<60;i++){const a=rnd()*6.283,r=rnd()*40;bulbs.push([x+Math.cos(a)*r,y+Math.sin(a)*r,WARM[Math.floor(rnd()*(rnd()<.7?3:6))],1.8,rnd()*6]);}
-   bulbs.push([x,y,'#fff4c2',8,0]);}
-  /* palms down the Dolores St median, wrapped in lights, fronds from above */
-  for(let y=40;y<SH;y+=74){c.fillStyle='#0d1f16';for(let f=0;f<9;f++){const a=f/9*6.283;c.save();c.translate(716,y);c.rotate(a);c.beginPath();c.ellipse(16,0,18,5,0,0,7);c.fill();c.restore();}
-    for(let k=0;k<6;k++){const a=k/6*6.283;bulbs.push([716+Math.cos(a)*10,y+Math.sin(a)*10,k%2?'#ffcf73':'#ff6b4a',1.6,rnd()*6]);}}
-  /* lamp pools at the street corners */
-  c.save();c.globalCompositeOperation='lighter';for(const x of STREETS_X)for(const y of STREETS_Y)glow(c,x,y,40,'255,190,90',.25);c.restore();
-}
-function paintTopFrame(t,dt){
-  const c=g;c.drawImage(tb,0,0);
-  /* the J-Church gliding down Church St */
-  jcar+=dt*.06;if(jcar>1.3)jcar=-.3;{const y=jcar*SH;c.fillStyle='#e6e2d8';c.fillRect(32,y,26,120);c.fillStyle='#b8312a';c.fillRect(32,y+50,26,6);
-    c.globalCompositeOperation='lighter';glow(c,45,y+60,60,'255,210,150',.25);glow(c,45,y+122,20,'255,245,220',.6);c.globalCompositeOperation='source-over';}
-  /* cars down the streets: a body, headlight beams ahead, tail lights behind */
-  for(const car of topCars){if(car.vert){car.y+=car.v*dt;if(car.y<-40)car.y+=SH+80;if(car.y>SH+40)car.y-=SH+80;}else{car.x+=car.v*dt;if(car.x<720)car.x+=1340;if(car.x>2060)car.x-=1340;}
-    const d=Math.sign(car.v);c.fillStyle='#2a2d36';if(car.vert)c.fillRect(car.x-5,car.y-10,10,20);else c.fillRect(car.x-10,car.y-5,20,10);}
-  c.globalCompositeOperation='lighter';
-  for(const car of topCars){const d=Math.sign(car.v);
-    if(car.vert){glow(c,car.x,car.y+d*22,16,'255,245,215',.45);glow(c,car.x,car.y-d*10,6,'255,40,30',.8);}
-    else{glow(c,car.x+d*22,car.y,16,'255,245,215',.45);glow(c,car.x-d*10,car.y,6,'255,40,30',.8);}}
-  for(const [x,y,col,r,ph] of bulbs){const tw=.6+.4*Math.sin(t*2.+ph);c.globalAlpha=.14*tw;c.fillStyle=col;c.beginPath();c.arc(x,y,r*4,0,7);c.fill();c.globalAlpha=.95*tw;c.beginPath();c.arc(x,y,r,0,7);c.fill();}
-  c.globalAlpha=1;c.globalCompositeOperation='source-over';
-  /* umbrellas moving along the park paths, seen from above */
-  for(const u of parkUmb){u.t+=u.v*dt;if(u.t>1)u.t-=1;if(u.t<0)u.t+=1;const [x,y]=pathPt(u.p,u.t);
-    c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.arc(x+2,y+3,u.r,0,7);c.fill();c.fillStyle=u.c;c.beginPath();c.arc(x,y,u.r,0,7);c.fill();
-    c.fillStyle='rgba(255,220,170,.3)';c.beginPath();c.arc(x-u.r*.3,y-u.r*.3,u.r*.4,0,7);c.fill();}
-}
-
-if(ROOFVIEW)paintTopStatic();else paintStatic();
-function paintFrame(t,dt){if(ROOFVIEW)paintTopFrame(t,dt);else paintStreetFrame(t,dt);}
 
 /* the People slider has no crowd to change here */
 let groups=[];function setCount(n){}
@@ -547,8 +474,7 @@ const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-const U={};for(const n of ['R','T','TF','H','F','S','DEN','RV'])U[n]=gl.getUniformLocation(pr,n);
-gl.uniform1f(U.RV,new URLSearchParams(location.search).has('roofview')?1:0);
+const U={};for(const n of ['R','T','TF','H','F','S','DEN'])U[n]=gl.getUniformLocation(pr,n);
 gl.uniform1i(U.S,0);
 
 function resize(){const dpr=Math.min(devicePixelRatio||1,2);const size=Math.min(innerWidth,innerHeight);cv.style.width=cv.style.height=size+'px';cv.width=cv.height=Math.floor(size*dpr);gl.viewport(0,0,cv.width,cv.height);}
