@@ -758,6 +758,10 @@ if(canvas){
     const l=(i.closest('label')?.textContent||i.previousElementSibling?.textContent||i.getAttribute('aria-label')||'');
     if(re.test(l)&&!(not&&not.test(l)))return i;}return null;}
   const fallEl=sliderFor(/fall|speed/i,/train|wind|skat/i),dropEl=sliderFor(/drop/i);
+  // ?fallscale=0.45: the ceiling's own copy of the scene, with the rain set slower once at load
+  // (a big screen overhead needs a calmer pace). Set once, never while running, so drops never jump.
+  {const fs=+new URLSearchParams(location.search).get('fallscale');
+    if(fs>0&&fs<4&&fallEl){fallEl.value=String(+fallEl.value*fs);fallEl.dispatchEvent(new Event('input',{bubbles:true}));}}
   let saved=null,base=null;
   function setSlider(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}
   // Frost: branching crystals grown from the rim toward the centre.

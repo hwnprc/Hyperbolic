@@ -48,6 +48,9 @@ function pickRandomStartIndex() {
   return next;
 }
 
+// The ceiling's rain falls at this fraction of the circles' speed (?roofspeed=0.2..1).
+const ROOF_FALL = Math.min(1, Math.max(.2, Number(new URLSearchParams(location.search).get('roofspeed')) || .45));
+
 export const sceneDuration = readSceneDuration();
 
 export function createWindowSequence(onError, onLocalStroke = () => {}, { standalone = false } = {}) {
@@ -130,8 +133,8 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
           startIndex = data.startIndex;
           sessionStart = data.sessionStart;
           if (changed && fallbackRendering) {
-            current?.iframe.remove();
-            incoming?.iframe.remove();
+            removeEntry(current);
+            removeEntry(incoming);
             current = incoming = null;
           }
         }
@@ -145,6 +148,11 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       data.image?.close?.();
       data.clean?.close?.();
     };
+  }
+
+  function removeEntry(entry) {
+    entry?.iframe.remove();
+    entry?.roof?.iframe.remove();
   }
 
   function loadScene(step) {
@@ -165,6 +173,21 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     };
     iframe.src = '/variants/' + windowScenes[index][0] + '.html?screen=plaza&embedded';
     document.body.append(iframe);
+    if (roofWanted) {
+      // The ceiling renders its own copy of the same scene with the rain at a calmer pace:
+      // the circles' speed reads as too fast on a 3840-pixel surface overhead.
+      const roofFrame = document.createElement('iframe');
+      roofFrame.className = 'variant-source variant-roof';
+      roofFrame.title = windowScenes[index][1] + ' roof render source';
+      roofFrame.tabIndex = -1;
+      roofFrame.setAttribute('aria-hidden', 'true');
+      entry.roof = { iframe: roofFrame, ready: false };
+      roofFrame.onload = () => {
+        entry.roof.ready = Boolean(roofFrame.contentWindow.stepVariant && roofFrame.contentDocument.querySelector('#c'));
+      };
+      roofFrame.src = '/variants/' + windowScenes[index][0] + '.html?screen=plaza&embedded&fallscale=' + ROOF_FALL;
+      document.body.append(roofFrame);
+    }
     return entry;
   }
 
@@ -183,14 +206,21 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     const glass = win.variantGlass;
     if (glass?.behind?.width) context.drawImage(glass.behind, 0, 0, SIZE, SIZE);
     if (roofWanted) {
+      let src = canvas, srcGlass = glass;
+      if (entry.roof?.ready) {
+        const rw = entry.roof.iframe.contentWindow;
+        rw.stepVariant();
+        src = entry.roof.iframe.contentDocument.querySelector('#c');
+        srcGlass = rw.variantGlass;
+      }
       cleanContext.save();
       cleanContext.globalAlpha = opacity;
       cleanContext.translate(SIZE / 2, SIZE / 2);
       cleanContext.scale(scale, scale);
       cleanContext.translate(-SIZE / 2, -SIZE / 2);
-      cleanContext.drawImage(canvas, 0, 0, SIZE, SIZE);
-      if (glass?.behind?.width) cleanContext.drawImage(glass.behind, 0, 0, SIZE, SIZE);
-      if (glass?.overlay?.width) cleanContext.drawImage(glass.overlay, 0, 0, SIZE, SIZE);
+      cleanContext.drawImage(src, 0, 0, SIZE, SIZE);
+      if (srcGlass?.behind?.width) cleanContext.drawImage(srcGlass.behind, 0, 0, SIZE, SIZE);
+      if (srcGlass?.overlay?.width) cleanContext.drawImage(srcGlass.overlay, 0, 0, SIZE, SIZE);
       cleanContext.restore();
     }
     if (glass && !glass.fog.classList.contains('off')) {
@@ -217,7 +247,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     const nextStep = current.step === step ? step + 1 : step;
     if (current.step !== step || elapsed > sceneDuration - Math.min(PRELOAD_DURATION_MS, sceneDuration * 0.45)) {
       if (incoming?.step !== nextStep) {
-        incoming?.iframe.remove();
+        removeEntry(incoming);
         incoming = loadScene(nextStep);
       }
     }
@@ -234,7 +264,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         drawScene(current, 1 - blend * 0.85, reducedMotion.matches ? 1 : 1 + .42 * blend);
         drawScene(incoming, blend, reducedMotion.matches ? 1 : .74 + .26 * blend);
         if (progress >= 1) {
-          current.iframe.remove();
+          removeEntry(current);
           current = incoming;
           incoming = null;
         }
@@ -293,8 +323,8 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     fallbackRendering = false;
     cancelAnimationFrame(rafId);
     rafId = 0;
-    current?.iframe.remove();
-    incoming?.iframe.remove();
+    removeEntry(current);
+    removeEntry(incoming);
     current = incoming = null;
   }
 
@@ -476,6 +506,8 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       const targetScreen = stroke.screen === 'roof' ? 'roof' : 'plaza';
       for (const entry of [current, incoming]) {
         entry?.iframe.contentWindow.wipeVariant?.({ ...stroke, type: 'wipe', screen: targetScreen });
+        // The roof copy hears every wipe too, so its snow story keeps time with the circles.
+        entry?.roof?.iframe.contentWindow?.wipeVariant?.({ ...stroke, type: 'wipe', screen: targetScreen });
       }
       if (streamActive) streamDirty = true;
     },

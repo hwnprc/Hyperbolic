@@ -99,6 +99,8 @@ button { cursor: pointer; }
   position: fixed; left: 0; top: 0; width: 1920px; height: 1920px;
   opacity: 0; pointer-events: none; border: 0; z-index: -1;
 }
+/* The roof's slower copy renders smaller: the band model magnifies little of it. */
+.variant-roof { width: 1280px; height: 1280px; }
 .feed[data-shape="circle"]::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse closest-side, transparent 99.4%, var(--ink) 100.1%);
