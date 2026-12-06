@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyperbolic · Texture &amp; Shader Comparison (Alt A · SF Gouache)</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0c1721;
+    --card: #12212e;
+    --border: rgba(255, 240, 215, 0.12);
+    --text: #f3ece1;
+    --muted: rgba(243, 236, 225, 0.64);
+    --gold: #f0c97a;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(circle at 20% 0%, #193142 0%, #0b151f 55%, #070d14 100%);
+    color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "DM Sans", system-ui, sans-serif;
+    padding: 22px 26px 36px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 4px;
+  }
+  h1 { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  button {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.12); }
+  button.active {
+    background: var(--gold);
+    color: #161410;
+    border-color: var(--gold);
+    font-weight: 600;
+  }
+  .divider { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .card-title { font-size: 15px; font-weight: 600; }
+  .badge {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .badge.new {
+    border-color: rgba(240, 201, 122, 0.48);
+    color: var(--gold);
+    background: rgba(240, 201, 122, 0.11);
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3840 / 1560;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #000;
+  }
+  body.circle-mode .stage {
+    aspect-ratio: 1 / 1;
+    max-width: 520px;
+    margin: 0 auto;
+    border-radius: 50%;
+  }
+  .stage iframe, .stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+  .sliders {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .sliders label { display: flex; align-items: center; gap: 7px; }
+  .sliders input[type=range] { width: 92px; accent-color: var(--gold); }
+  .notes { margin-top: 10px; color: var(--muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="eyebrow">EXISTING SCENES · TEXTURE &amp; SHADER ENHANCEMENT ONLY (ALT A · COLORFUL &amp; SHINY GOUACHE)</div>
+    <h1>Texture &amp; Shader Comparison</h1>
+    <div class="sub">Same live scenes on both sides — right side applies the unified SF Gouache texture, brush relief, and shiny evening halation shader.</div>
+  </div>
+  <div class="controls">
+    <div id="scene-btns" class="controls"></div>
+    <span class="divider"></span>
+    <button id="mode-roof" class="active">Roof (2.46:1)</button>
+    <button id="mode-circle">Circle (1:1)</button>
+  </div>
+</header>
+
+<main class="grid">
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title" id="cur-title">Current Live Scene</div>
+      <span class="badge">CURRENT</span>
+    </div>
+    <div class="stage">
+      <iframe id="cur-frame" title="Current live scene"></iframe>
+    </div>
+    <p class="notes">Original untouched scene rendered live from <code>/?screen=roof|plaza</code>.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title" id="new-title">Enhanced Texture &amp; Shader</div>
+      <span class="badge new">ALT A · SHADER ONLY</span>
+    </div>
+    <div class="stage">
+      <canvas id="gl-canvas"></canvas>
+    </div>
+    <div class="sliders">
+      <label>Gouache Grain <input id="s-grain" type="range" min="0" max="1" step="0.02" value="0.62"></label>
+      <label>Brush Texture <input id="s-brush" type="range" min="0" max="1" step="0.02" value="0.58"></label>
+      <label>Shiny Bloom <input id="s-bloom" type="range" min="0" max="1.6" step="0.04" value="0.88"></label>
+      <label>Vibrance <input id="s-vib" type="range" min="0.8" max="1.6" step="0.02" value="1.22"></label>
+      <label>Warm Glow <input id="s-warm" type="range" min="0" max="1" step="0.02" value="0.52"></label>
+    </div>
+  </section>
+</main>
+
+<script>
+const SCENES = [
+  { id: '01', variant: '11-golden-gate', label: '01 · Golden Gate' },
+  { id: '02', variant: '12-dolores-park', label: '02 · Dolores Park' },
+  { id: '03', variant: '03-snowfall', label: '03 · Snowfall' },
+  { id: '06', variant: '06-embarcadero', label: '06 · Embarcadero' },
+  { id: '07', variant: '07-chinatown', label: '07 · Chinatown' },
+  { id: '10', variant: '10-train-window', label: '10 · BART Station' }
+];
+
+const params = new URLSearchParams(location.search);
+let currentIdx = Math.max(0, SCENES.findIndex(s => s.id === params.get('scene')));
+let isCircle = params.get('mode') === 'circle';
+
+const btnWrap = document.getElementById('scene-btns');
+const curFrame = document.getElementById('cur-frame');
+const curTitle = document.getElementById('cur-title');
+const newTitle = document.getElementById('new-title');
+const btnRoof = document.getElementById('mode-roof');
+const btnCircle = document.getElementById('mode-circle');
+const glCanvas = document.getElementById('gl-canvas');
+
+const sGrain = document.getElementById('s-grain');
+const sBrush = document.getElementById('s-brush');
+const sBloom = document.getElementById('s-bloom');
+const sVib = document.getElementById('s-vib');
+const sWarm = document.getElementById('s-warm');
+
+/* ---------- Real-time WebGL Texture & Shader Enhancement Pass (operates directly on the live scene canvas) ---------- */
+const gl = glCanvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true });
+const VS = `attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p,0.,1.); }`;
+const FS = `
+precision highp float;
+varying vec2 uv;
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform float uTime, uGrain, uBrush, uBloom, uVib, uWarm, uCircle;
+
+float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hs(i), hs(i + vec2(1., 0.)), f.x),
+    mix(hs(i + vec2(0., 1.)), hs(i + vec2(1., 1.)), f.x),
+    f.y
+  );
+}
+float fbm(vec2 p){
+  return vn(p)*0.52 + vn(p*2.13 + 7.3)*0.30 + vn(p*4.41 + 19.1)*0.18;
+}
+
+/* Soft painterly Kuwahara-inspired directional brush smoothing + pigment edge definition */
+vec3 painterlySample(vec2 u, vec2 px, float amt){
+  vec2 asp = vec2(uRes.x / max(uRes.y, 1.0), 1.0);
+  /* Organic hand-painted brush stroke UV micro-displacement */
+  vec2 disp = (vec2(fbm(u * asp * 42.0), fbm(u * asp * 42.0 + 31.7)) - 0.5) * px * (3.2 * amt);
+  vec2 u0 = clamp(u + disp, 0.002, 0.998);
+  vec3 c0 = texture2D(uTex, u0).rgb;
+
+  /* Directional painterly dab blend + crisp gouache edge micro-contrast */
+  vec3 acc = c0 * 0.44;
+  float w = 0.44;
+  for(int i = 0; i < 6; i++){
+    float a = float(i) * 1.0472 + vn(u * asp * 14.0) * 1.2;
+    vec2 o = vec2(cos(a), sin(a)) * px * (2.2 * amt);
+    vec3 s = texture2D(uTex, clamp(u0 + o, 0.002, 0.998)).rgb;
+    float sim = exp(-length(s - c0) * 4.5); /* edge-preserving painterly merge */
+    acc += s * (0.14 * sim);
+    w += 0.14 * sim;
+  }
+  vec3 soft = acc / w;
+  /* Subtle crisp pigment-edge relief */
+  vec3 hi = c0 - texture2D(uTex, clamp(u0 + px * 2.0, 0.002, 0.998)).rgb;
+  return mix(c0, soft + hi * 0.22, amt);
+}
+
+/* Multi-ring colorful & shiny evening halation bloom */
+vec3 shinyBloom(vec2 u, vec2 px){
+  vec3 sum = vec3(0.0);
+  float wt = 0.0;
+  for(int r = 1; r <= 3; r++){
+    float rad = r == 1 ? 5.0 : (r == 2 ? 12.0 : 24.0);
+    float rw = r == 1 ? 1.0 : (r == 2 ? 0.72 : 0.45);
+    for(int i = 0; i < 8; i++){
+      float a = float(i) * 0.785398 + float(r) * 0.35;
+      vec3 s = texture2D(uTex, clamp(u + vec2(cos(a), sin(a)) * rad * px, 0.002, 0.998)).rgb;
+      float lum = dot(s, vec3(0.299, 0.587, 0.114));
+      /* Preserve colorful hues in the glow (gold, crimson, teal, cyan) */
+      sum += max(s - 0.34, 0.0) * smoothstep(0.28, 0.88, lum) * rw;
+      wt += rw;
+    }
+  }
+  return sum / max(wt, 1.0);
+}
+
+void main(){
+  vec2 px = 1.0 / max(uRes, vec2(1.0));
+  vec2 asp = vec2(uRes.x / max(uRes.y, 1.0), 1.0);
+  if(uCircle > 0.5 && length((uv - 0.5) * 2.0) > 1.0){
+    gl_FragColor = vec4(0., 0., 0., 1.);
+    return;
+  }
+
+  vec3 col = painterlySample(uv, px, uBrush);
+
+  /* Colorful & shiny evening halation bloom (keeps reds, golds, teals sparkling) */
+  vec3 bl = shinyBloom(uv, px);
+  vec3 warmTint = mix(vec3(1.0), vec3(1.22, 0.94, 0.68), uWarm);
+  col += bl * warmTint * (uBloom * 1.15);
+
+  /* Sparkling specular lift on bright wet highlights */
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  float sparkle = pow(smoothstep(0.55, 0.98, lum), 2.2);
+  col += vec3(1.0, 0.93, 0.76) * sparkle * 0.16 * uBloom;
+
+  /* Unified SF Gouache Evening Color Harmony:
+     rich marine-layer teal-indigo shadows (never muddy black) + colorful vibrant midtones + honey-gold highlights */
+  col = mix(vec3(lum), col, uVib);
+  vec3 coolShadow = col * vec3(0.88, 0.98, 1.14) + vec3(0.010, 0.022, 0.044);
+  vec3 warmMid = col * mix(vec3(1.0), vec3(1.10, 1.01, 0.86), uWarm);
+  col = mix(coolShadow, warmMid, smoothstep(0.04, 0.50, lum));
+
+  /* Tactile cold-press watercolor paper tooth + gouache pigment wash */
+  vec2 fc = gl_FragCoord.xy / min(uRes.x, uRes.y);
+  float tooth = vn(fc * 480.0) * 0.48 + vn(fc * 190.0) * 0.34 + vn(fc * 42.0) * 0.18;
+  float wash = fbm(fc * 7.5 + 4.1) - 0.5;
+  /* Paper fibers show most subtly in midtones & lit areas */
+  col *= mix(1.0, 0.87 + 0.24 * tooth + wash * 0.08, uGrain);
+
+  /* Gentle warm center evening glow so the scene feels inviting & luminous */
+  col += vec3(0.09, 0.055, 0.022) * exp(-dot(uv - 0.5, uv - 0.5) * 2.8) * uWarm;
+
+  /* Clean luminous filmic curve */
+  col = max(col, 0.0);
+  col = (col * (2.38 * col + 0.05)) / (col * (2.22 * col + 0.54) + 0.12);
+  col = pow(col, vec3(0.95));
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
+function compile(type, src){
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(sh));
+  return sh;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+const locP = gl.getAttribLocation(prog, 'p');
+gl.enableVertexAttribArray(locP);
+gl.vertexAttribPointer(locP, 2, gl.FLOAT, false, 0, 0);
+
+const tex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+const uLoc = (n) => gl.getUniformLocation(prog, n);
+const U = {
+  res: uLoc('uRes'), time: uLoc('uTime'), grain: uLoc('uGrain'),
+  brush: uLoc('uBrush'), bloom: uLoc('uBloom'), vib: uLoc('uVib'),
+  warm: uLoc('uWarm'), circle: uLoc('uCircle')
+};
+
+const buttons = SCENES.map((s, idx) => {
+  const b = document.createElement('button');
+  b.textContent = s.label;
+  b.addEventListener('click', () => selectScene(idx));
+  btnWrap.append(b);
+  return b;
+});
+
+function syncSize(){
+  const r = glCanvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  glCanvas.width = Math.max(2, Math.round(r.width * dpr));
+  glCanvas.height = Math.max(2, Math.round(r.height * dpr));
+  gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+}
+
+function syncMode(){
+  document.body.classList.toggle('circle-mode', isCircle);
+  btnRoof.classList.toggle('active', !isCircle);
+  btnCircle.classList.toggle('active', isCircle);
+  const s = SCENES[currentIdx];
+  curFrame.src = isCircle
+    ? `/?screen=plaza&scene=${encodeURIComponent(s.variant)}`
+    : `/?screen=roof&scene=${encodeURIComponent(s.variant)}`;
+  const nextUrl = `?scene=${s.id}&mode=${isCircle ? 'circle' : 'roof'}`;
+  history.replaceState(null, '', location.pathname + nextUrl);
+  setTimeout(syncSize, 20);
+}
+
+function selectScene(idx){
+  currentIdx = idx;
+  buttons.forEach((b, i) => b.classList.toggle('active', i === idx));
+  const s = SCENES[idx];
+  curTitle.textContent = `${s.label} — Current`;
+  newTitle.textContent = `${s.label} — Enhanced Texture & Shader`;
+  syncMode();
+}
+
+btnRoof.addEventListener('click', () => { isCircle = false; syncMode(); });
+btnCircle.addEventListener('click', () => { isCircle = true; syncMode(); });
+window.addEventListener('resize', syncSize);
+selectScene(currentIdx);
+
+function findLiveCanvas(){
+  try {
+    const doc = curFrame.contentDocument;
+    if(!doc) return null;
+    return doc.querySelector(isCircle ? 'canvas.window-film' : 'canvas.roof-film') || doc.querySelector('canvas');
+  } catch { return null; }
+}
+
+function loop(ts){
+  requestAnimationFrame(loop);
+  const src = findLiveCanvas();
+  if(!src || !src.width || !src.height) return;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.uniform2f(U.res, glCanvas.width, glCanvas.height);
+  gl.uniform1f(U.time, ts / 1000);
+  gl.uniform1f(U.grain, +sGrain.value);
+  gl.uniform1f(U.brush, +sBrush.value);
+  gl.uniform1f(U.bloom, +sBloom.value);
+  gl.uniform1f(U.vib, +sVib.value);
+  gl.uniform1f(U.warm, +sWarm.value);
+  gl.uniform1f(U.circle, isCircle ? 1 : 0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
