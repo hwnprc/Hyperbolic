@@ -146,17 +146,22 @@ vec3 shadeDrop(vec3 col,vec4 d,vec2 p,float r,float edge,float blur){
 uniform float RV;
 float sinh_(float x){return .5*(exp(x)-exp(-x));}
 float hp(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-/* One umbrella seen from above: 8 panels, a darker seam between them, a bright tip. */
-vec3 umbrella(vec3 c,vec2 d,float r,vec3 col,float spin){
+/* One umbrella seen from above, in the flat illustrated finish of Snowfall and Powell Street:
+   two soft tones (lit side warm from the shop light), faint seams, a coat's shoulder peeking out. */
+vec3 umbrella(vec3 c,vec2 d,float r,vec3 col,vec3 coat,float spin){
   float L=length(d)/r;
-  if(L>1.25)return c;
-  if(L>1.){return c*(1.-.35*smoothstep(1.25,1.,L));}       /* soft shadow on the wet stone */
+  vec2 sh=d-vec2(.18,.24)*r;                                 /* the coat's shoulder, under one edge */
+  float Ls=length(sh*vec2(1.,1.4))/(r*.55);
+  if(L>1.35&&Ls>1.)return c;
+  if(L>1.){c=c*(1.-.4*smoothstep(1.35,1.,L));
+    if(Ls<1.)c=mix(c,coat*(.8+.2*(1.-Ls)),smoothstep(1.,.85,Ls));
+    return c;}
   float a=atan(d.y,d.x)+spin;
-  float panel=abs(fract(a/6.2831853*8.)-.5)*2.;            /* 0 on a seam, 1 mid-panel */
-  vec3 u=col*(.62+.38*smoothstep(0.,.6,panel))*(1.-.25*L);
-  u+=vec3(1.,.95,.85)*.35*pow(max(0.,1.-length(d/r-vec2(-.3,-.3))*1.6),3.);
-  u=mix(u,vec3(.95,.92,.85),smoothstep(.1,.0,L));           /* the tip */
-  return mix(c,u,smoothstep(1.,.93,L));
+  float seam=smoothstep(.06,.0,abs(fract(a/6.2831853*6.)-.5)*2.-.94)*.18;
+  vec3 u=col*(.78+.22*smoothstep(.9,-.6,d.x/r+d.y/r));      /* warm-lit side vs shadow side */
+  u+=vec3(1.,.7,.35)*.10*smoothstep(.2,-.8,d.y/r);
+  u*=1.-seam;
+  return mix(c,u,smoothstep(1.,.95,L));
 }
 vec3 plan(vec2 q){
   /* band coordinates -> hyperbolic: d = distance from the track's centre line,
@@ -174,22 +179,26 @@ vec3 plan(vec2 q){
     float y=X+T*V*.9;float m=mod(y,1.72);
     if(m<1.64&&ad<.24){
       float e=(.24-ad)/.24,edge=min(m,1.64-m);
-      vec3 roof=mix(vec3(.14,.15,.17),vec3(.32,.33,.36),smoothstep(0.,.6,e));
+      /* the cable-car red and cream of Powell Street */
+      vec3 roof=mix(vec3(.36,.08,.08),vec3(.58,.15,.13),smoothstep(0.,.6,e));
+      roof=mix(roof,vec3(.86,.78,.6),smoothstep(.16,.12,e)*smoothstep(.04,.08,e));
       roof*=.88+.12*step(.5,fract(m*9.));
       roof=mix(roof,vec3(.07),step(abs(mod(m,.55)-.27),.035)*step(.8,e));
       roof+=vec3(1.,.72,.38)*exp(-(.24-ad)*55.)*.8;
       c=mix(c,roof,smoothstep(0.,.012,edge));
     }
-  }else if(ad<.34){c=vec3(.85,.66,.12)*(.75+.25*step(.5,fract(X*14.)));}   /* the yellow edge */
+  }else if(ad<.34){c=vec3(.78,.6,.16)*(.8+.2*step(.5,fract(X*14.)));}   /* the yellow edge */
   else if(ad<1.25){                            /* the platform: wet stone, lamp pools, umbrellas */
-    c=vec3(.07,.075,.095);
-    float lx=mod(X+.7,1.4)-.7;c+=vec3(1.,.7,.38)*.22*exp(-(lx*lx*3.+pow(ad-.8,2.)*6.));
-    c+=vec3(.08,.09,.12)*hp(floor(vec2(X*22.,ad*22.)))*.35;
+    c=vec3(.09,.085,.10);
+    float lx=mod(X+.7,1.4)-.7;c+=vec3(1.,.66,.32)*.30*exp(-(lx*lx*2.2+pow(ad-.8,2.)*5.));
+    c+=vec3(1.,.6,.28)*.16*exp(-pow((ad-1.2)*5.,2.))*(.6+.4*sin(X*9.+hp(vec2(floor(X*3.),sd))*6.));   /* shop glow on the wet stone */
+    c+=vec3(.05)*hp(floor(vec2(X*30.,ad*30.)))*.3;
     /* a Christmas tree on each platform, seen from above */
     vec2 tc=vec2(sd>0.?1.3:-1.1,.82);float cht=.5*(exp(tc.y)+exp(-tc.y));vec2 td=vec2(w.x*cht-tc.x,ad-tc.y);float tl=length(td);
-    if(tl<.2){float a=atan(td.y,td.x);vec3 tr=vec3(.05,.28,.12)*(.7+.3*abs(fract(a*1.6)-.5)*2.);
-      tr+=vec3(1.,.8,.4)*step(.93,hp(floor(td*60.)))*1.2;tr=mix(tr,vec3(1.,.9,.5),smoothstep(.03,.0,tl));
-      c=mix(c,tr,smoothstep(.2,.18,tl));}
+    if(tl<.22){float a=atan(td.y,td.x);float tier=floor(tl/.055);
+      vec3 tr=mix(vec3(.10,.30,.16),vec3(.06,.20,.11),tier/4.)*(.8+.2*abs(fract(a*2.55)-.5)*2.);
+      tr+=vec3(1.,.82,.45)*step(.9,hp(floor(td*55.)))*1.1;tr=mix(tr,vec3(1.,.86,.4),smoothstep(.035,.0,tl));
+      c=mix(c,tr,smoothstep(.22,.2,tl));}
     else c*=1.-.3*smoothstep(.26,.2,tl);
     /* umbrellas drifting both ways along the platform */
     for(int k=0;k<2;k++){
@@ -206,8 +215,10 @@ vec3 plan(vec2 q){
         vec2 off=(vec2(hp(key+1.3),hp(key+2.7))-.5)*.2;
         float r=(.28+.1*hp(key+4.1));
         float pick=hp(key+6.9);
-        vec3 col=pick<.2?vec3(.75,.12,.12):pick<.35?vec3(.95,.75,.2):pick<.5?vec3(.15,.4,.75):pick<.62?vec3(.12,.45,.25):pick<.75?vec3(.85,.85,.82):pick<.87?vec3(.5,.2,.55):vec3(.12,.12,.14);
-        c=umbrella(c,f-off,r*.78,col,hp(key+8.)*6.);
+        vec3 col=pick<.18?vec3(.70,.16,.18):pick<.30?vec3(.83,.60,.16):pick<.42?vec3(.11,.25,.43):pick<.56?vec3(.91,.89,.85):pick<.66?vec3(.18,.35,.23):pick<.76?vec3(.36,.16,.37):pick<.86?vec3(.88,.38,.23):vec3(.07,.07,.09);
+        float cp=hp(key+9.3);
+        vec3 coat=cp<.25?vec3(.17,.18,.23):cp<.45?vec3(.29,.16,.13):cp<.6?vec3(.12,.2,.16):cp<.75?vec3(.42,.12,.14):vec3(.42,.32,.2);
+        c=umbrella(c,f-off,r*.78,col,coat,hp(key+8.)*6.);
       }
     }
   }else if(ad<1.5){                             /* shopfronts glowing onto the street */
@@ -219,7 +230,12 @@ vec3 plan(vec2 q){
     c=vec3(.06,.06,.08)+vec3(.03)*hp(id);
     if(hp(id+.5)<.45&&abs(f.x-.5)<.18&&abs(f.y-.5)<.12)c+=vec3(1.,.72,.4)*.55;
   }
-  c=mix(c,vec3(.08,.06,.07),smoothstep(1.6,2.6,ad));   /* rain haze toward infinity */
+  /* strings of warm bulbs across the line, every so often (as over Powell Street) */
+  if(ad<1.3){float sx=mod(X+.35,2.1)-1.05;float sag=sx-.06*ad*ad*sd;
+    float wire=exp(-pow(sag/.006,2.))*.5;c=mix(c,vec3(.05),wire*.6);
+    float bulb=exp(-(pow(sag/.018,2.)+pow((fract(ad*6.)-.5)/.09,2.)));
+    c+=vec3(1.,.78,.42)*bulb*1.3+vec3(1.,.6,.3)*exp(-pow(sag/.08,2.))*.06;}
+  c=mix(c,vec3(.06,.05,.06),smoothstep(1.6,2.6,ad));   /* rain haze toward infinity */
   return c;
 }
 void main(){
