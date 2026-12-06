@@ -146,22 +146,36 @@ vec3 shadeDrop(vec3 col,vec4 d,vec2 p,float r,float edge,float blur){
 uniform float RV;
 float sinh_(float x){return .5*(exp(x)-exp(-x));}
 float hp(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-/* One umbrella seen from above, in the flat illustrated finish of Snowfall and Powell Street:
-   two soft tones (lit side warm from the shop light), faint seams, a coat's shoulder peeking out. */
-vec3 umbrella(vec3 c,vec2 d,float r,vec3 col,vec3 coat,float spin){
-  float L=length(d)/r;
-  vec2 sh=d-vec2(.18,.24)*r;                                 /* the coat's shoulder, under one edge */
-  float Ls=length(sh*vec2(1.,1.4))/(r*.55);
-  if(L>1.35&&Ls>1.)return c;
-  if(L>1.){c=c*(1.-.4*smoothstep(1.35,1.,L));
-    if(Ls<1.)c=mix(c,coat*(.8+.2*(1.-Ls)),smoothstep(1.,.85,Ls));
-    return c;}
+/* One person with an umbrella, seen from above, in the flat illustrated finish of Snowfall and
+   Powell Street. o = how open the umbrella is (1 open, 0 closed): it folds in with a scalloped
+   edge, and when it is closed you see the person from above (hair, shoulders) with the furled
+   umbrella held at their side. */
+vec3 umbrella(vec3 c,vec2 d,float r,vec3 col,vec3 coat,float spin,float o,vec3 hair){
   float a=atan(d.y,d.x)+spin;
-  float seam=smoothstep(.06,.0,abs(fract(a/6.2831853*6.)-.5)*2.-.94)*.18;
-  vec3 u=col*(.78+.22*smoothstep(.9,-.6,d.x/r+d.y/r));      /* warm-lit side vs shadow side */
-  u+=vec3(1.,.7,.35)*.10*smoothstep(.2,-.8,d.y/r);
+  /* the person underneath: shoulders across, head on top (only seen when it isn't covered) */
+  float Lsh=length(d*vec2(1.,1.8))/(r*.8);
+  float Lhd=length(d-vec2(0.,-.02*r))/(r*.34);
+  vec3 under=c;
+  if(Lsh<1.35)under*=1.-.35*smoothstep(1.35,1.,Lsh);                 /* their shadow */
+  if(Lsh<1.)under=mix(under,coat*(.85+.15*(1.-Lsh)),smoothstep(1.,.9,Lsh));
+  if(Lhd<1.)under=mix(under,hair*(.8+.3*(1.-Lhd)),smoothstep(1.,.85,Lhd));
+  /* the furled umbrella, a slim spindle at their side */
+  vec2 fu=(d-vec2(.7*r,.05*r));fu=vec2(fu.x*.95+fu.y*.3,-fu.x*.3+fu.y*.95);
+  float Lfu=length(fu*vec2(3.,.6))/(r*.6);
+  float furl=(1.-smoothstep(.1,.4,o));
+  if(Lfu<1.)under=mix(under,col*.8,smoothstep(1.,.8,Lfu)*furl);
+  if(o<.06)return under;
+  /* the canopy: radius grows with o, edge scalloped between the ribs while it is half open */
+  float R=r*(.25+.75*o);
+  float edge=R*(1.-.16*(1.-o)*(.5+.5*cos(a*6.)));
+  float L=length(d)/edge;
+  if(L>1.){float sh=1.-.4*smoothstep(1.35,1.,length(d)/R)*o;return under*sh;}
+  float seam=smoothstep(.06,.0,abs(fract(a/6.2831853*6.)-.5)*2.-.94)*(.18+.25*(1.-o));
+  vec3 u=col*(.78+.22*smoothstep(.9,-.6,d.x/R+d.y/R));
+  u+=vec3(1.,.7,.35)*.10*smoothstep(.2,-.8,d.y/R);
   u*=1.-seam;
-  return mix(c,u,smoothstep(1.,.95,L));
+  u*=.82+.18*o;                                                       /* folded cloth is darker */
+  return mix(under,u,smoothstep(1.,.95,L));
 }
 vec3 plan(vec2 q){
   /* band coordinates -> hyperbolic: d = distance from the track's centre line,
@@ -218,7 +232,14 @@ vec3 plan(vec2 q){
         vec3 col=pick<.18?vec3(.70,.16,.18):pick<.30?vec3(.83,.60,.16):pick<.42?vec3(.11,.25,.43):pick<.56?vec3(.91,.89,.85):pick<.66?vec3(.18,.35,.23):pick<.76?vec3(.36,.16,.37):pick<.86?vec3(.88,.38,.23):vec3(.07,.07,.09);
         float cp=hp(key+9.3);
         vec3 coat=cp<.25?vec3(.17,.18,.23):cp<.45?vec3(.29,.16,.13):cp<.6?vec3(.12,.2,.16):cp<.75?vec3(.42,.12,.14):vec3(.42,.32,.2);
-        c=umbrella(c,f-off,r*.78,col,coat,hp(key+8.)*6.);
+        /* each person closes their umbrella now and then, then opens it again, on their own rhythm */
+        float per=14.+12.*hp(key+12.1);
+        float ph=fract(T/per+hp(key+13.7));
+        float o=ph<.62?1.:ph<.68?1.-(ph-.62)/.06:ph<.9?0.:smoothstep(.9,.95,ph);
+        o=o*o*(3.-2.*o);
+        float hpk=hp(key+15.2);
+        vec3 hair=hpk<.4?vec3(.10,.07,.06):hpk<.7?vec3(.24,.15,.09):hpk<.85?vec3(.45,.32,.18):vec3(.55,.52,.5);
+        c=umbrella(c,f-off,r*.78,col,coat,hp(key+8.)*6.,o,hair);
       }
     }
   }else if(ad<1.5){                             /* shopfronts glowing onto the street */
