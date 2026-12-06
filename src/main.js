@@ -75,7 +75,7 @@ const screenSize = ({ width, height }) => width.toLocaleString('en-US') + ' × '
 // Exhibition windows keep the fog, relay, roof, and rotation settings of the page that opened them.
 const carriedParams = () => {
   const params = new URLSearchParams(location.search);
-  return ['fog', 'relay', 'roof', 'every'].filter((key) => params.has(key))
+  return ['fog', 'relay', 'roof', 'roofstyle', 'roofspeed', 'scene', 'every'].filter((key) => params.has(key))
     .map((key) => '&' + key + '=' + encodeURIComponent(params.get(key))).join('');
 };
 const screenUrl = (id) => '?screen=' + encodeURIComponent(id) + carriedParams();
@@ -197,7 +197,9 @@ function updateMode() {
   screenBoard.hidden = !showBoard;
   projection.hidden = !surface;
   canvas.hidden = !brief.hidden;
-  audio.setPlaying(showBoard && Boolean(audioRequested));
+  const isRoofScreen = surface?.id === 'roof';
+  const wantRoofAudio = isRoofScreen && audioRequested !== false;
+  audio.setPlaying((showBoard && Boolean(audioRequested)) || wantRoofAudio);
   renderStatus.hidden = true;
   document.querySelector('#venue-label').hidden = Boolean(surface);
   document.querySelector('#back-to-screens').hidden = !surface;
@@ -259,9 +261,17 @@ async function toggleFullscreen() {
 fullscreenButton.hidden = !document.fullscreenEnabled;
 fullscreenButton.addEventListener('click', toggleFullscreen);
 projectionScreen.addEventListener('dblclick', toggleFullscreen);
+// If the browser blocks autoplay on direct ?screen=roof load, unlock music on the first interaction.
+const unlockRoofAudio = () => { audio.unlock(); };
+window.addEventListener('pointerdown', unlockRoofAudio, { passive: true });
 window.addEventListener('keydown', (e) => {
+  unlockRoofAudio();
   if ((e.key === 'f' || e.key === 'F') && document.body.classList.contains('projection-mode')) {
     toggleFullscreen();
+  }
+  if ((e.key === 'm' || e.key === 'M' || e.key === 's' || e.key === 'S') && document.body.classList.contains('projection-mode')) {
+    audioRequested = !audioOn;
+    audio.setPlaying(audioRequested);
   }
 });
 document.addEventListener('fullscreenchange', () => { renderStatus.hidden = true; });
