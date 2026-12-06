@@ -138,7 +138,9 @@ vec3 glint(vec3 col,vec4 d,vec2 cu,float ru,float aa,float h){
   float a=smoothstep(1.+aa,0.,L)*tw*smoothstep(1.4,.6,aa);
   return col+c*a*.75;
 }
+uniform float RV;
 void main(){
+  if(RV>.5){gl_FragColor=vec4(texture2D(S,gl_FragCoord.xy/R).rgb,1.);return;}
   float s=min(R.x,R.y);
   vec2 p=(gl_FragCoord.xy-.5*R)/(.5*s);
   float r=length(p);
@@ -272,7 +274,6 @@ function paintStatic(){
   bulbs.push([tx,tb-th-6,'#fff4c2',9,0]);
   for(let i=0;i<64;i++)cars.push({u:rnd(),dir:i%2?1:-1,sp:.022+rnd()*.022});
 }
-paintStatic();
 const fogs=Array.from({length:6},()=>({x:rnd()*SW,y:150+rnd()*260,w:300+rnd()*380,h:30+rnd()*50,v:8+rnd()*14}));
 const flakes=Array.from({length:560},()=>[rnd()*SW,rnd()*SH,.4+rnd(),rnd()*6.28]);
 const splashes=[],surf=Array.from({length:3},(_,i)=>({ph:i/3}));
@@ -363,7 +364,7 @@ function dogDraw(c,x,y,S,dir,walk,d){
 }
 /* shopkeepers behind each counter, lit by their stall, waving now and then */
 const keepers=STALLS.map((x,i)=>Object.assign(look(false),{x:x+(rnd()-.5)*40,dx:0,umb:null,item:null,wave:rnd()*20}));
-function paintFrame(t,dt){
+function paintStreetFrame(t,dt){
   g.drawImage(bg,0,0);
   /* surf rolling in at the water's edge */
   for(const s of surf){s.ph=(s.ph+dt*.08)%1;const y=lerp(585,600,s.ph),a=Math.sin(s.ph*Math.PI)*.3;
@@ -416,6 +417,88 @@ function paintFrame(t,dt){
   g.globalAlpha=1;
 }
 
+/* ---------- the ceiling's own view (?roofview): the Golden Gate seen from straight above ----------
+   The bridge runs the length of the ceiling, from the front window to the back one: the deck with
+   its traffic, the two towers, the cables strung with Christmas lights, the bay below with rain
+   rings and a boat passing under, the Presidio at one end and Marin at the other, the market on
+   the shore with umbrellas seen from above, fog drifting over everything. */
+const ROOFVIEW=new URLSearchParams(location.search).has('roofview');
+const tb=document.createElement('canvas');tb.width=SW;tb.height=SH;const tbx=tb.getContext('2d');
+const DK0=440,DK1=584,TW=[620,1430];
+const lanesY=[458,478,498,526,546,566];
+const topCars=Array.from({length:70},(_,i)=>({x:Math.random()*SW,lane:i%6,v:(i%6<3?-1:1)*(90+Math.random()*70),col:['#d8d4cc','#1c2230','#5a1a1a','#2a2a2e','#3a4a5a','#e8e4da'][i%6]}));
+const topFog=Array.from({length:6},()=>({x:Math.random()*SW,y:Math.random()*SH,r:220+Math.random()*260,v:10+Math.random()*14}));
+const topRings=[];let boat={y:-80,x:880};
+const marketUmb=Array.from({length:26},()=>({x:90+Math.random()*300,y:640+Math.random()*300,r:12+Math.random()*6,c:['#b22a2f','#1d3f6e','#2f5a3a','#d49a2a','#e8e4da','#5b2a5e','#e0603a'][Math.floor(Math.random()*7)],v:(Math.random()-.5)*14,ph:Math.random()*6}));
+function paintTopStatic(){
+  const c=tbx;
+  /* the bay: deep water with long swells */
+  const wg=c.createLinearGradient(0,0,0,SH);wg.addColorStop(0,'#08101c');wg.addColorStop(.5,'#0d1626');wg.addColorStop(1,'#08101c');c.fillStyle=wg;c.fillRect(0,0,SW,SH);
+  for(let i=0;i<260;i++){const x=rnd()*SW,y=rnd()*SH,w=40+rnd()*120;c.strokeStyle=`rgba(120,150,190,${.03+rnd()*.05})`;c.lineWidth=1;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+w/2,y-4,x+w,y);c.stroke();}
+  /* the Presidio (left end) and the Marin headlands (right end): dark trees and hills from above */
+  for(const [x0,x1] of [[0,150],[1900,SW]]){c.fillStyle='#0b120e';c.beginPath();c.moveTo(x0,0);c.lineTo(x1,0);
+    for(let y=0;y<=SH;y+=20)c.lineTo((x0?x0:x1)+(x0?-1:1)*(30*Math.sin(y/90)+20*Math.sin(y/37)),y);c.lineTo(x0?x1:x0,SH);c.closePath();c.fill();
+    for(let i=0;i<220;i++){const x=x0+rnd()*(x1-x0),y=rnd()*SH;c.fillStyle=rnd()<.5?'#102018':'#0a160f';c.beginPath();c.arc(x,y,6+rnd()*12,0,7);c.fill();}}
+  /* the shore market below the bridge's south end: stall roofs with striped awnings */
+  c.fillStyle='#14141c';c.fillRect(60,610,360,360);
+  for(let i=0;i<6;i++){const x=80+(i%3)*110,y=640+Math.floor(i/3)*170;for(let k=0;k<6;k++){c.fillStyle=k%2?'#efe6d4':['#a8262c','#1f5a3a','#2a2f6b'][i%3];c.fillRect(x+k*14,y,14,60);}}
+  /* the deck: lanes, markings, edge girders */
+  c.fillStyle='#1a1b22';c.fillRect(0,DK0,SW,DK1-DK0);
+  c.fillStyle='#2a2b33';c.fillRect(0,DK0,SW,10);c.fillRect(0,DK1-10,SW,10);   /* sidewalks */
+  c.fillStyle='#c4452f';c.fillRect(0,DK0-6,SW,6);c.fillRect(0,DK1,SW,6);     /* orange girders */
+  c.fillStyle='rgba(230,220,180,.5)';for(const y of [470,490,538,558])for(let x=0;x<SW;x+=40)c.fillRect(x,y,18,2);
+  c.fillStyle='#d9a630';c.fillRect(0,511,SW,2);c.fillRect(0,515,SW,2);           /* the centre line */
+  /* the towers from above: two legs outside the deck, the top portal across it */
+  for(const x of TW){c.fillStyle='#b8402c';c.fillRect(x-28,DK0-60,56,60);c.fillRect(x-28,DK1,56,60);
+    c.fillStyle='#d0503a';c.fillRect(x-22,DK0-60,44,DK1-DK0+120);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x-22,DK0-60,12,DK1-DK0+120);}
+  /* the main cables along both edges */
+  c.strokeStyle='#c4452f';c.lineWidth=5;for(const y of [DK0-14,DK1+14]){c.beginPath();c.moveTo(0,y);c.lineTo(SW,y);c.stroke();}
+}
+function paintTopFrame(t,dt){
+  const c=g;c.drawImage(tb,0,0);
+  /* rain rings on the bay */
+  if(Math.random()<dt*40)topRings.push([Math.random()*SW,Math.random()<.5?Math.random()*400:600+Math.random()*420,0]);
+  c.strokeStyle='rgba(180,200,230,.3)';c.lineWidth=1;
+  for(let i=topRings.length-1;i>=0;i--){const r=topRings[i];r[2]+=dt*.9;if(r[2]>1){topRings.splice(i,1);continue;}c.globalAlpha=1-r[2];c.beginPath();c.arc(r[0],r[1],2+r[2]*16,0,7);c.stroke();}
+  c.globalAlpha=1;
+  /* a little boat passing under the bridge, its wake fanning out */
+  boat.y+=dt*24;if(boat.y>SH+80){boat.y=-80;boat.x=700+Math.random()*700;}
+  c.strokeStyle='rgba(200,215,235,.22)';c.lineWidth=2;c.beginPath();c.moveTo(boat.x-4,boat.y);c.lineTo(boat.x-40,boat.y-140);c.moveTo(boat.x+4,boat.y);c.lineTo(boat.x+40,boat.y-140);c.stroke();
+  if(boat.y<DK0-10||boat.y>DK1+10){c.fillStyle='#d8d4cc';c.beginPath();c.ellipse(boat.x,boat.y,9,22,0,0,7);c.fill();
+    c.globalCompositeOperation='lighter';glow(c,boat.x,boat.y-18,30,'255,240,200',.5);glow(c,boat.x-6,boat.y,14,'255,60,50',.6);glow(c,boat.x+6,boat.y,14,'60,255,120',.6);c.globalCompositeOperation='source-over';}
+  /* lamps along both edges, pooling sodium yellow on the deck, and their trembling reflections */
+  c.globalCompositeOperation='lighter';
+  for(let x=20;x<SW;x+=64)for(const y of [DK0+4,DK1-4]){glow(c,x,y,46,'255,190,90',.32);glow(c,x,y+(y<512?-60:60),26,'255,180,80',.08);}
+  /* traffic: headlight beams ahead, red tail lights behind */
+  c.globalCompositeOperation='source-over';
+  for(const car of topCars){car.x+=car.v*dt;if(car.x<-40)car.x+=SW+80;if(car.x>SW+40)car.x-=SW+80;
+    const y=lanesY[car.lane],d=Math.sign(car.v);
+    c.fillStyle=car.col;c.fillRect(car.x-14,y-6,28,12);c.fillStyle='rgba(0,0,0,.35)';c.fillRect(car.x-6*d-4,y-5,8,10);}
+  c.globalCompositeOperation='lighter';
+  for(const car of topCars){const y=lanesY[car.lane],d=Math.sign(car.v);
+    const hg=c.createLinearGradient(car.x+d*14,0,car.x+d*70,0);hg.addColorStop(0,'rgba(255,245,215,.35)');hg.addColorStop(1,'rgba(255,245,215,0)');
+    c.fillStyle=hg;c.beginPath();c.moveTo(car.x+d*14,y-5);c.lineTo(car.x+d*70,y-11);c.lineTo(car.x+d*70,y+11);c.lineTo(car.x+d*14,y+5);c.closePath();c.fill();
+    glow(c,car.x-d*14,y-4,7,'255,40,30',.8);glow(c,car.x-d*14,y+4,7,'255,40,30',.8);}
+  /* Christmas lights along the cables, blinking aviation lights on the towers */
+  for(let x=8;x<SW;x+=22)for(const y of [DK0-14,DK1+14]){const k=(x/22|0)%3,tw=.6+.4*Math.sin(t*2+x*.1);
+    glow(c,x,y,7,k===0?'255,90,74':k===1?'125,255,166':'255,207,115',.9*tw);}
+  for(const x of TW)for(const y of [DK0-50,DK1+50]){if(Math.sin(t*3+x)>.2)glow(c,x,y,16,'255,50,40',.9);}
+  c.globalCompositeOperation='source-over';
+  /* umbrellas drifting around the market, seen from above */
+  for(const u of marketUmb){u.x+=u.v*dt;if(u.x<70)u.v=Math.abs(u.v);if(u.x>410)u.v=-Math.abs(u.v);
+    c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.arc(u.x+3,u.y+4,u.r,0,7);c.fill();
+    c.fillStyle=u.c;c.beginPath();c.arc(u.x,u.y,u.r,0,7);c.fill();
+    c.strokeStyle='rgba(0,0,0,.25)';c.lineWidth=1;for(let k=0;k<6;k++){const a=k/6*6.283+u.ph;c.beginPath();c.moveTo(u.x,u.y);c.lineTo(u.x+Math.cos(a)*u.r,u.y+Math.sin(a)*u.r);c.stroke();}
+    c.fillStyle='rgba(255,220,170,.3)';c.beginPath();c.arc(u.x-u.r*.3,u.y-u.r*.3,u.r*.4,0,7);c.fill();}
+  c.globalCompositeOperation='lighter';glow(c,240,790,260,'255,170,80',.16);c.globalCompositeOperation='source-over';
+  /* fog drifting over the whole bay */
+  for(const f of topFog){f.x=(f.x+f.v*dt)%(SW+400);const fx=f.x-200;
+    const fg=c.createRadialGradient(fx,f.y,0,fx,f.y,f.r);fg.addColorStop(0,'rgba(190,180,180,.16)');fg.addColorStop(1,'rgba(190,180,180,0)');c.fillStyle=fg;c.fillRect(fx-f.r,f.y-f.r,2*f.r,2*f.r);}
+}
+
+if(ROOFVIEW)paintTopStatic();else paintStatic();
+function paintFrame(t,dt){if(ROOFVIEW)paintTopFrame(t,dt);else paintStreetFrame(t,dt);}
+
 /* the People slider has no crowd to change here */
 let groups=[];function setCount(n){}
 
@@ -437,7 +520,8 @@ const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-const U={};for(const n of ['R','T','TF','H','F','S','DEN'])U[n]=gl.getUniformLocation(pr,n);
+const U={};for(const n of ['R','T','TF','H','F','S','DEN','RV'])U[n]=gl.getUniformLocation(pr,n);
+gl.uniform1f(U.RV,new URLSearchParams(location.search).has('roofview')?1:0);
 gl.uniform1i(U.S,0);
 
 function resize(){const dpr=Math.min(devicePixelRatio||1,2);const size=Math.min(innerWidth,innerHeight);cv.style.width=cv.style.height=size+'px';cv.width=cv.height=Math.floor(size*dpr);gl.viewport(0,0,cv.width,cv.height);}

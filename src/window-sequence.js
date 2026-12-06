@@ -37,7 +37,7 @@ const ROOF_FALL = Math.min(1, Math.max(.2, Number(new URLSearchParams(location.s
 // ?roofstyle=1..6 picks how the ceiling continues the circles (see roof-band.js).
 const roofStyle = Math.min(6, Math.max(1, Math.round(Number(new URLSearchParams(location.search).get('roofstyle')) || 1)));
 // Scenes that paint their own flat view for the ceiling (?roofview).
-const FLAT_ROOF_SCENES = new Set(['10-train-window']);
+const FLAT_ROOF_SCENES = new Set(['10-train-window', '11-golden-gate']);
 
 export const sceneDuration = readSceneDuration();
 
