@@ -40,16 +40,24 @@ html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.4 Inter,sy
 
 <script id="fs" type="x-shader/x-fragment">
 uniform vec2 R; uniform float T; uniform float H; uniform float F;
-uniform float DEN; uniform float SPD;
+uniform float DEN; uniform float SPD; uniform float RV;
 uniform sampler2D S; uniform sampler2D B;
 float atanh_(float x){return .5*log((1.+x)/(1.-x));}
 float tanh_(float x){float e=exp(2.*clamp(x,-9.,9.));return (e-1.)/(e+1.);}
 float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-/* disk point -> hyperbolic plane coordinates (blend with flat by H) */
-vec2 toU(vec2 p){float r=length(p);if(r<1e-4)return p;return p*mix(1.,atanh_(min(r,.996))/r*.62,H);}
+/* disk point -> hyperbolic plane coordinates (blend with flat by H; 2/3 gentler on ?roofview) */
+vec2 toU(vec2 p){
+  float r=length(p);if(r<1e-4)return p;
+  if(RV>.5){
+    return p*mix(1.,atanh_(min(r*.72,.95))/max(r*.72,1e-4)*.75,H*.42);
+  }
+  return p*mix(1.,atanh_(min(r,.996))/r*.62,H);
+}
 vec3 street(vec2 q){
   if(F>.5)q=-q;
-  vec2 uv=vec2(.5+q.x*.3,.47+.5*tanh_(q.y*1.45));
+  vec2 uv=RV>.5
+    ? vec2(.5+q.x*.36,.47+.48*tanh_(q.y*1.20))
+    : vec2(.5+q.x*.3,.47+.5*tanh_(q.y*1.45));
   vec2 t=vec2(fract(uv.x),clamp(uv.y,.002,.998));
   vec3 c=texture2D(S,t).rgb;
   vec3 bl=texture2D(B,t).rgb;
@@ -94,12 +102,13 @@ void main(){
   float s=min(R.x,R.y);
   vec2 p=(gl_FragCoord.xy-.5*R)/(.5*s);
   float r=length(p);
-  if(r>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+  if(RV<.5&&r>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
   vec2 u=toU(p);
   float px=1./(.5*s);
-  float jac=max(.15,1.-r*r*H);
+  float h=RV>.5?H*.42:H;
+  float jac=max(.15,1.-r*r*h);
   vec3 col=street(u)*.86;
-  col=mix(col,col*.5+vec3(.04,.02,.03),smoothstep(.55,1.,r)*.55*H);
+  if(RV<.5)col=mix(col,col*.5+vec3(.04,.02,.03),smoothstep(.55,1.,r)*.55*h);
   /* light haze: lifted, red-tinted air that thickens toward the far gate in the middle */
   col+=vec3(.05,.018,.016)*(.3+.7*exp(-dot(p,p)*3.));
   vec2 cu;float ru;vec4 d;
@@ -113,9 +122,11 @@ void main(){
   col=mix(vec3(lum),col,1.08);
   col=max(col,0.);
   col=mix(col,col*col*1.35,.45);
-  col+=vec3(.14,.06,.02)*exp(-r*r*2.2)*.3;
-  col+=vec3(.55,.5,.6)*smoothstep(.975,1.,r)*.2;
-  col*=1.-.28*smoothstep(.7,1.,r);
+  if(RV<.5){
+    col+=vec3(.14,.06,.02)*exp(-r*r*2.2)*.3;
+    col+=vec3(.55,.5,.6)*smoothstep(.975,1.,r)*.2;
+    col*=1.-.28*smoothstep(.7,1.,r);
+  }
   col=col/(1.+col*.18);
   gl_FragColor=vec4(col,1.);
 }
@@ -628,7 +639,8 @@ const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-const U={};for(const n of ['R','T','H','F','S','B','DEN','SPD'])U[n]=gl.getUniformLocation(pr,n);
+const U={};for(const n of ['R','T','H','F','S','B','DEN','SPD','RV'])U[n]=gl.getUniformLocation(pr,n);
+gl.uniform1f(U.RV,new URLSearchParams(location.search).has('roofview')?1:0);
 gl.uniform1i(U.S,0);
 const tb=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tb);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);

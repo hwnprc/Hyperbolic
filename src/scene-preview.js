@@ -8,7 +8,7 @@ const FLAT_ROOF_SCENES = new Set(['03-snowfall', '10-train-window', '11-golden-g
 // Scenes whose roof view paints its own rain, so the roof shader adds no drops over it.
 const OWN_RAIN_ROOF_SCENES = new Set(['12-dolores-park']);
 const TOP_DOWN_ROOF_SCENES = new Set(['03-snowfall', '04-puddle-mirror', '09-ice-rink', '10-train-window', '11-golden-gate']);
-const ROOF_BEND = { '03-snowfall': 0.56, '05-powell-street': 0.48, '06-embarcadero': 0.45 };
+const ROOF_BEND = { '03-snowfall': 0.56, '05-powell-street': 0.48, '06-embarcadero': 0.45, '07-chinatown': 0.67, '08-painted-ladies': 0.67 };
 
 function releaseIframe(entry) {
   if (!entry?.iframe) return;
