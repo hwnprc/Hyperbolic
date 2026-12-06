@@ -192,7 +192,8 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       fogContext.globalCompositeOperation = 'source-over';
       context.drawImage(fogLayer, 0, 0);
     }
-    if (glass?.overlay?.width) context.drawImage(glass.overlay, 0, 0, SIZE, SIZE);
+    // The glass overlay holds the snow story's flakes and frost: the circles only, never the roof.
+    if (!isRoofTrack && glass?.overlay?.width) context.drawImage(glass.overlay, 0, 0, SIZE, SIZE);
     context.restore();
   }
 

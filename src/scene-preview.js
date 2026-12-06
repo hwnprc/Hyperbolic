@@ -200,7 +200,7 @@ export function startScenePreview() {
     roofCompositeCtx.drawImage(src, 0, 0, SIZE, SIZE);
     const glass = win.variantGlass;
     if (glass?.behind?.width) roofCompositeCtx.drawImage(glass.behind, 0, 0, SIZE, SIZE);
-    if (glass?.overlay?.width) roofCompositeCtx.drawImage(glass.overlay, 0, 0, SIZE, SIZE);
+    // No snow-story flakes or frost on the roof: those stay on the circles.
     band.draw(roofComposite, FLAT_ROOF_SCENES.has(roofEntry.sceneId), OWN_RAIN_ROOF_SCENES.has(roofEntry.sceneId) ? 'own' : TOP_DOWN_ROOF_SCENES.has(roofEntry.sceneId));
   }
 
