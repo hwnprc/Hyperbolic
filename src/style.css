@@ -212,9 +212,9 @@ body.wipe-mode #venue-label, body.wipe-mode #back-to-screens { display: none; }
 @media (prefers-reduced-motion: reduce) { .ww-fog, .ww-drops { animation: none; } }
 @media (max-width: 700px) { .wipe-section { grid-template-columns: 1fr; } .wipe-figure { justify-self: start; } }
 
-/* Light snow over the homepage; never in the way of a click. */
-.home-snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
-.home-snow[hidden] { display: none; }
+/* Light rain over the homepage; never in the way of a click. */
+.home-rain { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+.home-rain[hidden] { display: none; }
 
 /* Scene checker: Circle + Roof preview with scene dropdown (?view=preview) */
 body.preview-mode { min-height: 100svh; background: var(--ink); }
