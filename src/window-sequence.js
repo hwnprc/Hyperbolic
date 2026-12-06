@@ -120,7 +120,15 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   }
 
   function removeEntry(entry) {
-    entry?.iframe.remove();
+    if (!entry?.iframe) return;
+    // Explicitly release the iframe's WebGL context so rotating scenes never exhaust browser GPU limits
+    // or evict the roof's persistent WebGL context.
+    try {
+      const c = entry.iframe.contentDocument?.querySelector('#c');
+      c?.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {}
+    try { entry.iframe.src = 'about:blank'; } catch {}
+    entry.iframe.remove();
   }
 
   function loadScene(step) {

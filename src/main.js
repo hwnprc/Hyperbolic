@@ -40,40 +40,18 @@ audioToggle.addEventListener('click', () => {
   audio.setPlaying(audioRequested);
 });
 
-// Visitors' phones wipe the glass (see wipe.js). Screens listen; the phone page sends.
+// Visitors' phones wipe the glass (see wipe.js). Screens listen; each wipe target is isolated per screen.
 const wipeMasks = createWipeMasks(surfaces);
-let relayRemotes = 0;
-let localRemoteUntil = 0;
-const hasRemotes = () => relayRemotes > 0 || Date.now() < localRemoteUntil;
-const syncFrameStream = () => {
-  const streamTarget = sequences.get('plaza') ?? sequences.get('arcade');
-  for (const seq of sequences.values()) {
-    seq.setFrameStream(seq === streamTarget && hasRemotes(), ({ screen, name, dataUrl }) => {
-      transport?.send({ type: 'frame', screen, name, dataUrl });
-    });
-  }
-};
 const transport = !remoteMode
   ? connectWipe((message) => {
-      if (message?.type === 'peers') {
-        relayRemotes = Number(message.remotes) || 0;
-        syncFrameStream();
-        return;
-      }
-      if (message?.type === 'hello' && message.role === 'remote') {
-        localRemoteUntil = Date.now() + 8000;
-        syncFrameStream();
-        return;
-      }
       const stroke = readStroke(message, surfaceIds);
       if (!stroke) return;
       wipeMasks.stroke(stroke.screen, stroke.points, stroke.radius);
-      for (const seq of sequences.values()) seq.stroke(stroke);
+      sequences.get(stroke.screen)?.stroke(stroke);
       audio.wipe(stroke.points);
       audio.ring();
     }, () => {}, 'screen')
   : null;
-if (!remoteMode) setInterval(syncFrameStream, 3000);
 
 const screenSize = ({ width, height }) => width.toLocaleString('en-US') + ' × ' + height.toLocaleString('en-US');
 // Exhibition windows keep the fog, relay, roof, and rotation settings of the page that opened them.
@@ -169,7 +147,7 @@ function syncViewer() {
         },
         (screen, points, radius) => {
           const message = { type: 'wipe', screen, points, radius };
-          for (const s of sequences.values()) s.stroke(message);
+          sequences.get(screen)?.stroke(message);
           transport?.send(message);
           audio.wipe(points);
           audio.ring();
@@ -183,7 +161,6 @@ function syncViewer() {
   for (const [track, seq] of sequences) {
     if (!byTrack.has(track)) seq.setViews([]);
   }
-  syncFrameStream();
   const roofViews = roof3d ? activeViews.filter(({ surface }) => surface.id === 'roof') : [];
   canvas.hidden = !roofViews.length;
   if (viewer) {

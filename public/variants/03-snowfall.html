@@ -460,7 +460,7 @@ if(canvas){
   const clear=new Float32Array(NX*NY),age=new Float32Array(NX*NY).fill(1e3),trace=new Float32Array(NX*NY);
   const mc=document.createElement('canvas');mc.width=NX;mc.height=NY;const mx=mc.getContext('2d');const img=mx.createImageData(NX,NY);
   window.variantGlass = { mask: mc, fog, behind: sc, overlay: rc };
-  const FOG=.86,DELAY=2.2,REFOG=9;const isFogPhase=p=>p<30||(p>=80&&p<110)||(p>=185&&p<215);let level=(!RECT&&isFogPhase((Date.now()/1000)%290))?FOG:0,on=true,busy=false,last=null,dirty=true;
+  const FOG=.86,DELAY=2.2,REFOG=9;const fogWave=p=>{let u=-1;if(p<30)u=p/30;else if(p>=80&&p<110)u=(p-80)/30;else if(p>=185&&p<215)u=(p-185)/30;return u<0?0:FOG*Math.pow(Math.sin(Math.PI*u),1.3);};let level=RECT?0:fogWave((Date.now()/1000)%290),on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
     const w=RECT?r.width:s,h=RECT?r.height:s;
     const box={left:r.left+(r.width-w)/2+'px',top:r.top+(r.height-h)/2+'px',width:w+'px',height:h+'px'};
@@ -518,7 +518,7 @@ if(canvas){
     last=keep;hint.style.opacity=0;rubSound(1.4,true);
   }
   // Every wipe in the room, on any screen, feeds the shared meter.
-  function onMessage(m){if(m&&m.type==='wipe'&&Array.isArray(m.points))addEnergy(pathLen(m.points));remoteStroke(m);}
+  function onMessage(m){if(m&&m.type==='wipe'&&m.screen===screenId&&Array.isArray(m.points))addEnergy(pathLen(m.points));remoteStroke(m);}
   window.wipeVariant = onMessage;
   let bc=null,ws=null,outbox=[],outTimer=0;
   if (!new URLSearchParams(location.search).has('embedded')) {
@@ -634,13 +634,13 @@ if(canvas){
   // A full meter starts a 30 s scene. Drops slow and hang, frost creeps in from the
   // rim (the edge at infinity), the hanging drops fade as snow begins, then it thaws.
   let storyAt=0,rang={snow:false,thaw:false};
-  const ramp=(e,a,b)=>Math.max(0,Math.min(1,(e-a)/(b-a)));
+  const ramp=(e,a,b)=>{const x=Math.max(0,Math.min(1,(e-a)/(b-a)));return x*x*(3-2*x);};
   function story(e){
-    const still=ramp(e,0,4)*(1-ramp(e,22,27));            // drops slow and hang
-    const frost=Math.min(ramp(e,1,7)*(1-.7*ramp(e,12,18)),1)*(1-ramp(e,21,26));
-    const glass=ramp(e,1,3)*(1-ramp(e,26,29));            // our drops fade in over the scene's own
-    const hide=ramp(e,1.5,3.5)*(1-ramp(e,25,28));         // the scene's drops step back
-    const morph=ramp(e,4,9)*(1-ramp(e,20,25));            // drop → fluffy snowflake, and back
+    const still=ramp(e,0,6)*(1-ramp(e,20,28));            // drops gently slow and hang
+    const frost=Math.min(ramp(e,1,9)*(1-.55*ramp(e,14,20)),1)*(1-ramp(e,20,28));
+    const glass=ramp(e,.5,5.5)*(1-ramp(e,23,29.5));       // our drops fade gently in over the scene's own
+    const hide=ramp(e,1.5,6.5)*(1-ramp(e,22,28.5));       // the scene's drops softly step back
+    const morph=ramp(e,3.5,10.5)*(1-ramp(e,18.5,26.5));   // slow dreamlike drop -> snowflake -> thaw
     const snow=morph;
     return {still,frost,glass,hide,morph,snow};
   }
@@ -708,9 +708,9 @@ if(canvas){
       if(e>16.7&&!rang.thaw){rang.thaw=true;thawSound();}
       if(e>=25){storyAt=0;if(saved){setSlider(dropEl,saved.drop);saved=null;}}}
     snowAmt=st.snow;
-    const fogOn=!RECT&&isFogPhase(phase);
-    const target=fogOn?FOG*(1-Math.min(1,st.glass*1.15)):0;
-    if(Math.abs(level-target)>.002){level+=Math.sign(target-level)*Math.min(Math.abs(target-level),dt/3.5);dirty=true;}
+    const baseFog=RECT?0:fogWave(phase);
+    const target=baseFog*(1-Math.min(1,st.glass*1.15));
+    if(Math.abs(level-target)>.001){level+=(target-level)*Math.min(1,dt*.45);if(Math.abs(level-target)<.002)level=target;dirty=true;}
     for(let k=0;k<trace.length;k++)if(trace[k]>0)trace[k]=Math.max(0,trace[k]-dt/75);
     if(((nowMs/500)|0)!==(((nowMs-dt*1000)/500)|0))dirty=true;
     if(sc.width){const W=sc.width,Hh=sc.height,S=Math.min(W,Hh);let c=rx;c.clearRect(0,0,W,Hh);sx.clearRect(0,0,W,Hh);
