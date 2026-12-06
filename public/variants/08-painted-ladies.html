@@ -39,7 +39,7 @@ html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.4 Inter,sy
 
 <script id="fs" type="x-shader/x-fragment">
 uniform vec2 R; uniform float T; uniform float H; uniform float F;
-uniform float DEN; uniform float SPD;
+uniform float DEN; uniform float SPD; uniform float RV;
 uniform sampler2D S; uniform sampler2D B;
 float atanh_(float x){return .5*log((1.+x)/(1.-x));}
 float tanh_(float x){float e=exp(2.*clamp(x,-9.,9.));return (e-1.)/(e+1.);}
@@ -48,14 +48,17 @@ float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 toU(vec2 p){float r=length(p);if(r<1e-4)return p;return p*mix(1.,atanh_(min(r,.996))/r*.62,H);}
 vec3 street(vec2 q){
   if(F>.5)q=-q;
-  vec2 uv=vec2(.5+q.x*.3,.46+.5*tanh_(q.y*1.4));
+  /* On the roof (?roofview), frame wider & higher toward the gables so all 6 stepped Painted Ladies + gables + skyline show un-stretched */
+  float xSpan=RV>.5?.46:.32;
+  float yMid=RV>.5?.60:.44;
+  float yScale=RV>.5?1.52:1.40;
+  vec2 uv=vec2(.5+q.x*xSpan,yMid+.5*tanh_(q.y*yScale));
   vec2 t=vec2(fract(uv.x),clamp(uv.y,.002,.998));
   vec3 c=texture2D(S,t).rgb;
   vec3 bl=texture2D(B,t).rgb;
-  /* the dreamy finish of Snowfall and Powell Street: a touch of soft focus, and a warm bloom
-     that spreads from every lit window and lamp into the wet night air */
-  c=mix(c,bl,.1);
-  return c*.82+max(bl-.38,0.)*vec3(1.3,.82,.42)*1.45+max(bl-.2,0.)*vec3(.5,.30,.2)*.35;
+  /* Soft night finish + warm window bloom ONLY on bright highlights (>0.60) so the pastel Victorian colors stay rich & distinct */
+  c=mix(c,bl,.06);
+  return c*.90+max(bl-.60,0.)*vec3(1.15,.78,.45)*.85;
 }
 /* one layer of falling drops, laid out in hyperbolic coordinates so they shrink toward the rim */
 vec4 layer(vec2 u,float sc,float sp,float sd,float rmax,out vec2 cu,out float ru){
@@ -162,132 +165,248 @@ function rr(c,x,y,w,h){c.beginPath();c.rect(x,y,w,h);}
 const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16);const f=v=>Math.max(0,Math.min(255,Math.round(v*k)));return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`;};
 
 const PASTEL=['#c87d92','#78aa9e','#dbb876','#9a8ec6','#7aa6c8','#d69574','#8eb48c','#b684a8'];
-const TRIM=['#f5ebd6','#efe1c5','#f9f0dc','#e8d8be','#f2e4cc'];
+const SISTERS=[
+  {col:'#6288b0',trim:'#f0e8d8',acc:'#243a56'}, /* flanking left */
+  {col:'#ad6f88',trim:'#f2e7d6',acc:'#4d2236'},
+  {col:'#cfa45c',trim:'#f6eedc',acc:'#6a262f'}, /* Sister 1: Warm Buttercream Ochre */
+  {col:'#8871ab',trim:'#f3ead9',acc:'#3f2652'}, /* Sister 2: Dusty Lavender */
+  {col:'#5f8fb8',trim:'#f3ece0',acc:'#223d5e'}, /* Sister 3: Powder Blue */
+  {col:'#64997a',trim:'#f4ecdc',acc:'#224732'}, /* Sister 4: Mint Sage Green */
+  {col:'#c7707a',trim:'#f5ebdc',acc:'#662330'}, /* Sister 5: Dusty Rose Coral */
+  {col:'#cf8a5e',trim:'#f5ead8',acc:'#562b1f'}, /* Sister 6: Warm Terracotta Peach */
+  {col:'#549198',trim:'#f2eadc',acc:'#1e424d'}, /* Sister 7: Seafoam Teal */
+  {col:'#9b73a2',trim:'#f2e7d8',acc:'#43264d'}, /* flanking right */
+  {col:'#72926e',trim:'#f0e8d8',acc:'#2b452d'}
+];
 const wins=[];
 
 function paintSky(){
   const sky=b.createLinearGradient(0,0,0,BASE);
-  sky.addColorStop(0,'#070a1c');sky.addColorStop(.45,'#171a38');sky.addColorStop(.78,'#372748');sky.addColorStop(1,'#64404c');
+  sky.addColorStop(0,'#06091a');sky.addColorStop(.42,'#141938');sky.addColorStop(.76,'#332648');sky.addColorStop(1,'#623f4d');
   b.fillStyle=sky;b.fillRect(0,0,SW,BASE+40);
-  /* soft crescent moon veiled in high twilight clouds */
-  const mx=SW*.64,my=86;
-  const mg=b.createRadialGradient(mx,my,4,mx,my,110);
-  mg.addColorStop(0,'rgba(255,244,214,.32)');mg.addColorStop(.35,'rgba(235,205,190,.10)');mg.addColorStop(1,'rgba(0,0,0,0)');
-  b.fillStyle=mg;b.fillRect(mx-110,my-110,220,220);
-  b.save();b.fillStyle='#fff4d6';b.beginPath();b.arc(mx,my,16,0,7);b.fill();
-  b.fillStyle='#131630';b.beginPath();b.arc(mx+6,my-3,14,0,7);b.fill();b.restore();
-  /* rain clouds, soft washes lit rose-amber by San Francisco twilight */
-  for(let i=0;i<52;i++){const x=rnd()*SW,y=18+rnd()*250,w=170+rnd()*340,h=28+rnd()*48;
+  /* soft crescent moon in the upper twilight sky */
+  const mx=SW*.67,my=68;
+  const mg=b.createRadialGradient(mx,my,4,mx,my,100);
+  mg.addColorStop(0,'rgba(255,244,214,.30)');mg.addColorStop(.35,'rgba(235,205,190,.09)');mg.addColorStop(1,'rgba(0,0,0,0)');
+  b.fillStyle=mg;b.fillRect(mx-100,my-100,200,200);
+  b.save();b.fillStyle='#fff4d6';b.beginPath();b.arc(mx,my,14,0,7);b.fill();
+  b.fillStyle='#10142e';b.beginPath();b.arc(mx+5.5,my-2.5,12.5,0,7);b.fill();b.restore();
+  /* twilight clouds */
+  for(let i=0;i<44;i++){const x=rnd()*SW,y=14+rnd()*210,w=160+rnd()*320,h=24+rnd()*42;
     for(const o of [0,-SW,SW]){const gr=b.createRadialGradient(x+o,y,0,x+o,y,w);
-      gr.addColorStop(0,i%3?'rgba(110,96,145,.11)':'rgba(225,155,120,.11)');gr.addColorStop(1,'rgba(0,0,0,0)');
+      gr.addColorStop(0,i%3?'rgba(105,94,148,.10)':'rgba(220,150,120,.10)');gr.addColorStop(1,'rgba(0,0,0,0)');
       b.save();b.translate(x+o,y);b.scale(1,h/w);b.translate(-x-o,-y);b.fillStyle=gr;b.fillRect(x+o-w,y-w,2*w,2*w);b.restore();}}
-  /* warm golden-rose horizon glow behind Alamo Square */
-  const hz=b.createLinearGradient(0,200,0,BASE);hz.addColorStop(0,'rgba(255,175,115,0)');hz.addColorStop(.65,'rgba(240,155,110,.18)');hz.addColorStop(1,'rgba(255,185,115,.36)');
-  b.fillStyle=hz;b.fillRect(0,200,SW,BASE-200);
-  /* downtown skyline behind the Victorians */
+  /* warm dusk horizon glow behind Alamo Square */
+  const hz=b.createLinearGradient(0,180,0,BASE);hz.addColorStop(0,'rgba(255,175,115,0)');hz.addColorStop(.65,'rgba(230,148,112,.16)');hz.addColorStop(1,'rgba(255,180,118,.30)');
+  b.fillStyle=hz;b.fillRect(0,180,SW,BASE-180);
+  /* San Francisco Financial District skyline rising clearly behind the Seven Sisters */
   let x=0;
-  while(x<SW){const w=38+rnd()*86,top=76+rnd()*148+(Math.abs(Math.sin(x/SW*Math.PI*2))*44);
-    const col=['#1f213a','#262744','#1b1d34','#2c2946'][Math.floor(rnd()*4)];
+  while(x<SW){
+    const centerDist=Math.abs(x/SW-.5);
+    const w=34+rnd()*66;
+    const top=centerDist<.26?(52+rnd()*92):(110+rnd()*130);
+    const col=['#1b1e38','#222442','#181a32','#272746'][Math.floor(rnd()*4)];
     const pth=()=>{b.beginPath();b.moveTo(x,BASE);b.lineTo(x,top);
-      if(rnd()<.16){b.lineTo(x+w/2,top-55-rnd()*70);}else if(rnd()<.2){b.lineTo(x+w*.2,top);b.lineTo(x+w*.2,top-20);b.lineTo(x+w*.8,top-20);b.lineTo(x+w*.8,top);}
+      if(rnd()<.2){b.lineTo(x+w*.18,top);b.lineTo(x+w*.18,top-18);b.lineTo(x+w*.82,top-18);b.lineTo(x+w*.82,top);}
       b.lineTo(x+w,top);b.lineTo(x+w,BASE);b.closePath();};
     b.fillStyle=col;pth();b.fill();
-    for(let wy=top+10;wy<BASE-20;wy+=13)for(let wx=x+6;wx<x+w-8;wx+=10){
-      if(rnd()<.48){b.fillStyle=rnd()<.78?'rgba(255,218,148,.82)':'rgba(215,228,255,.68)';b.fillRect(wx,wy,4,6);}}
-    if(rnd()<.22)bulbs.push([x+w/2,top-4,'#ff7a68',2.2,rnd()*6]);
-    x+=w+rnd()*6;}
-  /* iconic SF skyline accents: tapered pyramid spire + rounded glowing tower */
-  const px=SW*.44,pw=64,pt=34;
-  b.fillStyle='#2b2c48';b.beginPath();b.moveTo(px-pw/2,BASE);b.lineTo(px-8,pt+46);b.lineTo(px,pt);b.lineTo(px+8,pt+46);b.lineTo(px+pw/2,BASE);b.closePath();b.fill();
-  b.strokeStyle='rgba(255,220,170,.28)';b.lineWidth=1.2;b.stroke();
-  bulbs.push([px,pt+2,'#ffe4a8',4.2,1.2,1]);
-  const sx=SW*.54,sw=68,st2=48;
-  b.fillStyle='#262844';b.beginPath();b.moveTo(sx-sw/2,BASE);b.lineTo(sx-sw/2,st2+44);b.quadraticCurveTo(sx,st2-10,sx+sw/2,st2+44);b.lineTo(sx+sw/2,BASE);b.closePath();b.fill();
-  const sTop=b.createRadialGradient(sx,st2+24,4,sx,st2+24,52);sTop.addColorStop(0,'rgba(255,200,145,.36)');sTop.addColorStop(1,'rgba(255,180,120,0)');
-  b.fillStyle=sTop;b.fillRect(sx-55,st2-25,110,100);
-  /* soft misty rose-violet band separating downtown from the Victorians */
-  const mist=b.createLinearGradient(0,290,0,BASE);mist.addColorStop(0,'rgba(95,78,118,0)');mist.addColorStop(1,'rgba(145,105,115,.38)');
-  b.fillStyle=mist;b.fillRect(0,290,SW,BASE-290);
+    for(let wy=top+9;wy<BASE-120;wy+=11)for(let wx=x+6;wx<x+w-7;wx+=9){
+      if(rnd()<.46){b.fillStyle=rnd()<.76?'rgba(255,218,148,.78)':'rgba(210,228,255,.64)';b.fillRect(wx,wy,3.5,5);}}
+    if(rnd()<.25)bulbs.push([x+w/2,top-4,'#ff6e5e',2.0,rnd()*6]);
+    x+=w+2+rnd()*6;
+  }
+  /* iconic Transamerica Pyramid (left-center behind the Sisters) */
+  const px=SW*.41,pw=60,pt=20;
+  b.fillStyle='#2a2c4a';b.beginPath();b.moveTo(px-pw/2,BASE);b.lineTo(px-9,pt+68);b.lineTo(px-14,pt+70);b.lineTo(px-14,pt+145);b.lineTo(px-8,pt+64);b.lineTo(px,pt);b.lineTo(px+8,pt+64);b.lineTo(px+14,pt+145);b.lineTo(px+14,pt+70);b.lineTo(px+9,pt+68);b.lineTo(px+pw/2,BASE);b.closePath();b.fill();
+  b.fillStyle='#2a2c4a';b.beginPath();b.moveTo(px-pw/2,BASE);b.lineTo(px,pt);b.lineTo(px+pw/2,BASE);b.closePath();b.fill();
+  /* lit pyramid rows */
+  for(let wy=pt+46;wy<BASE-160;wy+=10){const frac=(wy-pt)/(BASE-pt);const hw=pw*.42*frac;
+    for(let wx=px-hw;wx<px+hw;wx+=7){if(rnd()<.55){b.fillStyle='rgba(255,224,165,.7)';b.fillRect(wx,wy,3,4);}}}
+  bulbs.push([px,pt+2,'#ffe9b5',4.5,1.2,1]);
+  /* iconic Salesforce Tower (right-center behind the Sisters) with softly lit curved crown */
+  const sx=SW*.57,sw=58,st2=18;
+  b.fillStyle='#232645';b.beginPath();b.moveTo(sx-sw/2,BASE);b.lineTo(sx-sw*.44,st2+38);b.quadraticCurveTo(sx,st2-12,sx+sw*.44,st2+38);b.lineTo(sx+sw/2,BASE);b.closePath();b.fill();
+  for(let wy=st2+44;wy<BASE-160;wy+=10)for(let wx=sx-sw*.34;wx<sx+sw*.34;wx+=8){
+    if(rnd()<.5){b.fillStyle='rgba(215,230,255,.62)';b.fillRect(wx,wy,3.5,4.5);}}
+  const sTop=b.createRadialGradient(sx,st2+26,3,sx,st2+26,44);sTop.addColorStop(0,'rgba(255,205,155,.42)');sTop.addColorStop(1,'rgba(255,180,120,0)');
+  b.fillStyle=sTop;b.fillRect(sx-48,st2-22,96,96);
+  /* soft misty violet band behind the Victorians for depth separation */
+  const mist=b.createLinearGradient(0,260,0,BASE);mist.addColorStop(0,'rgba(85,72,115,0)');mist.addColorStop(1,'rgba(128,96,120,.34)');
+  b.fillStyle=mist;b.fillRect(0,260,SW,BASE-260);
 }
 
+/* Authentic Steiner Street Painted Ladies (Seven Sisters stepping up the hill across center) */
 function paintHouses(){
-  const n=11;const ws=Array.from({length:n},()=>.82+rnd()*.36);const sum=ws.reduce((a,c)=>a+c,0);
-  let x=0;const houses=[];
-  for(const w0 of ws){const w=w0/sum*SW;houses.push({x,w,col:PASTEL[houses.length%PASTEL.length],trim:TRIM[Math.floor(rnd()*TRIM.length)],
-    ht:265+rnd()*45,bayLeft:rnd()<.5,gable:rnd()<.8,tower:rnd()<.22});x+=w;}
-  /* shuffle colours a little so neighbours always differ */
-  for(let i=houses.length-1;i>1;i--){const j=1+Math.floor(rnd()*(i-1));if(j!==i-1&&j!==i+1){const t=houses[i].col;houses[i].col=houses[j].col;houses[j].col=t;}}
-  for(const h of houses){
-    const {x,w,col,trim,ht}=h;const top=BASE-ht;const plinth=34,corn=24;
-    const fh=(ht-plinth-corn)/2;
-    /* body */
-    b.__bb=[x,top-w*.45,w,ht+w*.45];
-    wash(b,()=>rr(b,x,top,w,ht),col,5);
-    /* gable or flat cornice */
-    const peak=top-w*.42;
-    if(h.gable){
-      const gp=()=>{b.beginPath();b.moveTo(x-6,top+2);b.lineTo(x+w/2,peak);b.lineTo(x+w+6,top+2);b.closePath();};
-      wash(b,gp,col,3);
-      /* fish-scale shingles in the gable */
-      b.save();gp();b.clip();b.strokeStyle='rgba(42,34,56,.18)';b.lineWidth=.9;
-      for(let yy=top-4,k=0;yy>peak;yy-=11,k++){for(let xx=x-10+(k%2)*6;xx<x+w+10;xx+=12){b.beginPath();b.arc(xx,yy,6,0,Math.PI);b.stroke();}}
-      b.restore();
-      b.fillStyle=trim;b.beginPath();b.moveTo(x-10,top+4);b.lineTo(x+w/2,peak-9);b.lineTo(x+w+10,top+4);b.lineTo(x+w+3,top+4);b.lineTo(x+w/2,peak+2);b.lineTo(x-3,top+4);b.closePath();b.fill();
-      /* finial */
-      b.fillStyle=trim;b.fillRect(x+w/2-2,peak-26,4,18);
-      b.beginPath();b.arc(x+w/2,peak-28,4,0,7);b.fill();
-      /* fairy lights along the gable */
-      for(let k=1;k<14;k++){const u=k/14;const lx=u<.5?x-10+(w/2+10)*u*2:x+w/2+(w/2+10)*(u-.5)*2,ly=u<.5?top+4+(peak-9-top-4)*u*2:peak-9+(top+4-peak+9)*(u-.5)*2;
-        bulbs.push([lx,ly+4,FAIRY[k%FAIRY.length],2.4,rnd()*6]);}
-      /* attic window: round top */
-      wins.push({x:x+w/2-11,y:top-w*.2,w:22,h:30,arch:true,trim});
-    }
-    /* cornice band with brackets and dentils */
-    b.fillStyle=trim;b.fillRect(x,top,w,corn);
-    for(let k=x+6;k<x+w-4;k+=7)b.fillStyle='rgba(42,34,56,.35)',b.fillRect(k,top+corn-7,3,5);
-    for(let k=0;k<5;k++){const bxp=x+6+k*(w-16)/4;b.fillStyle=trim;b.fillRect(bxp,top+corn-2,6,12);inkRect(b,bxp,top+corn-2,6,12,.9);}
-    inkLine(b,x-4,top,x+w+4,top,1.6);inkLine(b,x-2,top+corn,x+w+2,top+corn,1.2);
-    /* turret */
-    if(h.tower){const tx=h.bayLeft?x+w*.25:x+w*.75,tw=w*.36;
-      wash(b,()=>rr(b,tx-tw/2,top-30,tw,40),col,1);
-      b.fillStyle=shade(col,.78);b.beginPath();b.moveTo(tx-tw/2-6,top-30);b.lineTo(tx,top-30-tw*1.3);b.lineTo(tx+tw/2+6,top-30);b.closePath();b.fill();
-      inkLine(b,tx-tw/2-6,top-30,tx,top-30-tw*1.3,1.5);inkLine(b,tx,top-30-tw*1.3,tx+tw/2+6,top-30,1.5);inkLine(b,tx-tw/2-6,top-30,tx+tw/2+6,top-30,1.3);
-      wins.push({x:tx-8,y:top-24,w:16,h:20,trim});}
-    /* bay window section */
-    const bw=w*.52,bxx=h.bayLeft?x+6:x+w-6-bw;
-    const by0=top+corn+4,by1=BASE-plinth;
-    b.fillStyle=shade(col,.86);b.fillRect(bxx,by0,bw,by1-by0);
-    b.fillStyle='rgba(40,30,70,.15)';b.fillRect(bxx,by0,bw*.16,by1-by0);b.fillRect(bxx+bw*.84,by0,bw*.16,by1-by0);
-    inkRect(b,bxx,by0,bw,by1-by0,1.4);inkLine(b,bxx+bw*.16,by0,bxx+bw*.16,by1,.9);inkLine(b,bxx+bw*.84,by0,bxx+bw*.84,by1,.9);
-    b.fillStyle=trim;b.fillRect(bxx-3,by0+fh-6,bw+6,8);inkRect(b,bxx-3,by0+fh-6,bw+6,8,1);
-    for(let f=0;f<2;f++){const fy=by0+f*fh+fh*.16,wh=fh*.6;
-      const ws2=[[bxx+bw*.03,bw*.11],[bxx+bw*.24,bw*.52],[bxx+bw*.86,bw*.11]];
-      for(const [wx,ww] of ws2)wins.push({x:wx,y:fy,w:ww,h:wh,trim,big:ww>30,arch:f===1&&ww>30});}
-    /* door side */
-    const dxx=h.bayLeft?x+bw+14:x+12,dw=w-bw-26;
-    wins.push({x:dxx+dw*.18,y:by0+fh*.16,w:dw*.64,h:fh*.62,trim,arch:true});
-    const door={x:dxx+dw*.2,y:by0+fh+fh*.12,w:dw*.6,h:by1-(by0+fh+fh*.12)};
-    b.fillStyle=trim;b.fillRect(door.x-5,door.y-12,door.w+10,door.h+12);inkRect(b,door.x-5,door.y-12,door.w+10,door.h+12,1.2);
-    const dcol=['#7a2f3a','#2f5a4a','#3a3f7a','#6a4a7a'][Math.floor(rnd()*4)];
-    b.fillStyle=dcol;b.beginPath();b.moveTo(door.x,door.y+door.h);b.lineTo(door.x,door.y+door.w*.5);b.arc(door.x+door.w/2,door.y+door.w*.5,door.w/2,Math.PI,0);b.lineTo(door.x+door.w,door.y+door.h);b.closePath();b.fill();
-    /* fanlight glow + door wreath */
-    wins.push({x:door.x+door.w*.2,y:door.y+door.w*.12,w:door.w*.6,h:door.w*.28,trim:dcol,fan:true});
-    h.wreath=[door.x+door.w/2,door.y+door.w*.95,door.w*.26];
-    /* plinth + stoop stairs */
-    b.fillStyle=shade(col,.7);b.fillRect(x,BASE-plinth,w,plinth);inkLine(b,x,BASE-plinth,x+w,BASE-plinth,1.2);
-    for(let s=0;s<4;s++){const sy=BASE-plinth+s*plinth/4,sw=door.w+16+s*8;b.fillStyle=trim;b.fillRect(door.x+door.w/2-sw/2,sy,sw,plinth/4);inkRect(b,door.x+door.w/2-sw/2,sy,sw,plinth/4,.9);}
-    inkLine(b,x,top-2,x,BASE,1.4);
+  const n=SISTERS.length;
+  const w=SW/n;
+  /* Stepped Steiner Street hill profile: rises steadily across Sisters 1..7 (indices 2..8), wraps smoothly at edges */
+  const elev=[0,12,0,15,30,45,60,75,90,54,24];
+  const houses=[];
+  for(let i=0;i<n;i++){
+    const pal=SISTERS[i];
+    houses.push({i,x:i*w,w,col:pal.col,trim:pal.trim,acc:pal.acc,ht:262,el:elev[i]});
   }
-  /* gentle blue-hour dusk wash so the pastel Victorians stay luminous */
+
+  for(const h of houses){
+    const {x,w,col,trim,acc,ht,el}=h;
+    const gndY=BASE-el;                /* house ground level on the hill */
+    const top=gndY-ht;                 /* main cornice level */
+    const plinth=36+el;                /* foundation reaches smoothly down to BASE */
+    const corn=18;
+    const fh=(ht-36-corn)/2;           /* story height (2 main stories above basement plinth) */
+    const bayW=w*.56, bayX=x+4;        /* signature 2-story slanted bay on the LEFT */
+    const porchX=bayX+bayW+3, porchW=w-(bayW+10); /* recessed arched portico on the RIGHT */
+    const gablePeak=top-bayW*.62;
+
+    /* 1. Dark pitched roof silhouette behind the house (gives true 3D Queen Anne depth) */
+    b.fillStyle='#242134';
+    b.beginPath();b.moveTo(x+2,top+4);b.lineTo(x+w*.52,gablePeak+10);b.lineTo(x+w-2,top+4);b.closePath();b.fill();
+    /* side roof over porch side */
+    b.fillStyle='#2c273e';b.fillRect(porchX-4,top-16,porchW+6,22);
+
+    /* 2. Main clapboard house body + subtle horizontal siding lines */
+    b.__bb=[x,gablePeak,w,BASE-gablePeak];
+    wash(b,()=>rr(b,x+1,top,w-2,BASE-top),col,4);
+    b.fillStyle='rgba(255,250,242,.08)';
+    for(let yy=top+corn;yy<gndY-36;yy+=7)b.fillRect(x+2,yy,w-4,1);
+    /* subtle vertical shadow seam separating neighboring Sisters */
+    b.fillStyle='rgba(18,14,32,.36)';b.fillRect(x,top,3,BASE-top);
+
+    /* 3. Iconic front-facing Queen Anne triangular gable over the bay side */
+    const gcx=bayX+bayW/2;
+    const gp=()=>{b.beginPath();b.moveTo(bayX-5,top+3);b.lineTo(gcx,gablePeak);b.lineTo(bayX+bayW+5,top+3);b.closePath();};
+    wash(b,gp,col,2);
+    /* delicate fish-scale shingles inside the gable */
+    b.save();gp();b.clip();
+    b.strokeStyle='rgba(36,28,50,.22)';b.lineWidth=.9;
+    for(let yy=top-2,k=0;yy>gablePeak+12;yy-=9,k++){
+      for(let xx=bayX-6+(k%2)*5;xx<bayX+bayW+6;xx+=10){b.beginPath();b.arc(xx,yy,5,0,Math.PI);b.stroke();}
+    }
+    /* Victorian sunburst gingerbread rays in the gable peak */
+    b.strokeStyle=trim;b.globalAlpha=.85;b.lineWidth=1.4;
+    for(let a=0;a<7;a++){const ang=Math.PI*.18+a*(Math.PI*.64/6);
+      b.beginPath();b.moveTo(gcx,gablePeak+8);b.lineTo(gcx+Math.cos(ang)*22,gablePeak+8+Math.sin(ang)*22);b.stroke();}
+    b.globalAlpha=1;b.restore();
+    /* deep eave shadow + bold cream bargeboard gable trim + accent pinstripe */
+    b.fillStyle='rgba(18,14,32,.32)';b.beginPath();b.moveTo(bayX-8,top+8);b.lineTo(gcx,gablePeak-2);b.lineTo(bayX+bayW+8,top+8);b.lineTo(bayX+bayW+1,top+8);b.lineTo(gcx,gablePeak+7);b.lineTo(bayX-1,top+8);b.closePath();b.fill();
+    b.fillStyle=trim;b.beginPath();b.moveTo(bayX-9,top+5);b.lineTo(gcx,gablePeak-8);b.lineTo(bayX+bayW+9,top+5);b.lineTo(bayX+bayW+1,top+5);b.lineTo(gcx,gablePeak+3);b.lineTo(bayX-1,top+5);b.closePath();b.fill();
+    b.strokeStyle=acc;b.lineWidth=1.8;b.beginPath();b.moveTo(bayX-6,top+4);b.lineTo(gcx,gablePeak-4);b.lineTo(bayX+bayW+6,top+4);b.stroke();
+    /* ornate roof-crest finial */
+    b.fillStyle=trim;b.fillRect(gcx-1.8,gablePeak-22,3.6,15);
+    b.beginPath();b.arc(gcx,gablePeak-23,3.2,0,7);b.fill();
+    /* subtle warm fairy lights along the gable eave */
+    for(let k=1;k<10;k++){const u=k/10;const lx=u<.5?bayX-8+(bayW/2+8)*u*2:gcx+(bayW/2+8)*(u-.5)*2;
+      const ly=u<.5?top+5+(gablePeak-8-top-5)*u*2:gablePeak-8+(top+5-gablePeak+8)*(u-.5)*2;
+      bulbs.push([lx,ly+3,FAIRY[k%FAIRY.length],2.0,rnd()*6]);}
+    /* small arched attic window centered inside the gable */
+    wins.push({x:gcx-9,y:top-bayW*.30,w:18,h:24,arch:true,trim,acc});
+
+    /* 4. Main bracketed cornice across the house + gable horizontal tie-beam */
+    b.fillStyle=trim;b.fillRect(x+1,top,w-2,corn);
+    b.fillStyle=acc;b.fillRect(x+1,top+corn-5,w-2,3.5);
+    /* cornice dentils & brackets */
+    for(let k=x+6;k<x+w-6;k+=8){b.fillStyle='rgba(36,28,50,.32)';b.fillRect(k,top+corn-10,3,5);}
+    for(let k=0;k<6;k++){const bxp=x+5+k*(w-14)/5;b.fillStyle=trim;b.fillRect(bxp,top+corn-2,5,10);b.fillStyle=acc;b.fillRect(bxp+1,top+corn+3,3,4);}
+
+    /* 5. Signature 3-faceted projecting slanted bay window (2 full stories!) */
+    const by0=top+corn+3, by1=gndY-36;
+    const sideW=bayW*.19, midW=bayW*.62;
+    /* angled side facets slightly shaded for genuine 3D bay projection */
+    b.fillStyle=shade(col,.76);b.fillRect(bayX,by0,sideW,by1-by0);
+    b.fillStyle=shade(col,.70);b.fillRect(bayX+sideW+midW,by0,sideW,by1-by0);
+    /* bright projecting center bay face */
+    b.fillStyle=shade(col,1.03);b.fillRect(bayX+sideW,by0,midW,by1-by0);
+    /* crisp cream corner pilasters framing the bay facets */
+    b.fillStyle=trim;
+    b.fillRect(bayX,by0,3,by1-by0);
+    b.fillRect(bayX+sideW-1.5,by0,3,by1-by0);
+    b.fillRect(bayX+sideW+midW-1.5,by0,3,by1-by0);
+    b.fillRect(bayX+bayW-3,by0,3,by1-by0);
+    /* carved Victorian spandrel panel & molded belt cornice between 1st & 2nd floor bays */
+    const midY=by0+fh-4;
+    b.fillStyle=trim;b.fillRect(bayX-3,midY-4,bayW+6,16);
+    b.fillStyle=acc;b.fillRect(bayX+3,midY,bayW-6,8);
+    b.fillStyle=trim;b.fillRect(bayX+sideW+6,midY+2,midW-12,4);
+    /* lower apron spandrel panel under 1st floor bay */
+    b.fillStyle=trim;b.fillRect(bayX-2,by1-14,bayW+4,14);
+    b.fillStyle=acc;b.fillRect(bayX+4,by1-11,bayW-8,8);
+    /* 3 tall narrow Victorian sash windows per bay floor (center wide + 2 slender angled side panes) */
+    for(let f=0;f<2;f++){
+      const fy=by0+f*fh+13, wh=fh-26;
+      wins.push({x:bayX+4,y:fy,w:sideW-7,h:wh,trim,acc,narrow:true});
+      wins.push({x:bayX+sideW+7,y:fy,w:midW-14,h:wh,trim,acc,big:f===1});
+      wins.push({x:bayX+sideW+midW+3,y:fy,w:sideW-7,h:wh,trim,acc,narrow:true});
+    }
+
+    /* 6. Porch side (RIGHT): 2nd-floor ornate Victorian parlor window + covered arched entrance portico */
+    /* 2nd-floor window over porch with decorative pediment hood */
+    const pw2=porchW*.68, px2=porchX+(porchW-pw2)/2, py2=by0+14, ph2=fh-26;
+    b.fillStyle=trim;b.beginPath();b.moveTo(px2-5,py2-2);b.lineTo(px2+pw2/2,py2-11);b.lineTo(px2+pw2+5,py2-2);b.closePath();b.fill();
+    b.fillStyle=acc;b.fillRect(px2-4,py2-4,pw2+8,3);
+    wins.push({x:px2,y:py2,w:pw2,h:ph2,trim,acc,arch:true});
+
+    /* covered portico roof cornice + recessed shaded porch vestibule */
+    const portY=by0+fh-2, portH=by1-portY;
+    b.fillStyle=trim;b.fillRect(porchX-3,portY-4,porchW+6,10);
+    b.fillStyle=acc;b.fillRect(porchX-1,portY+2,porchW+2,3);
+    /* deep warm-shaded recessed portico interior */
+    const pg=b.createLinearGradient(0,portY+6,0,by1);pg.addColorStop(0,'#2e2234');pg.addColorStop(.5,'#3d2b3c');pg.addColorStop(1,'#241b2c');
+    b.fillStyle=pg;b.fillRect(porchX+2,portY+6,porchW-4,portH-6);
+    /* recessed paneled Victorian front door + glowing fanlight transom */
+    const dw=porchW*.58, dx=porchX+(porchW-dw)/2, dy=portY+18, dh=by1-dy;
+    b.fillStyle=trim;b.fillRect(dx-3,dy-4,dw+6,dh+4);
+    b.fillStyle=acc;b.fillRect(dx,dy,dw,dh);
+    b.fillStyle='rgba(255,240,215,.16)';b.fillRect(dx+4,dy+dh*.48,dw-8,dh*.38);
+    wins.push({x:dx+2,y:dy+2,w:dw-4,h:dw*.34,trim:acc,acc,fan:true});
+    h.wreath=[dx+dw/2,dy+dw*.62,Math.max(4.5,dw*.24)];
+    /* graceful cream porch columns + Victorian corner arch brackets framing the opening */
+    b.fillStyle=trim;
+    b.fillRect(porchX+1,portY+5,5,portH-5);
+    b.fillRect(porchX+porchW-6,portY+5,5,portH-5);
+    b.beginPath();b.moveTo(porchX+5,portY+6);b.lineTo(porchX+porchW-5,portY+6);b.lineTo(porchX+porchW-5,portY+22);
+    b.quadraticCurveTo(porchX+porchW-5,portY+10,porchX+porchW/2,portY+10);
+    b.quadraticCurveTo(porchX+5,portY+10,porchX+5,portY+22);b.closePath();b.fill();
+    /* warm porch globe lantern hanging under the arch */
+    bulbs.push([porchX+porchW/2,portY+15,'#ffdfa0',3.4,rnd()*6]);
+
+    /* 7. Stepped rusticated stone foundation plinth + iconic white front stairs with railings */
+    b.fillStyle=shade(col,.55);b.fillRect(x+1,gndY-36,w-2,plinth);
+    b.fillStyle=trim;b.fillRect(x+1,gndY-38,w-2,4);
+    /* subtle stone block coursing on foundation */
+    b.fillStyle='rgba(20,16,32,.18)';
+    for(let sy=gndY-26;sy<BASE;sy+=10)b.fillRect(x+2,sy,w-4,1);
+    /* small basement window under the bay */
+    b.fillStyle='rgba(35,30,48,.75)';b.fillRect(bayX+sideW+6,gndY-26,midW-12,16);
+    b.fillStyle=trim;b.fillRect(bayX+sideW+4,gndY-10,midW-8,2.5);
+    /* white/cream stepped front stairs climbing up to the porch */
+    const stairSteps=5+Math.floor(el/18);
+    const stairH=BASE-(gndY-36);
+    for(let s=0;s<stairSteps;s++){
+      const sy=(gndY-36)+s*(stairH/stairSteps);
+      const sw=porchW+2+s*2.5;
+      const sx2=porchX+porchW/2-sw/2;
+      b.fillStyle=s%2?trim:shade(trim,.86);
+      b.fillRect(sx2,sy,sw,stairH/stairSteps+1);
+      b.fillStyle='rgba(30,24,42,.22)';b.fillRect(sx2,sy,sw,1.5);
+    }
+    /* stair side balustrades */
+    b.fillStyle=trim;
+    b.fillRect(porchX-1,gndY-46,3.5,stairH+10);
+    b.fillRect(porchX+porchW-2.5,gndY-46,3.5,stairH+10);
+  }
+
+  /* light blue-hour atmospheric veil so the iconic polychrome pastels stay vivid & crisp */
   b.save();b.globalCompositeOperation='multiply';
-  const nt=b.createLinearGradient(0,150,0,BASE);nt.addColorStop(0,'#a9a4ce');nt.addColorStop(1,'#d4c4d4');
+  const nt=b.createLinearGradient(0,120,0,BASE);nt.addColorStop(0,'#c6c2de');nt.addColorStop(1,'#e6d8e4');
   b.fillStyle=nt;b.fillRect(0,0,SW,BASE+2);b.restore();
+
   for(const w of wins)paintWindow(w);
   for(const h of houses){const [wx,wy,r]=h.wreath;paintWreath(b,wx,wy,r,true);}
-  /* warm golden spill and porch uplight across the pastel facades */
+
+  /* gentle warm golden window glow (restrained so it enhances the pastel trim instead of washing it out) */
   b.save();b.globalCompositeOperation='lighter';
-  for(const w of wins){const cx=w.x+w.w/2,cy=w.y+w.h*.55,R=Math.max(w.w,w.h)*1.65;
-    const gr=b.createRadialGradient(cx,cy,0,cx,cy,R);gr.addColorStop(0,'rgba(255,190,115,.15)');gr.addColorStop(.5,'rgba(255,165,95,.05)');gr.addColorStop(1,'rgba(255,160,90,0)');b.fillStyle=gr;b.fillRect(cx-R,cy-R,2*R,2*R);}
+  for(const w of wins){const cx=w.x+w.w/2,cy=w.y+w.h*.55,R=Math.max(w.w,w.h)*1.35;
+    const gr=b.createRadialGradient(cx,cy,0,cx,cy,R);gr.addColorStop(0,'rgba(255,192,118,.09)');gr.addColorStop(.55,'rgba(255,165,95,.03)');gr.addColorStop(1,'rgba(255,160,90,0)');b.fillStyle=gr;b.fillRect(cx-R,cy-R,2*R,2*R);}
   b.restore();
 }
 function paintWreath(c,x,y,r,bow){
@@ -297,38 +416,46 @@ function paintWreath(c,x,y,r,bow){
   if(bow){c.fillStyle='#d4343f';c.beginPath();c.moveTo(x,y+r);c.lineTo(x-r*.55,y+r*.7);c.lineTo(x-r*.5,y+r*1.3);c.closePath();c.moveTo(x,y+r);c.lineTo(x+r*.55,y+r*.7);c.lineTo(x+r*.5,y+r*1.3);c.closePath();c.fill();}
 }
 function paintWindow(w){
-  const {x,y,trim}=w,ww=w.w,hh=w.h;
+  const {x,y,trim,acc}=w,ww=w.w,hh=w.h;
   const pth=()=>{b.beginPath();if(w.arch){b.moveTo(x,y+hh);b.lineTo(x,y+ww/2);b.arc(x+ww/2,y+ww/2,ww/2,Math.PI,0);b.lineTo(x+ww,y+hh);b.closePath();}else b.rect(x,y,ww,hh);};
-  if(!w.fan){b.save();b.fillStyle=shade(trim.length===7?trim:'#fbf3e4',.68);b.translate(x+ww/2,y+hh/2);b.scale((ww+7)/ww,(hh+7)/hh);b.translate(-x-ww/2,-y-hh/2);pth();b.fill();b.restore();}
-  const gl2=b.createLinearGradient(0,y,0,y+hh);gl2.addColorStop(0,'#ffe7a8');gl2.addColorStop(.6,'#ffc06a');gl2.addColorStop(1,'#e8894a');
-  b.fillStyle=gl2;pth();b.fill();
+  /* outer cream window casing + recessed accent sash frame */
+  if(!w.fan){
+    b.save();b.fillStyle=trim||'#f7f0e2';b.translate(x+ww/2,y+hh/2);b.scale((ww+6)/ww,(hh+6)/hh);b.translate(-x-ww/2,-y-hh/2);pth();b.fill();b.restore();
+    b.save();b.fillStyle=acc||'#3a2e42';b.translate(x+ww/2,y+hh/2);b.scale((ww+2.5)/ww,(hh+2.5)/hh);b.translate(-x-ww/2,-y-hh/2);pth();b.fill();b.restore();
+  }
+  const lit=w.fan||w.big||rnd()<.78;
+  if(lit){
+    const gl2=b.createLinearGradient(0,y,0,y+hh);gl2.addColorStop(0,'#ffe1a0');gl2.addColorStop(.6,'#f5b25c');gl2.addColorStop(1,'#d4753a');
+    b.fillStyle=gl2;
+  }else{
+    const gl2=b.createLinearGradient(0,y,0,y+hh);gl2.addColorStop(0,'#2b344d');gl2.addColorStop(1,'#182034');
+    b.fillStyle=gl2;
+  }
+  pth();b.fill();
   if(w.fan)return;
-  /* glowing miniature Christmas tree silhouette inside large parlor bay windows */
-  if(w.big){
+  if(lit&&w.big){
     b.save();pth();b.clip();
-    const tx=x+ww*.5,ty=y+hh*.18,th=hh*.82,tw=ww*.36;
-    b.fillStyle='rgba(26,68,46,.72)';
+    const tx=x+ww*.5,ty=y+hh*.20,th=hh*.80,tw=ww*.34;
+    b.fillStyle='rgba(24,62,42,.78)';
     b.beginPath();b.moveTo(tx,ty);b.lineTo(tx+tw,ty+th);b.lineTo(tx-tw,ty+th);b.closePath();b.fill();
-    for(let k=0;k<7;k++){const u=(k+1)/8;const ox=tx+(rnd()-.5)*tw*1.4*u,oy=ty+th*u;
-      bulbs.push([ox,oy,k%3?'#ffe39b':'#ff7a70',1.4,rnd()*6]);}
+    for(let k=0;k<6;k++){const u=(k+1)/7;const ox=tx+(rnd()-.5)*tw*1.3*u,oy=ty+th*u;
+      bulbs.push([ox,oy,k%3?'#ffe39b':'#ff7a70',1.3,rnd()*6]);}
     b.restore();
   }
-  /* curtains */
-  if(ww>14){b.save();pth();b.clip();b.fillStyle=['rgba(220,110,120,.55)','rgba(250,235,210,.5)','rgba(150,190,160,.5)'][Math.floor(rnd()*3)];
-    b.beginPath();b.moveTo(x,y);b.lineTo(x+ww*.28,y);b.quadraticCurveTo(x+ww*.08,y+hh*.5,x+ww*.16,y+hh);b.lineTo(x,y+hh);b.fill();
-    b.beginPath();b.moveTo(x+ww,y);b.lineTo(x+ww*.72,y);b.quadraticCurveTo(x+ww*.92,y+hh*.5,x+ww*.84,y+hh);b.lineTo(x+ww,y+hh);b.fill();b.restore();}
-  /* soft sash mullion bar */
-  b.strokeStyle='rgba(92,62,68,.35)';b.lineWidth=1.1;b.beginPath();b.moveTo(x,y+hh*.55);b.lineTo(x+ww,y+hh*.55);b.stroke();
-  /* sill */
-  b.fillStyle=trim;b.fillRect(x-4,y+hh,ww+8,4);
-  /* wreath in the upper sash, candle on the sill */
-  const r=Math.min(ww,hh)*.2;
-  if(r>2.5)paintWreath(b,x+ww/2,y+hh*.3,r,r>4);
-  const cw=Math.max(2.4,ww*.07),ch=Math.max(5,hh*.18);
-  b.fillStyle='#fffaf0';b.fillRect(x+ww/2-cw/2,y+hh-ch,cw,ch);
-  if(w.big){for(const k of [-1,1]){b.fillStyle='#fffaf0';b.fillRect(x+ww/2+k*ww*.3-cw/2,y+hh-ch*.75,cw,ch*.75);
-    flames.push([x+ww/2+k*ww*.3,y+hh-ch*.75-2,Math.max(2,cw*.8),rnd()*6]);}}
-  flames.push([x+ww/2,y+hh-ch-2,Math.max(2.2,cw*.9),rnd()*6]);
+  if(lit&&ww>16){b.save();pth();b.clip();b.fillStyle=['rgba(210,105,115,.48)','rgba(250,235,210,.45)','rgba(145,185,155,.45)'][Math.floor(rnd()*3)];
+    b.beginPath();b.moveTo(x,y);b.lineTo(x+ww*.24,y);b.quadraticCurveTo(x+ww*.08,y+hh*.5,x+ww*.15,y+hh);b.lineTo(x,y+hh);b.fill();
+    b.beginPath();b.moveTo(x+ww,y);b.lineTo(x+ww*.76,y);b.quadraticCurveTo(x+ww*.92,y+hh*.5,x+ww*.85,y+hh);b.lineTo(x+ww,y+hh);b.fill();b.restore();}
+  /* crisp Victorian double-hung sash bar */
+  b.strokeStyle=acc||'rgba(68,48,58,.65)';b.lineWidth=1.4;b.beginPath();b.moveTo(x,y+hh*.52);b.lineTo(x+ww,y+hh*.52);b.stroke();
+  /* projecting cream sill */
+  b.fillStyle=trim;b.fillRect(x-3.5,y+hh,ww+7,3.5);
+  if(lit&&!w.narrow){
+    const r=Math.min(ww,hh)*.18;
+    if(r>3.2&&rnd()<.55)paintWreath(b,x+ww/2,y+hh*.30,r,r>4.5);
+    const cw=Math.max(2.2,ww*.065),ch=Math.max(4.5,hh*.16);
+    b.fillStyle='#fffaf0';b.fillRect(x+ww/2-cw/2,y+hh-ch,cw,ch);
+    flames.push([x+ww/2,y+hh-ch-2,Math.max(2.0,cw*.85),rnd()*6]);
+  }
 }
 
 /* bare trees, built once as segments so they can wrap the seam */
@@ -373,8 +500,8 @@ function paintPark(){
     bulbs.push([lx,ly-lh-10,'#ffd890',9,rnd()*6,1]);
     const gr=b.createRadialGradient(lx,ly,0,lx,ly,90);gr.addColorStop(0,'rgba(255,200,120,.22)');gr.addColorStop(1,'rgba(255,200,120,0)');
     b.fillStyle=gr;b.beginPath();b.ellipse(lx,ly,90,26,0,0,7);b.fill();}
-  /* slender bare trees framing the pastel houses, wrapped in warm golden fairy lights */
-  for(const [tx,sc] of [[200,.86],[670,.76],[1230,.88],[1680,.78],[1980,.72]]){
+  /* slender bare trees flanking Alamo Square so the Seven Sisters stay unobstructed across center */
+  for(const [tx,sc] of [[150,.82],[315,.72],[1735,.76],[1930,.80]]){
     const segs=[];const ty=lawnTop(tx)+38;
     growTree(tx,ty,74*sc,-Math.PI/2+jit(.10),9.5*sc,0,segs);
     trees.push(segs);
@@ -616,8 +743,9 @@ const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-const U={};for(const n of ['R','T','H','F','S','B','DEN','SPD'])U[n]=gl.getUniformLocation(pr,n);
+const U={};for(const n of ['R','T','H','F','S','B','DEN','SPD','RV'])U[n]=gl.getUniformLocation(pr,n);
 gl.uniform1i(U.S,0);
+gl.uniform1f(U.RV,new URLSearchParams(location.search).has('roofview')?1:0);
 const tb=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tb);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);

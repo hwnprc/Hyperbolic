@@ -44,49 +44,73 @@ vec3 band(vec2 q,float shift){
   vec2 z=ctanh(w*.5);
   return disk(z)*(1.-.35*smoothstep(.86,1.,length(z)));
 }
-// Radial dome raindrops: beads form near the glass crown and slide radially outward toward
-// all sides in seamless wrapped log-polar space (no grid seams, small jewel-like drop size).
+// Uniform-density radial dome rain: drops form across the whole glass roof (including far left/right sides)
+// and run briskly radially outward toward every edge with subtle glistening rain trails.
 uniform float drops;
 vec3 roofDrops(vec3 c,vec2 q){
   vec2 P=vec2(q.x*aspect,q.y);
   float R=length(P),ang=atan(P.y,P.x);
-  for(int L=0;L<2;L++){
+  // Subtle fast radial rain streaks across the entire dome so it truly reads as falling rain
+  if(drops>.05){
+    float sRing=floor(R*5.5-t*2.4);
+    float sAngN=max(28.,floor(2.*PI*max(R,.08)*12.));
+    float sCell=(ang+PI)/(2.*PI/sAngN);
+    float sId=floor(sCell),sF=fract(sCell)-.5;
+    float sh=h1(vec2(sId,sRing)+13.7);
+    if(sh<.48*drops){
+      float sR=fract(R*5.5-t*2.4);
+      float streak=exp(-pow(sF*4.2,2.))*smoothstep(.0,.25,sR)*smoothstep(.95,.3,sR)*smoothstep(.04,.16,R);
+      c+=vec3(.75,.82,.95)*streak*.11*drops;
+    }
+  }
+  for(int L=0;L<3;L++){
     float fl=float(L);
-    float N=L==0?26.:42.;
-    float stepA=2.*PI/N;
-    float sp=L==0?.24:.36;
-    float uR=log(max(R,.018))/stepA-t*sp;
-    float uA=(ang+PI)/stepA;
-    float baseIx=floor(uA),baseIy=floor(uR);
-    for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){
-      float ix=mod(baseIx+float(ox)+N,N);
+    float dr=L==0?.115:(L==1?.082:.058);
+    float sp=L==0?.24:(L==1?.36:.50);
+    float dens=(L==0?.34:(L==1?.42:.46))*drops;
+    float uR=R/dr-t*sp/dr;
+    float baseIy=floor(uR);
+    for(int oy=-1;oy<=1;oy++){
       float iy=baseIy+float(oy);
-      vec2 key=vec2(ix,iy)+vec2(fl*37.,fl*19.);
-      float dens=(L==0?.34:.40)*drops;
-      if(h1(key)>dens)continue;
-      float offA=(h1(key+3.1)-.5)*.85;
-      float offR=(h1(key+7.7)-.5)*.85;
-      float dropAng=(ix+.5+offA)*stepA-PI;
-      float dropR=exp((iy+.5+offR+t*sp)*stepA);
-      if(dropR<.028)continue;
-      vec2 dir=vec2(cos(dropAng),sin(dropAng));
-      vec2 dropP=dropR*dir;
-      float baseRad=(L==0?.015:.009)*(.65+.7*h1(key+11.3));
-      float rad=baseRad*smoothstep(.025,.20,dropR)*(1.-.28*smoothstep(.55,1.35,dropR));
-      vec2 delta=P-dropP;
-      float along=dot(delta,dir);
-      float across=dot(delta,vec2(-dir.y,dir.x));
-      vec2 d=vec2(across,along/1.15)/max(rad,1e-4);
-      float dl=length(d);
-      if(dl<1.){
-        vec2 dq=vec2(dropP.x/aspect,dropP.y);
-        vec2 refractDir=vec2(delta.x/aspect,delta.y);
-        vec3 lens=band(dq-refractDir*2.2,0.)*1.16;
-        float rim=smoothstep(.62,1.,dl);
-        lens*=.76+.24*(1.-rim);
-        lens+=vec3(1.,.95,.85)*pow(max(0.,1.-length(d-vec2(-.32,-.38))*2.3),3.)*.72;
-        c=mix(c,lens,smoothstep(1.,.88,dl));
-      } else if(dl<1.24){c*=1.-.16*smoothstep(1.24,1.,dl);}
+      float ringR=(iy+.5)*dr+t*sp;
+      if(ringR<.022)continue;
+      float N=max(12.,floor(2.*PI*ringR/(dr*1.12)));
+      float stepA=2.*PI/N;
+      float baseIx=floor((ang+PI)/stepA);
+      for(int ox=-1;ox<=1;ox++){
+        float ix=mod(baseIx+float(ox)+N,N);
+        vec2 key=vec2(ix,iy)+vec2(fl*41.,fl*23.);
+        if(h1(key)>dens)continue;
+        float offA=(h1(key+3.1)-.5)*.78;
+        float offR=(h1(key+7.7)-.5)*.72;
+        float dropAng=(ix+.5+offA)*stepA-PI;
+        float dropR=ringR+offR*dr;
+        if(dropR<.025)continue;
+        vec2 dir=vec2(cos(dropAng),sin(dropAng));
+        vec2 dropP=dropR*dir;
+        float baseRad=(L==0?.015:(L==1?.0105:.0072))*(.7+.65*h1(key+11.3));
+        float rad=baseRad*smoothstep(.022,.11,dropR);
+        vec2 delta=P-dropP;
+        float along=dot(delta,dir);
+        float across=dot(delta,vec2(-dir.y,dir.x));
+        // Subtle glistening wet trail behind each sliding bead (toward the center)
+        if(along<0.&&along>-rad*4.2){
+          float tw=rad*.36*(1.+along/(rad*4.2));
+          float tr=smoothstep(tw,tw*.25,abs(across))*(1.+along/(rad*4.2));
+          c+=vec3(.78,.84,.92)*tr*.07;
+        }
+        vec2 d=vec2(across,along/1.32)/max(rad,1e-4);
+        float dl=length(d);
+        if(dl<1.){
+          vec2 dq=vec2(dropP.x/aspect,dropP.y);
+          vec2 refractDir=vec2(delta.x/aspect,delta.y);
+          vec3 lens=band(dq-refractDir*2.0,0.)*1.18;
+          float rim=smoothstep(.60,1.,dl);
+          lens*=.78+.22*(1.-rim);
+          lens+=vec3(1.,.96,.88)*pow(max(0.,1.-length(d-vec2(-.30,-.36))*2.3),3.)*.78;
+          c=mix(c,lens,smoothstep(1.,.86,dl));
+        } else if(dl<1.22){c*=1.-.15*smoothstep(1.22,1.,dl);}
+      }
     }
   }
   return c;
