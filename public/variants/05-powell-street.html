@@ -107,10 +107,10 @@ void main(){
   vec3 col=pic(u)*.9;
   col=mix(col,col*.6+vec3(.05,.06,.09),smoothstep(.6,1.,r)*.5*H);
   vec2 cu;float ru;vec4 d;
-  d=layer(u,11.,.55,1.7,.24,cu,ru); col=shadeDrop(col,d,cu,ru,3.*px/(ru*jac+1e-4),0.);
-  d=layer(u,6.,.9,5.3,.27,cu,ru);   col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),0.);
-  d=layer(u,3.2,1.45,9.1,.3,cu,ru); col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),0.);
-  d=layer(u,1.7,2.3,13.7,.32,cu,ru);col=shadeDrop(col,d,cu,ru,.12,.35);
+  d=layer(u,11.,.55,1.7,.16,cu,ru); col=shadeDrop(col,d,cu,ru,3.*px/(ru*jac+1e-4),0.);
+  d=layer(u,6.,.9,5.3,.18,cu,ru);   col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),0.);
+  d=layer(u,3.2,1.45,9.1,.2,cu,ru); col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),0.);
+  d=layer(u,1.7,2.3,13.7,.21,cu,ru);col=shadeDrop(col,d,cu,ru,.12,.35);
   /* gouache: matte paper grain, pigment blotches, a limited palette */
   vec2 fc=gl_FragCoord.xy/s;
   float grain=vn(fc*520.)*.45+vn(fc*190.)*.35+vn(fc*40.)*.2;

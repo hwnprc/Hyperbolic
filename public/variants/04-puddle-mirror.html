@@ -169,7 +169,7 @@ void main(){
       float pg=1.+a/AIR;
       float sc=mix(2.1,1.,pg*pg);
       vec2 pos=rp.xy*sc;
-      float rd=.026*sc;
+      float rd=.017*sc;
       vec2 v=(p-pos)/rd; float L=length(v);
       if(L<1.){
         float w=atanh_(min(L,.985))*1.25;

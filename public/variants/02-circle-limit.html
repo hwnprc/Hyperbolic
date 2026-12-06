@@ -164,8 +164,8 @@ void main(){
   /* plain rain: drops scattered at random in the hyperbolic plane (no tiling, no geodesic lines),
      so they still shrink toward the rim. P is the integrated fall phase. */
   float k=.45+.75*DEN;
-  col=rainLayer(col,p,u,7.,.9,1.7,.30,px,.18,.7,k);   /* far: small, slow */
-  col=rainLayer(col,p,u,3.4,1.25,5.3,.36,px,0.,1.,k); /* near: the big lens drops */
+  col=rainLayer(col,p,u,7.,.9,1.7,.20,px,.18,.7,k);   /* far: small, slow */
+  col=rainLayer(col,p,u,3.4,1.25,5.3,.24,px,0.,1.,k); /* near: the big lens drops */
   /* rim glow + vignette + warm grade */
   col+=vec3(.6,.5,.4)*smoothstep(.975,1.,r)*.22;
   col*=1.-.28*smoothstep(.72,1.,r);
