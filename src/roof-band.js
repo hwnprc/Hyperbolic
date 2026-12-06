@@ -31,7 +31,13 @@ vec3 disk(vec2 z){return texture2D(img,.5+.5*z*.975).rgb;}
 vec3 diskSoft(vec2 z){vec3 c=vec3(0.);for(int i=0;i<5;i++){float a=float(i)*1.2566;c+=disk(z+.035*vec2(cos(a),sin(a)));}return c/5.;}
 uniform float flatSrc;
 vec3 band(vec2 q,float shift){
-  if(flatSrc>.5)return texture2D(img,clamp(q+vec2(shift/(aspect*PI),0.)+.5,0.,1.)).rgb;  // a scene's own flat roof view
+  if(flatSrc>.5){   // a scene's own flat roof view, with a soft warm bloom around its lights
+    vec2 uv0=clamp(q+vec2(shift/(aspect*PI),0.)+.5,0.,1.);
+    vec3 base=texture2D(img,uv0).rgb,glow=vec3(0.);
+    for(int i=0;i<12;i++){float a=float(i)*.5236,rr=(i<6?.012:.03);
+      vec3 sm=texture2D(img,clamp(uv0+rr*vec2(cos(a)/aspect,sin(a)),0.,1.)).rgb;glow+=max(sm-.58,0.);}
+    return mix(base,base+glow/12.*vec3(1.3,.85,.5)*1.5,1.)*1.;
+  }
   // Gently curved glass-dome projection: relaxed conformal band so the street reads wide and graceful.
   vec2 w=vec2(q.x*aspect*PI*.62-shift,q.y*PI*.88);
   vec2 z=ctanh(w*.5);

@@ -55,7 +55,7 @@ vec3 street(vec2 q){
   /* the dreamy finish of Snowfall and Powell Street: a touch of soft focus, and a warm bloom
      that spreads from every lit window and lamp into the wet night air */
   c=mix(c,bl,.1);
-  return c*.82+max(bl-.45,0.)*vec3(1.25,.82,.46)*1.1+max(bl-.25,0.)*vec3(.45,.30,.24)*.25;
+  return c*.82+max(bl-.38,0.)*vec3(1.3,.82,.42)*1.45+max(bl-.2,0.)*vec3(.5,.30,.2)*.35;
 }
 /* one layer of falling drops, laid out in hyperbolic coordinates so they shrink toward the rim */
 vec4 layer(vec2 u,float sc,float sp,float sd,float rmax,out vec2 cu,out float ru){
@@ -116,7 +116,9 @@ void main(){
     vec2 bp=vec2(hs(vec2(fi,1.3))*1.6-.8,hs(vec2(fi,7.1))*1.4-.7)+vec2(sin(T*.07+fi)*.05,cos(T*.05+fi*1.7)*.04);
     float br=.07+.08*hs(vec2(fi,3.3));float bd=length(p-bp)/br;
     vec3 bc=hs(vec2(fi,9.9))<.6?vec3(1.,.72,.4):vec3(1.,.55,.5);
-    col+=bc*.07*smoothstep(1.,.85,bd)*(.7+.3*smoothstep(.6,1.,bd));}
+    col+=bc*.1*smoothstep(1.,.85,bd)*(.7+.3*smoothstep(.6,1.,bd));}
+  /* Powell Street's vividness: richer colour, a golden cast in the light */
+  {float lv=dot(col,vec3(.299,.587,.114));col=mix(vec3(lv),col,1.3);col*=mix(vec3(1.),vec3(1.08,1.,.86),smoothstep(.1,.6,lv));}
   /* film grade like Snowfall: teal-navy shadows, warm amber midtones, a gentle filmic roll-off */
   float gl2=dot(col,vec3(.299,.587,.114));
   col=mix(col,col*vec3(.84,.98,1.16)+vec3(0.,.008,.02),smoothstep(.35,0.,gl2)*.6);

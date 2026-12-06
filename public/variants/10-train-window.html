@@ -222,11 +222,11 @@ vec3 plan(vec2 q){
     }
   }else if(ad<.34){c=vec3(.78,.6,.16)*(.8+.2*step(.5,fract(X*14.)));}   /* the yellow edge */
   else if(ad<1.25){                            /* the platform */
-    c=vec3(.09,.085,.10);
+    c=vec3(.055,.055,.07);
     float lx=mod(X+.7,1.4)-.7;
     float flick=.9+.1*step(.97,hp(vec2(floor(T*8.),floor((X+.7)/1.4))));
-    c+=vec3(1.,.66,.32)*.30*flick*exp(-(lx*lx*2.2+pow(ad-.8,2.)*5.));
-    c+=vec3(1.,.6,.28)*.16*exp(-pow((ad-1.2)*5.,2.))*(.6+.4*sin(X*9.+hp(vec2(floor(X*3.),sd))*6.));   /* shop glow on the wet stone */
+    c+=vec3(1.,.62,.26)*.30*flick*exp(-(lx*lx*2.4+pow(ad-.8,2.)*5.));
+    c+=vec3(1.,.58,.22)*.15*exp(-pow((ad-1.2)*5.,2.))*(.6+.4*sin(X*9.+hp(vec2(floor(X*3.),sd))*6.));   /* shop glow on the wet stone */
     c+=vec3(.05)*hp(floor(vec2(X*30.,ad*30.)))*.3;
     /* puddles: mirror the warm light, and rings spread where the rain lands */
     float pn=vn(vec2(X*1.6+sd*9.,ad*2.4));
@@ -350,7 +350,20 @@ void main(){
   if(RV>.5){
     /* drawn flat, in the ceiling's own coordinates; the ceiling shows this frame as is */
     vec2 qf=vec2(gl_FragCoord.x/R.x-.5,.5-gl_FragCoord.y/R.y);
-    gl_FragColor=vec4(plan(qf),1.);
+    vec3 rc=plan(qf);
+    /* the dream finish, kept vivid like Powell Street: richer colour, a golden cast in the light,
+       out-of-focus lights drifting near the glass, a gentle filmic roll-off and fine grain */
+    float lv=dot(rc,vec3(.299,.587,.114));
+    rc=mix(vec3(lv),rc,1.2);
+    rc*=mix(vec3(.92,.98,1.12),vec3(1.12,1.,.84),smoothstep(.05,.45,lv));
+    for(int i=0;i<9;i++){float fi=float(i);
+      vec2 bp=vec2(hp(vec2(fi,1.3))-.5,hp(vec2(fi,7.1))-.5)+vec2(sin(T*.05+fi)*.04,cos(T*.04+fi*1.7)*.03);
+      vec2 bd2=(qf-bp)*vec2(2.4615,1.);float br=.05+.07*hp(vec2(fi,3.3));float bd=length(bd2)/br;
+      vec3 bc=hp(vec2(fi,9.9))<.6?vec3(1.,.7,.35):vec3(1.,.45,.4);
+      rc+=bc*.09*smoothstep(1.,.85,bd)*(.7+.3*smoothstep(.6,1.,bd));}
+    rc=max(rc,0.);rc=(rc*(2.51*rc+.03))/(rc*(2.43*rc+.59)+.14);
+    rc+=(hp(gl_FragCoord.xy+fract(T*7.)*91.)-.5)*.02;
+    gl_FragColor=vec4(rc,1.);
     return;
   }
   float s=min(R.x,R.y);
