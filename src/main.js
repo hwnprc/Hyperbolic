@@ -66,6 +66,7 @@ const transport = !remoteMode
       if (!stroke) return;
       wipeMasks.stroke(stroke.screen, stroke.points, stroke.radius);
       windowSequence?.stroke(stroke);
+      audio.wipe(stroke.points);
       audio.ring();
     }, () => {}, 'screen')
   : null;
@@ -159,6 +160,7 @@ function syncViewer() {
         const message = { type: 'wipe', screen, points, radius };
         windowSequence?.stroke(message);
         transport?.send(message);
+        audio.wipe(points);
         audio.ring();
       }
     );

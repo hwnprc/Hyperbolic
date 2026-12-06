@@ -1,5 +1,6 @@
 import { connectWipe } from './wipe.js';
 import { createWindowSequence } from './window-sequence.js';
+import { createSqueak } from './squeak.js';
 
 // The phone side of "Wipe the glass": a direct live circular mirror of what is
 // currently showing on the circular window screen. When a screen is online in
@@ -102,6 +103,19 @@ export function startRemote(surfaces) {
 
   // Touch / pointer wiping on the circular glass sends strokes straight to the room (and local copy if active).
   let pending = [], flushTimer = 0;
+  // The phone answers your finger with a soft glass squeak (started on the first touch,
+  // since browsers only allow sound after a gesture).
+  let squeakAudio = null, lastPoint = null, lastAt = 0;
+  function startSqueak() {
+    if (squeakAudio) { if (squeakAudio.context.state !== 'running') squeakAudio.context.resume(); return; }
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    const context = new Audio();
+    const out = context.createGain();
+    out.gain.value = 1.4;
+    out.connect(context.destination);
+    squeakAudio = { context, squeak: createSqueak(context, out) };
+  }
 
   function flush() {
     flushTimer = 0;
@@ -122,6 +136,13 @@ export function startRemote(surfaces) {
       const ny = (e.clientY - rect.top) / rect.height;
       if (nx < 0 || nx > 1 || ny < 0 || ny > 1) continue;
       pending.push([+nx.toFixed(4), +ny.toFixed(4)]);
+      const at = e.timeStamp || performance.now();
+      if (lastPoint && squeakAudio) {
+        const dt = Math.max(.008, (at - lastAt) / 1000);
+        squeakAudio.squeak.rub(Math.hypot(nx - lastPoint[0], ny - lastPoint[1]) / dt);
+      }
+      lastPoint = [nx, ny];
+      lastAt = at;
     }
     if (!flushTimer && pending.length) flushTimer = setTimeout(flush, SEND_EVERY);
   }
@@ -129,6 +150,8 @@ export function startRemote(surfaces) {
   touchLayer.addEventListener('pointerdown', (e) => {
     touchLayer.setPointerCapture(e.pointerId);
     pending = [];
+    lastPoint = null;
+    startSqueak();
     navigator.vibrate?.(8);
     onMove(e);
   });
@@ -137,6 +160,8 @@ export function startRemote(surfaces) {
     if (touchLayer.hasPointerCapture(e.pointerId)) touchLayer.releasePointerCapture(e.pointerId);
     flush();
     pending = [];
+    lastPoint = null;
+    squeakAudio?.squeak.rest();
   };
   touchLayer.addEventListener('pointerup', end);
   touchLayer.addEventListener('pointercancel', end);

@@ -84,6 +84,8 @@ const CHORDS = [
   [126, [130.81, 196.00, 261.63, 329.63]]  // C
 ];
 
+import { createSqueak, strokeLength } from './squeak.js';
+
 export function createSceneAudio(onState) {
   let context, master, musicBus, padBus, bells;
   let jingleTimer, musicTimer, hornTimer, suspendTimer;
@@ -204,6 +206,8 @@ export function createSceneAudio(onState) {
     onState(true);
   }
 
+  let squeak = null;
+
   function initialize() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return false;
@@ -267,6 +271,14 @@ export function createSceneAudio(onState) {
       if (now - lastRing < 3800) return;
       lastRing = now;
       playBells(.55);
+    },
+
+    // Someone is rubbing the glass (here or from a phone): a soft squeak that follows the stroke.
+    wipe(points) {
+      if (!playing || !context || context.state !== 'running' || !Array.isArray(points)) return;
+      squeak ??= createSqueak(context, master);
+      // Strokes arrive in ~45 ms batches, so length per batch is a fair speed.
+      squeak.rub(strokeLength(points) / .045);
     },
 
     // Call from a pointer/key gesture when autoplay was blocked on direct page load.
