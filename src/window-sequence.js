@@ -39,7 +39,7 @@ const roofStyle = Math.min(6, Math.max(1, Math.round(Number(new URLSearchParams(
 // Scenes that paint their own flat view for the ceiling (?roofview).
 const FLAT_ROOF_SCENES = new Set(['03-snowfall', '10-train-window', '11-golden-gate', '12-dolores-park']);
 // Scenes whose roof view paints its own rain, so the roof shader adds no drops over it.
-const OWN_RAIN_ROOF_SCENES = new Set(['12-dolores-park']);
+const OWN_RAIN_ROOF_SCENES = new Set();
 // Top-down / bird's-eye scenes where roof raindrops fall straight down to the ground & ripple.
 const TOP_DOWN_ROOF_SCENES = new Set(['03-snowfall', '04-puddle-mirror', '09-ice-rink', '10-train-window', '11-golden-gate']);
 // Gentler dome curvature factors for roof views that read best less bowed (still curved, never flat).

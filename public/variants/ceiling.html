@@ -285,7 +285,7 @@ if(canvas){
   const NX=RECT?256:192,NY=RECT?Math.round(256/ASP):192;
   const clear=new Float32Array(NX*NY),age=new Float32Array(NX*NY).fill(1e3),trace=new Float32Array(NX*NY);
   const mc=document.createElement('canvas');mc.width=NX;mc.height=NY;const mx=mc.getContext('2d');const img=mx.createImageData(NX,NY);
-  const FOG=.86,MIN_FOG=.22,DELAY=2.6,REFOG=13;const fogOffset=(new URLSearchParams(location.search).get('screen')||'')==='arcade'?47.5:0;const fogWave=p=>{const s=.5-.5*Math.cos(p/95*Math.PI*2);return MIN_FOG+(FOG-MIN_FOG)*Math.pow(s,1.8);};let level=RECT?0:fogWave(Date.now()/1000+fogOffset),on=true,busy=false,last=null,dirty=true;
+  const FOG=.57,MIN_FOG=.11,DELAY=2.6,REFOG=13;const fogOffset=(new URLSearchParams(location.search).get('screen')||'')==='arcade'?47.5:0;const fogWave=p=>{const s=.5-.5*Math.cos(p/95*Math.PI*2);return MIN_FOG+(FOG-MIN_FOG)*Math.pow(s,1.8);};let level=RECT?0:fogWave(Date.now()/1000+fogOffset),on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
     const w=RECT?r.width:s,h=RECT?r.height:s;
     const box={left:r.left+(r.width-w)/2+'px',top:r.top+(r.height-h)/2+'px',width:w+'px',height:h+'px'};

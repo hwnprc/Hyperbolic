@@ -29,7 +29,7 @@ html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.4 Inter,sy
 <canvas id="c" aria-label="A rainy plaza ice rink seen from above. Skaters circle a big Christmas tree, and every falling drop shows the plaza upside down, hyperbolically."></canvas>
 <div class="ui" id="ui">
   <label>hyperbolic <input id="hyp" type="range" min="0" max="1" step=".01" value=".85"></label>
-  <label>Drops <input id="drp" type="range" min="0" max="1" step=".01" value=".5"></label>
+  <label>Drops <input id="drp" type="range" min="0" max="1" step=".01" value=".55"></label>
   <label>Fall speed <input id="spd" type="range" min="0" max="2" step=".01" value=".6"></label>
   <label>Skaters <input id="ppl" type="range" min="10" max="90" step="1" value="62"></label>
   <label>Flip view <input id="flip" type="checkbox"></label>
@@ -81,17 +81,16 @@ vec4 layer(vec2 u,float sc,float sp,float sd,float rmax,out vec2 cu,out float ru
 vec3 shadeDrop(vec3 col,vec4 d,vec2 cu,float ru,float edge,float blur){
   if(d.w<.5||d.z>1.)return col;
   float L=d.z; vec2 n=d.xy/max(L,1e-4);
-  /* lens: inverted, hyperbolically compressed view of the plaza around the drop */
-  float w=mix(L,atanh_(min(L,.985))/2.4,.5+.5*H);
-  vec3 o=plaza(cu-n*w*(ru*2.6+.2))*1.25;
+  /* clean glass droplet refraction matching circle scene 5 */
+  float w=mix(L,atanh_(min(L,.96))/2.2,.45+.35*H);
+  vec3 o=plaza(cu-n*w*(ru*2.4+.14))*1.18;
   vec3 nn=vec3(d.xy,sqrt(max(0.,1.-L*L)));
-  o*=.5+.5*smoothstep(1.,.5,L);
-  o+=pow(max(0.,dot(nn,normalize(vec3(-.4,.55,.75)))),30.)*.85;
-  o+=vec3(.55,.65,.85)*.07*smoothstep(.7,1.,L);
-  o+=vec3(1.,.62,.28)*.32*pow(max(0.,-nn.y),2.5)*smoothstep(.45,1.,L);
-  /* contact shadow, as if the drop sits on the ice */
+  o*=.76+.24*smoothstep(1.,.45,L);
+  o+=vec3(1.,.96,.9)*pow(max(0.,dot(nn,normalize(vec3(-.38,.52,.78)))),44.)*.92;
+  o+=vec3(.65,.78,.95)*.10*smoothstep(.72,1.,L);
+  o+=vec3(1.,.72,.38)*.34*pow(max(0.,-nn.y),2.8)*smoothstep(.35,1.,L);
   float a=smoothstep(1.,1.-max(edge,blur),L);
-  return mix(col,o,a*(1.-blur*.6));
+  return mix(col,o,a*(1.-blur*.45));
 }
 void main(){
   float s=min(R.x,R.y);
@@ -107,10 +106,9 @@ void main(){
   col+=col*.12*smoothstep(.5,1.,sh);
   col=mix(col,col*.6+vec3(.04,.05,.09),smoothstep(.75,1.,r)*.35*H);
   vec2 cu;float ru;vec4 d;
-  d=layer(u,11.,.55,1.7,.16,cu,ru); col=shadeDrop(col,d,cu,ru,3.*px/(ru*jac+1e-4),0.);
-  d=layer(u,6.,.9,5.3,.18,cu,ru);   col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),0.);
-  d=layer(u,3.2,1.45,9.1,.2,cu,ru); col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),.0);
-  d=layer(u,1.7,2.3,13.7,.21,cu,ru);col=shadeDrop(col,d,cu,ru,.12,.35);
+  d=layer(u,13.5,.52,1.7,.13,cu,ru); col=shadeDrop(col,d,cu,ru,2.6*px/(ru*jac+1e-4),0.);
+  d=layer(u,7.8,.85,5.3,.14,cu,ru);  col=shadeDrop(col,d,cu,ru,2.2*px/(ru*jac+1e-4),0.);
+  d=layer(u,4.6,1.35,9.1,.15,cu,ru); col=shadeDrop(col,d,cu,ru,2.0*px/(ru*jac+1e-4),0.);
   /* a spoonful of warmth: split-tone, cool shadows and amber light */
   float lum=dot(col,vec3(.299,.587,.114));
   col=mix(col*vec3(.9,.97,1.1),col*vec3(1.08,1.,.86),smoothstep(.08,.55,lum));
@@ -642,7 +640,7 @@ if(canvas){
   const clear=new Float32Array(NX*NY),age=new Float32Array(NX*NY).fill(1e3),trace=new Float32Array(NX*NY);
   const mc=document.createElement('canvas');mc.width=NX;mc.height=NY;const mx=mc.getContext('2d');const img=mx.createImageData(NX,NY);
   window.variantGlass = { mask: mc, fog, behind: sc, overlay: rc };
-  const FOG=.86,MIN_FOG=.22,DELAY=2.6,REFOG=13;const fogOffset=(new URLSearchParams(location.search).get('screen')||'')==='arcade'?47.5:0;const fogWave=p=>{const s=.5-.5*Math.cos(p/95*Math.PI*2);return MIN_FOG+(FOG-MIN_FOG)*Math.pow(s,1.8);};let level=RECT?0:fogWave(Date.now()/1000+fogOffset),on=true,busy=false,last=null,dirty=true;
+  const FOG=.57,MIN_FOG=.11,DELAY=2.6,REFOG=13;const fogOffset=(new URLSearchParams(location.search).get('screen')||'')==='arcade'?47.5:0;const fogWave=p=>{const s=.5-.5*Math.cos(p/95*Math.PI*2);return MIN_FOG+(FOG-MIN_FOG)*Math.pow(s,1.8);};let level=RECT?0:fogWave(Date.now()/1000+fogOffset),on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
     const w=RECT?r.width:s,h=RECT?r.height:s;
     const box={left:r.left+(r.width-w)/2+'px',top:r.top+(r.height-h)/2+'px',width:w+'px',height:h+'px'};

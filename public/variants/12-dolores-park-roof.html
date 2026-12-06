@@ -824,26 +824,28 @@ function paintStreetFrame(t,dt){
     g.globalAlpha=.14*tw;g.fillStyle=c;g.beginPath();g.arc(x,y,r*4.8,0,7);g.fill();
     g.globalAlpha=.95*tw;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
   g.globalAlpha=1;g.globalCompositeOperation='source-over';
-  /* 3-depth slanted rain */
-  const WIND=.16;
-  for(const L of RAIN){g.strokeStyle=`rgba(${L.col},${L.a})`;g.lineWidth=L.w;g.beginPath();
-    for(const f of L.d){f[1]+=dt*L.sp*(.85+.3*f[2]);f[0]-=dt*L.sp*WIND;
-      if(f[1]>L.floor){if(L.splash&&Math.random()<L.splash){const sx=Math.random()*SW,sy=promY(sx)+(Math.random()-.5)*40;splashes.push([sx,sy,0,.75]);}
-        f[1]=-30-Math.random()*60;f[0]=Math.random()*(SW+200);}
-      const xx=((f[0]%(SW+200))+SW+200)%(SW+200)-100,len=L.len*(.7+.6*f[2]);g.moveTo(xx,f[1]);g.lineTo(xx-len*WIND,f[1]+len);}
-    g.stroke();}
-  /* golden rain streaks caught inside each Victorian park lamp's halo */
-  g.globalCompositeOperation='lighter';
-  for(const lr of LAMPRAIN){const R=lr.r;g.lineWidth=1.2*lr.s;
-    for(const f of lr.d){f[1]+=dt*(480+200*f[2])*lr.s;if(f[1]>R)f[1]-=2*R;
-      const dx=f[0]-f[1]*WIND,dy=f[1],fall=1-Math.min(1,Math.hypot(dx,dy)/R);if(fall<=0)continue;
-      g.strokeStyle=`rgba(255,215,150,${.55*fall*fall})`;g.beginPath();g.moveTo(lr.x+dx,lr.y+dy);g.lineTo(lr.x+dx-14*lr.s*WIND,lr.y+dy+14*lr.s);g.stroke();}}
-  g.globalCompositeOperation='source-over';
-  /* wet splashes on the concrete promenade */
-  for(let i=splashes.length-1;i>=0;i--){const s=splashes[i];s[2]+=dt*3;if(s[2]>1){splashes.splice(i,1);continue;}
-    const k=s[3];g.globalAlpha=(1-s[2])*.7;
-    g.strokeStyle='rgba(215,225,240,.45)';g.lineWidth=.8;g.beginPath();g.ellipse(s[0],s[1],(1.5+s[2]*7)*k,(.6+s[2]*2)*k,0,0,7);g.stroke();}
-  g.globalAlpha=1;
+  if(!new URLSearchParams(location.search).has('nodrops')){
+    /* 3-depth slanted rain */
+    const WIND=.16;
+    for(const L of RAIN){g.strokeStyle=`rgba(${L.col},${L.a})`;g.lineWidth=L.w;g.beginPath();
+      for(const f of L.d){f[1]+=dt*L.sp*(.85+.3*f[2]);f[0]-=dt*L.sp*WIND;
+        if(f[1]>L.floor){if(L.splash&&Math.random()<L.splash){const sx=Math.random()*SW,sy=promY(sx)+(Math.random()-.5)*40;splashes.push([sx,sy,0,.75]);}
+          f[1]=-30-Math.random()*60;f[0]=Math.random()*(SW+200);}
+        const xx=((f[0]%(SW+200))+SW+200)%(SW+200)-100,len=L.len*(.7+.6*f[2]);g.moveTo(xx,f[1]);g.lineTo(xx-len*WIND,f[1]+len);}
+      g.stroke();}
+    /* golden rain streaks caught inside each Victorian park lamp's halo */
+    g.globalCompositeOperation='lighter';
+    for(const lr of LAMPRAIN){const R=lr.r;g.lineWidth=1.2*lr.s;
+      for(const f of lr.d){f[1]+=dt*(480+200*f[2])*lr.s;if(f[1]>R)f[1]-=2*R;
+        const dx=f[0]-f[1]*WIND,dy=f[1],fall=1-Math.min(1,Math.hypot(dx,dy)/R);if(fall<=0)continue;
+        g.strokeStyle=`rgba(255,215,150,${.55*fall*fall})`;g.beginPath();g.moveTo(lr.x+dx,lr.y+dy);g.lineTo(lr.x+dx-14*lr.s*WIND,lr.y+dy+14*lr.s);g.stroke();}}
+    g.globalCompositeOperation='source-over';
+    /* wet splashes on the concrete promenade */
+    for(let i=splashes.length-1;i>=0;i--){const s=splashes[i];s[2]+=dt*3;if(s[2]>1){splashes.splice(i,1);continue;}
+      const k=s[3];g.globalAlpha=(1-s[2])*.7;
+      g.strokeStyle='rgba(215,225,240,.45)';g.lineWidth=.8;g.beginPath();g.ellipse(s[0],s[1],(1.5+s[2]*7)*k,(.6+s[2]*2)*k,0,0,7);g.stroke();}
+    g.globalAlpha=1;
+  }
   /* soft misty veil drifting through the Mission valley below the skyline */
   for(const m of MIST){m.x=(m.x+m.v*dt+SW+600)%(SW+600);const mx=m.x-300;
     const mg=g.createRadialGradient(mx,m.y,0,mx,m.y,m.r);mg.addColorStop(0,'rgba(200,180,195,.07)');mg.addColorStop(1,'rgba(200,180,195,0)');
@@ -1026,7 +1028,7 @@ if(canvas){
   const clear=new Float32Array(NX*NY),age=new Float32Array(NX*NY).fill(1e3),trace=new Float32Array(NX*NY);
   const mc=document.createElement('canvas');mc.width=NX;mc.height=NY;const mx=mc.getContext('2d');const img=mx.createImageData(NX,NY);
   window.variantGlass = { mask: mc, fog, behind: sc, overlay: rc };
-  const FOG=.86,MIN_FOG=.22,DELAY=2.6,REFOG=13;const fogOffset=(new URLSearchParams(location.search).get('screen')||'')==='arcade'?47.5:0;const fogWave=p=>{const s=.5-.5*Math.cos(p/95*Math.PI*2);return MIN_FOG+(FOG-MIN_FOG)*Math.pow(s,1.8);};let level=RECT?0:fogWave(Date.now()/1000+fogOffset),on=true,busy=false,last=null,dirty=true;
+  const FOG=.57,MIN_FOG=.11,DELAY=2.6,REFOG=13;const fogOffset=(new URLSearchParams(location.search).get('screen')||'')==='arcade'?47.5:0;const fogWave=p=>{const s=.5-.5*Math.cos(p/95*Math.PI*2);return MIN_FOG+(FOG-MIN_FOG)*Math.pow(s,1.8);};let level=RECT?0:fogWave(Date.now()/1000+fogOffset),on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
     const w=RECT?r.width:s,h=RECT?r.height:s;
     const box={left:r.left+(r.width-w)/2+'px',top:r.top+(r.height-h)/2+'px',width:w+'px',height:h+'px'};
