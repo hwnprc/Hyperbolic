@@ -204,479 +204,650 @@ let seed=37;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const WARM=['#ffcf73','#ffb347','#fff1c9','#ff6b4a','#7dffa6','#8fb8ff'];
 const bulbs=[];
 
-/* ---------- Dolores Park: sweeping rolling hillsides overlooking the Mission & a modest, distant SF skyline ---------- */
+/* ---------- Dolores Park: iconic rainy-night hillside vista toward the Mission, red bridge, palms & SF skyline ---------- */
 const TREE=1024;
+const AX=(3840/1560)/(SW/SH); /* aspect compensation so circles stay perfectly round on the 3840x1560 ceiling */
 const lerp=(a,b,t)=>a+(b-a)*t;
 function grad(y0,y1,stops){const gg=b.createLinearGradient(0,y0,0,y1);stops.forEach(([o,c])=>gg.addColorStop(o,c));return gg;}
-function glow(c,x,y,r,col,a){const gr=c.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${col},${a})`);gr.addColorStop(1,`rgba(${col},0)`);c.fillStyle=gr;c.fillRect(x-r,y-r,2*r,2*r);}
-/* True rolling hillside coordinate system: u in [0,1] left->right, v in [0,1] near->far.
-   High southwest hillside on the left (20th & Church) swooping down into organic rolling mounds toward Dolores St & 18th St. */
-const NEAR=1030,FAR=560;
-const PY=(v)=>NEAR-(NEAR-FAR)*Math.pow(Math.max(0,Math.min(1.05,v)),.82);
-const PX=(u,v)=>lerp(lerp(-120,60,v),lerp(2168,1988,v),u);
-const PS=(v)=>lerp(1.05,.46,Math.max(0,Math.min(1,v)));
-/* Dramatic organic rolling hills (NO flat stadium): high southwest hill left, big curved central mound, soft valley dip, gentle right knoll */
-const ELEV=(u,v)=>{
-  const vv=Math.max(0,Math.min(1,v)),uu=Math.max(-.15,Math.min(1.15,u));
-  const swSlope=135*Math.pow(1-uu*.78,1.35)*(1-.45*vv);
-  const bigMound=92*Math.exp(-(((uu-.32)/.26)**2+((vv-.44)/.22)**2));
-  const farCrest=58*Math.exp(-(((uu-.72)/.24)**2+((vv-.74)/.18)**2));
-  const nearHill=68*Math.exp(-(((uu-.14)/.28)**2+((vv-.10)/.18)**2));
-  const dip=-34*Math.exp(-(((uu-.58)/.22)**2+((vv-.36)/.18)**2));
-  const undul=12*Math.sin(uu*5.5+vv*4.2)*Math.cos(vv*5.0);
-  return swSlope+bigMound+farCrest+nearHill+dip+undul;
+function glow(c,x,y,r,col,a){
+  c.save();c.translate(x,y);c.scale(1/AX,1);
+  const gr=c.createRadialGradient(0,0,0,0,0,r);gr.addColorStop(0,`rgba(${col},${a})`);gr.addColorStop(1,`rgba(${col},0)`);
+  c.fillStyle=gr;c.fillRect(-r,-r,2*r,2*r);c.restore();
+}
+function circ(c,x,y,r){c.beginPath();c.ellipse(x,y,r/AX,r,0,0,Math.PI*2);}
+
+/* Rolling organic foreground hillside crest y(x): sweeps naturally from lower-left (~925) up to right (~695) */
+const fgHillY=(x)=>{
+  const u=x/SW;
+  return 928-238*Math.pow(u,1.22)+24*Math.sin(u*Math.PI*1.65-.35)-10*Math.sin(u*Math.PI*3.4);
 };
-const P=(u,v)=>[PX(u,v),PY(v)-ELEV(u,v)*PS(v)];
-function quad(c,pts){c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();}
-/* Two graceful S-curved park paths winding organically over the rolling hills */
-const mainPathU=(v)=>lerp(.08,.92,v)+.11*Math.sin(v*Math.PI*1.65-.3);
-const crossPathV=(u)=>.52-.12*Math.sin(u*Math.PI*1.35+.2)+.06*Math.cos(u*Math.PI*2.4);
-const LAMPS=[
-  [mainPathU(.14),.14],[mainPathU(.34),.34],[mainPathU(.56),.56],[mainPathU(.78),.78],
-  [.14,crossPathV(.14)],[.38,crossPathV(.38)],[.66,crossPathV(.66)],[.86,crossPathV(.86)],
-  [.24,.76],[.54,.78],[.88,.26]
-];
-const CART_UV=[.43,crossPathV(.43)-.04];
-/* valley traffic lights moving softly through the Mission below */
-const valleyCars=Array.from({length:28},(_,i)=>({x:rnd()*SW,y:452+(i%4)*10+rnd()*4,v:(i%2?1:-1)*(14+rnd()*20),col:i%2?'255,230,175':'255,95,70'}));
+/* Midground curving concrete promenade y(x) sweeping gently across the lower park bowl */
+const promY=(x)=>{
+  const u=x/SW;
+  return 734-54*Math.sin(u*Math.PI*.96)-14*u;
+};
+/* Park lamps placed along the midground promenade, red bridge, and plaza */
+const LAMP_PTS=[[210,690,.70],[455,650,.65],[705,636,.62],[985,618,.58],[1235,622,.60],[1648,588,.56],[1865,576,.52]];
+const valleyCars=Array.from({length:34},(_,i)=>({x:rnd()*SW,y:322+(i%6)*20+rnd()*6,v:(i%2?1:-1)*(10+rnd()*18),col:i%2?'255,228,170':'255,88,68'}));
+
+/* Helper: painterly dark night eucalyptus / oak park canopy (organic irregular clusters, NO plastic spheres!) */
+function drawPainterlyTree(c,x,y,rx,ry,tone=0){
+  c.save();
+  /* branching dark trunk & shadows underneath */
+  c.strokeStyle='#0d0e12';c.lineWidth=Math.max(4,rx*.10);c.lineCap='round';
+  c.beginPath();c.moveTo(x,y+ry*.9);c.lineTo(x-rx*.04,y-ry*.1);
+  c.moveTo(x-rx*.02,y+ry*.2);c.lineTo(x-rx*.28,y-ry*.25);
+  c.moveTo(x-rx*.02,y+ry*.1);c.lineTo(x+rx*.26,y-ry*.28);c.stroke();
+  /* back shadow foliage silhouette */
+  const blobs=14;
+  const pts=[];
+  for(let k=0;k<blobs;k++){
+    const a=(k/blobs)*Math.PI*2+(rnd()-.5)*.25;
+    const dist=(.25+rnd()*.55);
+    pts.push({
+      ox:Math.cos(a)*rx*dist,
+      oy:Math.sin(a)*ry*dist-ry*.22,
+      r:(.28+rnd()*.32)*Math.min(rx,ry)
+    });
+  }
+  /* pass 1: deep shadow mass */
+  c.fillStyle=tone?'#081412':'#0a1714';
+  for(const p of pts){circ(c,x+p.ox,y+p.oy+4,p.r*1.08);c.fill();}
+  /* pass 2: matte mid foliage mass */
+  c.fillStyle=tone?'#10261e':'#122b20';
+  for(const p of pts){circ(c,x+p.ox*0.92,y+p.oy*0.92-2,p.r*0.90);c.fill();}
+  /* pass 3: subtle moonlight / city-glow highlights on upper-left edges */
+  for(const p of pts){
+    if(p.oy<-ry*.12){
+      c.fillStyle=tone?'rgba(42,74,56,.42)':'rgba(48,80,58,.38)';
+      circ(c,x+p.ox-p.r*.18,y+p.oy-p.r*.22,p.r*.52);c.fill();
+    }
+  }
+  /* pass 4: soft feathery edge leaves breaking up any smooth circle contour */
+  for(let k=0;k<34;k++){
+    const a=rnd()*Math.PI*2,d=.65+rnd()*.45;
+    const lx=x+Math.cos(a)*rx*d,ly=y+Math.sin(a)*ry*d-ry*.22;
+    c.fillStyle=rnd()<.45?'#091713':'#163124';
+    circ(c,lx,ly,5+rnd()*9);c.fill();
+  }
+  c.restore();
+}
+
+/* Helper: lush Canary Island Date Palm (chunky trunk + natural feathery dark starburst crown) */
+function drawDatePalm(c,x,baseY,h,scale,lit=true){
+  const topY=baseY-h,lean=(rnd()-.5)*14*scale;
+  c.save();
+  /* grounded shadow at trunk base */
+  c.fillStyle='rgba(4,10,10,.45)';c.beginPath();c.ellipse(x,baseY+2,22*scale/AX,6*scale,0,0,7);c.fill();
+  /* chunky textured trunk */
+  const trG=c.createLinearGradient(x-10*scale,0,x+10*scale,0);
+  trG.addColorStop(0,'#090809');trG.addColorStop(.55,'#241d18');trG.addColorStop(1,'#0b0a0b');
+  c.strokeStyle=trG;c.lineWidth=14*scale;c.lineCap='round';
+  c.beginPath();c.moveTo(x,baseY);c.quadraticCurveTo(x+lean*.4,(baseY+topY)/2,x+lean,topY);c.stroke();
+  /* subtle trunk bark texture & warm lamp sheen */
+  c.strokeStyle='rgba(255,200,138,.10)';c.lineWidth=1.1;
+  for(let k=1;k<10;k++){const u=k/10,px=x+lean*u,py=lerp(baseY,topY,u);c.beginPath();c.moveTo(px-5*scale,py);c.lineTo(px+5*scale,py-2.5*scale);c.stroke();}
+  if(lit){
+    for(let j=2;j<14;j++){const u=j/15,px=x+lean*u+Math.sin(j*2.1)*4.5*scale,py=lerp(baseY,topY,u);bulbs.push([px,py,j%3?'#ffd582':'#ff7352',1.35*scale+.4,rnd()*6]);}
+  }
+  /* lush natural date palm crown (aspect-corrected!) */
+  const cx=x+lean,cy=topY,nf=22;
+  for(let k=0;k<nf;k++){
+    const a=(k/nf)*Math.PI*2+(rnd()-.5)*.16;
+    const L=(54+rnd()*30)*scale;
+    const dx=Math.cos(a)/AX,dy=Math.sin(a);
+    const ex=cx+dx*L,ey=cy+dy*L*.78+L*.26;
+    const mx=cx+dx*L*.55,my=cy+dy*L*.55-8*scale;
+    const litF=.25+.75*Math.max(0,-Math.sin(a)*.5+.5);
+    const rC=Math.round(10+litF*18),gC=Math.round(24+litF*30),bC=Math.round(18+litF*14);
+    c.strokeStyle=`rgb(${rC},${gC},${bC})`;c.lineWidth=3.4*scale;c.lineCap='round';
+    c.beginPath();c.moveTo(cx,cy);c.quadraticCurveTo(mx,my,ex,ey);c.stroke();
+    /* feathery leaflet fronds */
+    c.strokeStyle=`rgba(${rC+16},${gC+24},${bC+14},.72)`;c.lineWidth=1.3*scale;
+    for(let s=2;s<=6;s++){
+      const u=s/7,fx=(1-u)*(1-u)*cx+2*u*(1-u)*mx+u*u*ex,fy=(1-u)*(1-u)*cy+2*u*(1-u)*my+u*u*ey;
+      const nx=-Math.sin(a)/AX,ny=Math.cos(a),ll=(9+rnd()*5)*scale*(1-u*.38);
+      c.beginPath();c.moveTo(fx,fy);c.lineTo(fx+nx*ll,fy+ny*ll+4*scale);
+      c.moveTo(fx,fy);c.lineTo(fx-nx*ll,fy-ny*ll+4*scale);c.stroke();
+    }
+  }
+  c.fillStyle='#0f2117';circ(c,cx,cy,10*scale);c.fill();
+  c.restore();
+}
+
+/* Helper: tall slender Mexican Fan Palm (upper-right sky-piercing palms from photo) */
+function drawTallPalm(c,x,baseY,h,lean){
+  const topX=x+lean,topY=baseY-h;
+  c.save();
+  c.strokeStyle='#111116';c.lineWidth=7.5;c.lineCap='round';
+  c.beginPath();c.moveTo(x,baseY);c.quadraticCurveTo(x+lean*.35,(baseY+topY)/2,topX,topY);c.stroke();
+  c.strokeStyle='rgba(255,205,150,.13)';c.lineWidth=1.6;
+  c.beginPath();c.moveTo(x-2,baseY);c.quadraticCurveTo(x+lean*.35-2,(baseY+topY)/2,topX-2,topY);c.stroke();
+  for(let j=2;j<16;j++){const u=j/17;bulbs.push([lerp(x,topX,u)+Math.sin(j*2.3)*2.5,lerp(baseY,topY,u),j%2?'#ffd586':'#fff0c6',1.15,rnd()*6]);}
+  /* compact high fan crown (aspect-corrected!) */
+  for(let k=0;k<16;k++){
+    const a=(k/16)*Math.PI*2+(rnd()-.5)*.22,L=28+rnd()*20;
+    const dx=Math.cos(a)/AX,dy=Math.sin(a);
+    const ex=topX+dx*L,ey=topY+dy*L*.78+L*.26;
+    c.strokeStyle=k%2?'#0f2119':'#193224';c.lineWidth=3.4;c.lineCap='round';
+    c.beginPath();c.moveTo(topX,topY);c.quadraticCurveTo(topX+dx*L*.55,topY+dy*L*.55-4,ex,ey);c.stroke();
+  }
+  c.fillStyle='#0d1d16';circ(c,topX,topY,8);c.fill();
+  c.restore();
+}
+
+/* Helper: sculpted 3D conical Christmas tree */
 function drawParkTree3D(c,tx,tb,th,s){
   const tipY=tb-th;
-  /* soft warm ambient light pool on the wet hillside beneath the tree */
-  c.save();c.globalCompositeOperation='lighter';glow(c,tx,tb-th*.25,th*.75,'255,185,95',.22);c.restore();
-  /* shaded wooden trunk & planter plinth */
-  const trW=11*s;
-  const trG=c.createLinearGradient(tx-trW,0,tx+trW,0);
-  trG.addColorStop(0,'#160e0a');trG.addColorStop(.5,'#3d2619');trG.addColorStop(1,'#1a100b');
-  c.fillStyle=trG;c.fillRect(tx-trW,tb-26*s,trW*2,28*s);
-  /* dark interior cone shadow */
-  const coreG=c.createLinearGradient(tx-85*s,0,tx+85*s,0);
-  coreG.addColorStop(0,'#04110a');coreG.addColorStop(.45,'#0b2618');coreG.addColorStop(.8,'#153b25');coreG.addColorStop(1,'#05130c');
-  c.fillStyle=coreG;
-  c.beginPath();c.moveTo(tx,tipY+6*s);c.lineTo(tx+78*s,tb-16*s);c.quadraticCurveTo(tx,tb+4*s,tx-78*s,tb-16*s);c.closePath();c.fill();
-  /* 8 sculpted 3D overlapping circular bough tiers */
+  c.save();c.globalCompositeOperation='lighter';glow(c,tx,tb-th*.32,th*.85,'255,180,92',.28);c.restore();
+  const trW=8*s/AX;c.fillStyle='#23150e';c.fillRect(tx-trW,tb-18*s,trW*2,20*s);
+  const coreG=c.createLinearGradient(tx-64*s/AX,0,tx+64*s/AX,0);
+  coreG.addColorStop(0,'#04100a');coreG.addColorStop(.45,'#0a2417');coreG.addColorStop(.8,'#143622');coreG.addColorStop(1,'#04110b');
+  c.fillStyle=coreG;c.beginPath();c.moveTo(tx,tipY+4*s);c.lineTo(tx+60*s/AX,tb-14*s);c.quadraticCurveTo(tx,tb+4*s,tx-60*s/AX,tb-14*s);c.closePath();c.fill();
   const TIERS=8;
   for(let ti=TIERS-1;ti>=0;ti--){
-    const frac=(ti+1)/TIERS;
-    const yTop=tipY+ti*(th-20*s)/TIERS;
-    const yBot=yTop+24*s+frac*20*s;
-    const rx=(12+Math.pow(frac,.9)*74)*s;
-    const ey=rx*.24;
-    const shG=c.createLinearGradient(tx,yBot-3*s,tx,yBot+ey+12*s);
-    shG.addColorStop(0,'rgba(2,8,5,.65)');shG.addColorStop(1,'rgba(2,8,5,0)');
-    c.fillStyle=shG;c.beginPath();c.moveTo(tx-rx*.95,yBot);c.quadraticCurveTo(tx,yBot+ey*1.35+8*s,tx+rx*.95,yBot);c.quadraticCurveTo(tx,yBot+ey*.35,tx-rx*.95,yBot);c.closePath();c.fill();
-    const nB=7+Math.round(frac*9);
-    const idxs=[];for(let k=0;k<nB;k++)idxs.push(k);
+    const frac=(ti+1)/TIERS,yTop=tipY+ti*(th-16*s)/TIERS,yBot=yTop+20*s+frac*16*s,rx=(9+Math.pow(frac,.9)*58)*s/AX,ey=rx*AX*.23;
+    const shG=c.createLinearGradient(tx,yBot-2*s,tx,yBot+ey+10*s);shG.addColorStop(0,'rgba(2,8,5,.65)');shG.addColorStop(1,'rgba(2,8,5,0)');
+    c.fillStyle=shG;c.beginPath();c.moveTo(tx-rx*.95,yBot);c.quadraticCurveTo(tx,yBot+ey*1.35+6*s,tx+rx*.95,yBot);c.quadraticCurveTo(tx,yBot+ey*.35,tx-rx*.95,yBot);c.closePath();c.fill();
+    const nB=7+Math.round(frac*8),idxs=[];for(let k=0;k<nB;k++)idxs.push(k);
     idxs.sort((a,d)=>Math.abs(d/(nB-1)-.5)-Math.abs(a/(nB-1)-.5));
     for(const k of idxs){
       const u=nB>1?k/(nB-1):.5,ang=(u-.5)*Math.PI*1.04,sx=Math.sin(ang),sz=Math.cos(ang);
-      const bxTip=tx+sx*rx*(.94+rnd()*.10),byTip=yBot+sz*ey+(rnd()-.5)*4*s;
-      const bxRoot=tx+sx*rx*.28,byRoot=yTop+sz*ey*.20;
-      const bW=(9+frac*11)*s*(.55+.45*sz);
-      const lit=Math.max(0,Math.min(1,.20+.46*sz+.34*Math.max(0,sx)-.16*Math.max(0,-sx)));
-      const rC=Math.round(6+lit*32+(sx>.2?sx*20:0)),gC=Math.round(20+lit*62+(sx>.2?sx*12:0)),bC=Math.round(14+lit*28);
+      const bxTip=tx+sx*rx*(.94+rnd()*.1),byTip=yBot+sz*ey+(rnd()-.5)*3*s,bxRoot=tx+sx*rx*.28,byRoot=yTop+sz*ey*.2,bW=(7+frac*9)*s*(.55+.45*sz)/AX;
+      const lit=Math.max(0,Math.min(1,.20+.46*sz+.32*Math.max(0,sx)-.16*Math.max(0,-sx)));
+      const rC=Math.round(5+lit*28+(sx>.2?sx*18:0)),gC=Math.round(18+lit*56+(sx>.2?sx*10:0)),bC=Math.round(12+lit*24);
       const frG=c.createLinearGradient(bxRoot,byRoot,bxTip,byTip);
       frG.addColorStop(0,`rgb(${Math.max(3,rC-10)},${Math.max(10,gC-18)},${Math.max(7,bC-10)})`);
-      frG.addColorStop(.72,`rgb(${rC},${gC},${bC})`);
-      frG.addColorStop(1,`rgb(${Math.min(255,rC+22)},${Math.min(255,gC+28)},${Math.min(255,bC+18)})`);
-      c.fillStyle=frG;c.beginPath();c.moveTo(bxRoot,byRoot-2*s);
-      c.quadraticCurveTo((bxRoot+bxTip)*.5-bW*.62,(byRoot+byTip)*.5+2*s,bxTip-bW*.36,byTip-s);
-      c.quadraticCurveTo(bxTip,byTip+bW*.38,bxTip+bW*.36,byTip-s);
-      c.quadraticCurveTo((bxRoot+bxTip)*.5+bW*.62,(byRoot+byTip)*.5+2*s,bxRoot,byRoot-2*s);c.closePath();c.fill();
+      frG.addColorStop(.72,`rgb(${rC},${gC},${bC})`);frG.addColorStop(1,`rgb(${Math.min(255,rC+20)},${Math.min(255,gC+26)},${Math.min(255,bC+16)})`);
+      c.fillStyle=frG;c.beginPath();c.moveTo(bxRoot,byRoot-2*s);c.quadraticCurveTo((bxRoot+bxTip)*.5-bW*.6,(byRoot+byTip)*.5+2*s,bxTip-bW*.35,byTip-s);
+      c.quadraticCurveTo(bxTip,byTip+bW*.38,bxTip+bW*.35,byTip-s);c.quadraticCurveTo((bxRoot+bxTip)*.5+bW*.6,(byRoot+byTip)*.5+2*s,bxRoot,byRoot-2*s);c.closePath();c.fill();
     }
   }
-  /* 4 sweeping 3D helical golden garlands */
   for(let gi=0;gi<4;gi++){
     const f0=.16+gi*.19,f1=Math.min(.93,f0+.14);
-    for(let stp=0;stp<22;stp++){
-      const u0=stp/22,u1=(stp+1)/22,um=(u0+u1)*.5;
-      const a0=(u0-.5)*Math.PI*.95,a1=(u1-.5)*Math.PI*.95,sz=Math.cos((a0+a1)*.5);
-      const fr0=lerp(f0,f1,u0),fr1=lerp(f0,f1,u1);
-      const r0=(10+Math.pow(fr0,.9)*74)*s,r1=(10+Math.pow(fr1,.9)*74)*s;
-      const x0=tx+Math.sin(a0)*r0,y0=tipY+fr0*(th-16*s)+Math.cos(a0)*r0*.24+Math.sin(u0*Math.PI)*7*s;
-      const x1=tx+Math.sin(a1)*r1,y1=tipY+fr1*(th-16*s)+Math.cos(a1)*r1*.24+Math.sin(u1*Math.PI)*7*s;
-      c.strokeStyle=`rgba(255,${Math.round(180+55*sz)},${Math.round(75+70*sz)},${.25+.65*sz})`;
-      c.lineWidth=(1.1+sz*2.2)*s;c.lineCap='round';c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();
+    for(let stp=0;stp<20;stp++){
+      const u0=stp/20,u1=(stp+1)/20,a0=(u0-.5)*Math.PI*.95,a1=(u1-.5)*Math.PI*.95,sz=Math.cos((a0+a1)*.5);
+      const fr0=lerp(f0,f1,u0),fr1=lerp(f0,f1,u1),r0=(8+Math.pow(fr0,.9)*58)*s/AX,r1=(8+Math.pow(fr1,.9)*58)*s/AX;
+      c.strokeStyle=`rgba(255,${Math.round(180+55*sz)},${Math.round(75+70*sz)},${.25+.65*sz})`;c.lineWidth=(1+sz*1.8)*s;c.lineCap='round';
+      c.beginPath();c.moveTo(tx+Math.sin(a0)*r0,tipY+fr0*(th-14*s)+Math.cos(a0)*r0*AX*.23+Math.sin(u0*Math.PI)*5*s);
+      c.lineTo(tx+Math.sin(a1)*r1,tipY+fr1*(th-14*s)+Math.cos(a1)*r1*AX*.23+Math.sin(u1*Math.PI)*5*s);c.stroke();
     }
   }
-  /* 3D spherical glossy ornaments + fairy lights + faceted star */
-  const ORN=[['#ff6254','#b81e1e','#460808'],['#ffe699','#d49226','#5a3408'],['#fff6dc','#c8b68e','#4a4030'],['#6cd4ff','#1b6ca8','#092542']];
-  for(let i=0;i<30;i++){
-    const fr=.16+Math.pow(rnd(),.8)*.78,ang=(rnd()*2-1)*1.25,sz=Math.cos(ang),sx=Math.sin(ang);
-    const rC=(10+Math.pow(fr,.9)*73)*s,ox=tx+sx*rC*.88,oy=tipY+fr*(th-18*s)+sz*rC*.23,or=(2.8+rnd()*2.2)*s*(.75+.25*sz);
-    const pal=ORN[i%ORN.length];const og=c.createRadialGradient(ox-or*.3,oy-or*.3,or*.1,ox,oy,or);
-    og.addColorStop(0,pal[0]);og.addColorStop(.55,pal[1]);og.addColorStop(1,pal[2]);
-    c.fillStyle=og;c.beginPath();c.arc(ox,oy,or,0,7);c.fill();
+  for(let i=0;i<90;i++){
+    const fr=.06+Math.pow(rnd(),.78)*.9,ang=(rnd()*2-1)*1.4,sz=Math.cos(ang),sx=Math.sin(ang),rC=(8+Math.pow(fr,.9)*58)*s/AX;
+    bulbs.push([tx+sx*rC*(.88+rnd()*.08),tipY+fr*(th-14*s)+sz*rC*AX*.23,WARM[Math.floor(rnd()*(rnd()<.72?3:6))],(1.25+rnd()*1.2)*s*(.75+.3*sz),rnd()*6]);
   }
-  for(let i=0;i<115;i++){
-    const fr=.06+Math.pow(rnd(),.78)*.90,ang=(rnd()*2-1)*1.40,sz=Math.cos(ang),sx=Math.sin(ang);
-    const rC=(8+Math.pow(fr,.9)*76)*s;
-    bulbs.push([tx+sx*rC*(.88+rnd()*.08),tipY+fr*(th-16*s)+sz*rC*.24,WARM[Math.floor(rnd()*(rnd()<.72?3:6))],(1.5+rnd()*1.5)*s*(.75+.3*sz),rnd()*6]);
-  }
-  const stY=tipY-8*s,stR=14*s,stRi=6*s;
-  c.save();c.globalCompositeOperation='lighter';glow(c,tx,stY,34*s,'255,228,155',.55);c.restore();
-  for(let k=0;k<5;k++){
-    const a0=-Math.PI/2+k*Math.PI*2/5,aL=a0-Math.PI/5,aR=a0+Math.PI/5;
-    c.fillStyle='#fff7d6';c.beginPath();c.moveTo(tx,stY);c.lineTo(tx+Math.cos(a0)*stR,stY+Math.sin(a0)*stR);c.lineTo(tx+Math.cos(aL)*stRi,stY+Math.sin(aL)*stRi);c.closePath();c.fill();
-    c.fillStyle='#d6942a';c.beginPath();c.moveTo(tx,stY);c.lineTo(tx+Math.cos(a0)*stR,stY+Math.sin(a0)*stR);c.lineTo(tx+Math.cos(aR)*stRi,stY+Math.sin(aR)*stRi);c.closePath();c.fill();
-  }
-  bulbs.push([tx,stY,'#fff6cc',7.5*s,0]);
+  const stY=tipY-6*s;c.save();c.globalCompositeOperation='lighter';glow(c,tx,stY,28*s,'255,228,155',.52);c.restore();
+  bulbs.push([tx,stY,'#fff6cc',5.5*s,0]);
 }
+
 function paintStatic(){
-  /* 1. Expansive rainy SF twilight sky (deep indigo -> violet -> soft warm horizon glow) */
-  const HZ0=456;
-  b.fillStyle=grad(0,HZ0+90,[[0,'#050918'],[.38,'#101733'],[.70,'#292240'],[.90,'#4e3547'],[1,'#6a4547']]);
-  b.fillRect(0,0,SW,HZ0+90);
-  /* subtle stars high in the open sky */
-  for(let i=0;i<95;i++){const x=rnd()*SW,y=12+rnd()*210,r=.6+rnd()*1.2;b.fillStyle=rnd()<.7?'rgba(255,248,232,.46)':'rgba(195,220,255,.36)';b.beginPath();b.arc(x,y,r,0,7);b.fill();}
-  /* delicate crescent moon (clean alpha cutout) */
-  {const mx=340,my=86;glow(b,mx,my,95,'255,240,205',.22);
-   const mc=document.createElement('canvas');mc.width=mc.height=44;const mcx=mc.getContext('2d');
-   mcx.fillStyle='#fff4d6';mcx.beginPath();mcx.arc(22,22,13,0,7);mcx.fill();
-   mcx.globalCompositeOperation='destination-out';mcx.beginPath();mcx.arc(27.5,19.5,11.6,0,7);mcx.fill();
-   b.drawImage(mc,mx-22,my-22);}
-  /* drifting soft twilight clouds */
-  for(let i=0;i<44;i++){const x=rnd()*SW,y=28+rnd()*260,w=200+rnd()*380,h=30+rnd()*54;
-    const gr=b.createRadialGradient(x,y,0,x,y,w);gr.addColorStop(0,i%3?'rgba(105,90,140,.09)':'rgba(225,148,112,.08)');gr.addColorStop(1,'rgba(0,0,0,0)');
+  /* 1. Moody Rainy San Francisco Christmas Twilight Sky (warm city peach-amber haze + deep indigo zenith, harmonizing with the Circle view!) */
+  const SKY_BOT=308;
+  b.fillStyle=grad(0,SKY_BOT+35,[[0,'#070c1b'],[.34,'#101930'],[.66,'#23253e'],[.88,'#493647'],[1,'#6f4b4a']]);
+  b.fillRect(0,0,SW,SKY_BOT+35);
+  /* warm city light dome radiating behind Downtown SF */
+  glow(b,780,SKY_BOT+8,680,'255,155,98',.24);
+  glow(b,360,SKY_BOT+12,420,'245,148,108',.14);
+  /* soft faint twilight stars & aspect-corrected crisp crescent moon */
+  for(let i=0;i<60;i++){const x=rnd()*SW,y=10+rnd()*135,r=.5+rnd()*1.0;b.fillStyle=rnd()<.7?'rgba(255,244,224,.34)':'rgba(195,220,255,.28)';circ(b,x,y,r);b.fill();}
+  {const mx=1635,my=78;glow(b,mx,my,75,'255,235,195',.18);
+   const mc=document.createElement('canvas');mc.width=mc.height=48;const mcx=mc.getContext('2d');
+   mcx.fillStyle='#fff3d4';mcx.beginPath();mcx.arc(24,24,13,0,7);mcx.fill();
+   mcx.globalCompositeOperation='destination-out';mcx.beginPath();mcx.arc(29.5,21,11.6,0,7);mcx.fill();
+   b.drawImage(mc,mx-24/AX,my-24,48/AX,48);}
+  /* drifting atmospheric rain clouds */
+  for(let i=0;i<38;i++){const x=rnd()*SW,y=16+rnd()*195,w=160+rnd()*360,h=20+rnd()*42;
+    const gr=b.createRadialGradient(x,y,0,x,y,w);gr.addColorStop(0,i%3?'rgba(92,88,130,.08)':'rgba(230,148,108,.07)');gr.addColorStop(1,'rgba(0,0,0,0)');
     b.save();b.translate(x,y);b.scale(1,h/w);b.translate(-x,-y);b.fillStyle=gr;b.fillRect(x-w,y-w,2*w,2*w);b.restore();}
-  /* gentle distant city glow behind downtown */
-  glow(b,1160,HZ0+6,580,'255,155,95',.18);
 
-  /* 2. Soft low distant East Bay hills + delicate far-right Bay Bridge lights */
-  const ridge=(x,base,amp,ph)=>base-amp*(.50+.26*Math.sin(x/SW*Math.PI*2+ph)+.15*Math.sin(x/SW*Math.PI*5+ph*1.7)+.09*Math.sin(x/SW*Math.PI*9+ph*.4));
-  b.fillStyle='#13172b';b.beginPath();b.moveTo(0,HZ0+55);
-  for(let x=0;x<=SW;x+=16)b.lineTo(x,ridge(x,HZ0+8,54,1.2));
-  b.lineTo(SW,HZ0+55);b.closePath();b.fill();
-  {const by=HZ0+4,x0=1560,x1=2048;
-   b.strokeStyle='rgba(170,185,215,.26)';b.lineWidth=1.4;b.beginPath();b.moveTo(x0,by);b.lineTo(x1,by+8);b.stroke();
-   const tws=[1630,1770,1910,2030];
-   for(const tx of tws){b.fillStyle='rgba(155,170,205,.36)';b.fillRect(tx-2,by-38,4,44);}
-   for(let k=0;k<tws.length-1;k++){const xa=tws[k],xb=tws[k+1];b.strokeStyle='rgba(200,214,240,.28)';b.lineWidth=1;b.beginPath();
-     for(let j=0;j<=18;j++){const u=j/18,xx=lerp(xa,xb,u),yy=by-36+Math.sin(u*Math.PI)*30;j?b.lineTo(xx,yy):b.moveTo(xx,yy);if(j%3===0)bulbs.push([xx,yy,'#e8f0ff',.95,k+j*.3]);}b.stroke();}
-   for(let xx=x0;xx<x1;xx+=16)bulbs.push([xx,by+2+(xx-x0)/(x1-x0)*8,'#ffd998',1.0,xx*.05]);}
-
-  /* 3. Modest, compact, far-distant SF downtown skyline (realistic Dolores Park distance — low & misty, NOT Manhattan!) */
-  let x=940;
-  while(x<1420){
-    const dist=Math.abs(x-1175)/260,w=14+rnd()*24,ht=Math.max(12,(1-dist*.82)*(22+rnd()*56));
-    const top=HZ0-ht,sh=20+rnd()*10;
-    b.fillStyle=`rgb(${sh+6},${sh+7},${sh+22})`;b.fillRect(x,top,w,HZ0-top+30);
-    for(let wy=top+5;wy<HZ0+12;wy+=6)for(let wx=x+3;wx<x+w-3;wx+=5){
-      if(rnd()<.38){b.fillStyle=rnd()<.78?'rgba(255,216,148,.58)':'rgba(200,224,255,.45)';b.fillRect(wx,wy,2,2.8);}}
-    x+=w+2+rnd()*5;
+  /* 2. Misty layered East Bay hills on the far right horizon behind the 5 tall palms */
+  b.fillStyle='#242a44';b.beginPath();b.moveTo(1240,SKY_BOT+18);
+  for(let x=1240;x<=SW;x+=16){
+    const u=(x-1240)/(SW-1240);
+    b.lineTo(x,SKY_BOT-20-34*Math.sin(u*Math.PI*.82)-11*Math.sin(u*Math.PI*3.1+.5)-5*Math.cos(u*Math.PI*6));
   }
-  /* petite distant Transamerica Pyramid */
-  {const px=1055,pw=28,pt=HZ0-96;
-   b.fillStyle='#262c48';b.beginPath();b.moveTo(px-pw/2,HZ0+22);b.lineTo(px,pt);b.lineTo(px+pw/2,HZ0+22);b.closePath();b.fill();
-   for(let wy=pt+24;wy<HZ0+6;wy+=6){const hw=pw*.36*((wy-pt)/(HZ0-pt));for(let wx=px-hw;wx<px+hw;wx+=5){if(rnd()<.5){b.fillStyle='rgba(255,224,168,.55)';b.fillRect(wx,wy,1.8,2.4);}}}
-   bulbs.push([px,pt+1,'#fff0c2',2.4,1.2]);}
-  /* slender distant Salesforce Tower */
-  {const sx=1195,sw=22,st2=HZ0-118;
-   b.fillStyle='#242a46';b.beginPath();b.moveTo(sx-sw/2,HZ0+22);b.lineTo(sx-sw*.40,st2+18);b.quadraticCurveTo(sx,st2-6,sx+sw*.40,st2+18);b.lineTo(sx+sw/2,HZ0+22);b.closePath();b.fill();
-   glow(b,sx,st2+12,24,'255,218,162',.42);
-   for(let wy=st2+20;wy<HZ0+8;wy+=6)for(let wx=sx-sw*.3;wx<sx+sw*.3;wx+=5){if(rnd()<.42){b.fillStyle='rgba(215,232,255,.46)';b.fillRect(wx,wy,2,2.4);}}
-   bulbs.push([sx,st2-2,'#ff5a48',1.4,0]);}
-  /* soft misty blue-mauve veil pushing downtown softly into the distance */
-  b.fillStyle=grad(HZ0-90,HZ0+45,[[0,'rgba(220,165,135,0)'],[.75,'rgba(175,135,135,.16)'],[1,'rgba(130,102,124,.28)']]);
-  b.fillRect(0,HZ0-90,SW,135);
-
-  /* 4. Gentle low flanking neighborhood hills & Mission District low-rise rooftops */
-  for(const [x0,x1,pk,ht] of [[-40,760,160,72],[1460,2100,1880,78]]){
-    b.fillStyle='#101424';b.beginPath();b.moveTo(x0,HZ0+65);
-    for(let xx=x0;xx<=x1;xx+=14){
-      const d=(xx-pk)/((x1-x0)*.52),y=HZ0+28-ht*Math.exp(-d*d*1.5)-8*Math.sin(xx*.015);
-      b.lineTo(xx,y);
-    }
-    b.lineTo(x1,HZ0+65);b.closePath();b.fill();
-    for(let i=0;i<110;i++){
-      const xx=lerp(x0+20,x1-20,rnd()),d=(xx-pk)/((x1-x0)*.52),topY=HZ0+28-ht*Math.exp(-d*d*1.5);
-      const yy=topY+8+rnd()*(HZ0+44-topY);
-      b.fillStyle=rnd()<.78?'rgba(255,210,138,.48)':'rgba(205,224,255,.35)';b.fillRect(xx,yy,2.2,2.5);
-    }
+  b.lineTo(SW,SKY_BOT+18);b.closePath();b.fill();
+  b.fillStyle='#192036';b.beginPath();b.moveTo(1320,SKY_BOT+18);
+  for(let x=1320;x<=SW;x+=16){
+    const u=(x-1320)/(SW-1320);
+    b.lineTo(x,SKY_BOT-10-22*Math.sin(u*Math.PI*.9+.3)-8*Math.cos(u*Math.PI*4.2));
   }
-  b.fillStyle=grad(HZ0+22,FAR+20,[[0,'#111524'],[1,'#0b0e18']]);b.fillRect(0,HZ0+22,SW,FAR+20-HZ0);
-  /* low cozy Mission Victorian rooftops & warm street lights in the valley */
-  for(let row=0;row<3;row++){
-    const y0=HZ0+24+row*14;let rx=-20;
-    while(rx<SW+20){
-      const w=(30+rnd()*32)*(1+row*.14),h=16+row*5,sh=13+row*3;
-      b.fillStyle=`rgb(${sh+2},${sh+3},${sh+12})`;b.fillRect(rx,y0,w-2,h+28);
-      if(rnd()<.45){b.beginPath();b.moveTo(rx,y0);b.lineTo(rx+w/2,y0-6-row*2);b.lineTo(rx+w-2,y0);b.closePath();b.fill();}
-      if(rnd()<.55){b.fillStyle=`rgba(255,${196+rnd()*30|0},125,${.44+rnd()*.32})`;b.fillRect(rx+6,y0+5,4,5);}
-      rx+=w;
-    }
-  }
-  b.save();b.globalCompositeOperation='lighter';
-  for(let k=0;k<30;k++){const gx=rnd()*SW,gy=HZ0+32+rnd()*48;glow(b,gx,gy,38+rnd()*28,'255,175,90',.08);}
-  b.restore();
+  b.lineTo(SW,SKY_BOT+18);b.closePath();b.fill();
 
-  /* 5. TRUE ROLLING, SWOOPING DOLORES PARK HILLSIDES (zero flat stadium, zero straight horizon!) */
-  /* Draw the rolling emerald hillside surface with organic undulating top silhouette + sculpted lighting */
-  b.fillStyle='#081913';
-  b.beginPath();
-  for(let i=-4;i<=84;i++){const [x,y]=P(i/80,1);i===-4?b.moveTo(x,y):b.lineTo(x,y);}
-  b.lineTo(SW+120,SH+40);b.lineTo(-120,SH+40);b.closePath();b.fill();
-
-  /* high-resolution rolling terrain mesh shaded by 3D surface slope normals (bright sunlit crests, deep velvet hollows!) */
-  const N=88,M=64;
-  for(let j=M-1;j>=0;j--)for(let i=-4;i<N+4;i++){
-    const u0=i/N,u1=(i+1)/N,v0=j/M,v1=(j+1)/M;
-    const uc=(u0+u1)/2,vc=(v0+v1)/2;
-    const dzv=(ELEV(uc,vc+.025)-ELEV(uc,vc-.025))/.05;
-    const dzu=(ELEV(uc+.025,vc)-ELEV(uc-.025,vc))/.05;
-    /* dramatic directional hill shading: slopes facing the glowing city & lamps catch warm emerald sheen, backs drop into deep pine hollow shadow */
-    const lit=Math.max(0,Math.min(1,.36+dzv*.0028-dzu*.0014+Math.pow(vc,1.4)*.16+.05*Math.sin(uc*22+vc*18)));
-    const r=Math.round(lerp(6,38,lit)),gch=Math.round(lerp(18,74,lit)),bl=Math.round(lerp(16,42,lit));
-    b.fillStyle=`rgb(${r},${gch},${bl})`;
-    quad(b,[P(u0,v0),P(u1+.004,v0),P(u1+.004,v1+.004),P(u0,v1+.004)]);b.fill();
-  }
-
-  /* Overlapping curved hillside ridge shadows & soft moonlit/citylit grassy crests so the hills look genuinely 3D & swooping */
-  for(const [vRidge,alpha] of [[.76,.22],[.46,.26],[.20,.22]]){
-    b.save();
-    b.strokeStyle=`rgba(3,10,8,${alpha})`;b.lineWidth=26*PS(vRidge);b.lineCap='round';
-    b.beginPath();for(let k=0;k<=60;k++){const u=lerp(-.06,1.06,k/60);const [x,y]=P(u,vRidge);k?b.lineTo(x,y+12*PS(vRidge)):b.moveTo(x,y+12*PS(vRidge));}b.stroke();
-    b.strokeStyle=`rgba(195,220,175,${alpha*.36})`;b.lineWidth=3.5*PS(vRidge);
-    b.beginPath();for(let k=0;k<=60;k++){const u=lerp(-.06,1.06,k/60);const [x,y]=P(u,vRidge);k?b.lineTo(x,y-2*PS(vRidge)):b.moveTo(x,y-2*PS(vRidge));}b.stroke();
-    b.restore();
-  }
-
-  /* Natural woodland treeline & rolling shrubs along the undulating far hill edge (breaks up any straight line!) */
-  for(let k=0;k<=52;k++){
-    const u=lerp(-.05,1.05,k/52),v=.96+(rnd()-.5)*.06;
-    const [tx,ty]=P(u,v),r=(12+rnd()*18)*PS(v);
-    b.fillStyle=rnd()<.55?'#081b14':'#0e281d';b.beginPath();b.arc(tx,ty-r*.3,r,0,7);b.fill();
-  }
-
-  /* 6. Two graceful S-curved wet park pathways winding naturally UP & DOWN over the hills (NO straight stadium grid!) */
-  const drawWindingPath=(pts,w)=>{
-    for(const [col,mult] of [['rgba(12,16,24,.50)',1.32],['rgba(122,128,148,.46)',1.0],['rgba(255,214,158,.18)',.52]]){
-      b.strokeStyle=col;b.lineCap='round';b.lineJoin='round';
-      for(let k=1;k<pts.length;k++){
-        const s=PS((pts[k][1]+pts[k-1][1])/2);b.lineWidth=w*s*mult;
-        b.beginPath();b.moveTo(...P(...pts[k-1]));b.lineTo(...P(...pts[k]));b.stroke();
+  /* 3. Authentic SF Downtown Skyline matched to the photo — atmospheric two-depth silhouettes, modest realistic height! */
+  const drawTower=(x,w,h,col,litRate=.38,back=false)=>{
+    const top=SKY_BOT-h;
+    const tg=b.createLinearGradient(x,top,x,SKY_BOT+14);
+    tg.addColorStop(0,col);tg.addColorStop(1,back?'#2a2a42':'#1b1f33');
+    b.fillStyle=tg;b.fillRect(x,top,w,h+20);
+    /* subtle rooftop mechanical penthouse or gentle rim */
+    if(!back&&w>24&&rnd()<.5){b.fillStyle=col;b.fillRect(x+w*.22,top-4,w*.56,4);}
+    /* delicate scattered twinkling window lights */
+    const stepY=back?7:5.5,stepX=back?5.5:4.8;
+    for(let wy=top+6;wy<SKY_BOT+4;wy+=stepY){
+      const floorRate=litRate*(.45+rnd()*.9);
+      for(let wx=x+3;wx<x+w-3;wx+=stepX){
+        if(rnd()<floorRate){
+          b.fillStyle=rnd()<.74?`rgba(255,214,148,${back?.30:.56})`:`rgba(195,222,255,${back?.25:.46})`;
+          b.fillRect(wx,wy,1.8,2.2);
+        }
       }
     }
   };
-  const pathA=Array.from({length:40},(_,k)=>{const v=k/39;return [mainPathU(v),v];});
-  const pathB=Array.from({length:40},(_,k)=>{const u=lerp(-.06,1.06,k/39);return [u,crossPathV(u)];});
-  drawWindingPath(pathA,22);
-  drawWindingPath(pathB,17);
-
-  /* J-Church tracks tucked softly along the far left hillside edge */
-  for(const o of [-.02,-.045]){b.strokeStyle='rgba(165,175,195,.32)';b.lineWidth=1.2;b.beginPath();for(let k=0;k<=24;k++){const [x,y]=P(o,k/24);k?b.lineTo(x,y):b.moveTo(x,y);}b.stroke();}
-
-  /* 7. Warm Victorian park lamps pooling velvet golden light along the curving hillside paths */
-  b.save();b.globalCompositeOperation='lighter';
-  for(const [u,v] of LAMPS){const [x,y]=P(u,v),s=PS(v);glow(b,x,y,150*s,'255,186,92',.30);}
-  b.restore();
-  for(const [u,v] of LAMPS){
-    const [x,y]=P(u,v),s=PS(v);
-    b.fillStyle='#0d1018';b.fillRect(x-2.2*s,y-74*s,4.4*s,74*s);
-    b.fillRect(x-5.5*s,y-76*s,11*s,3.5*s);
-    bulbs.push([x,y-78*s,'#ffd782',5.0*s+.6,rnd()*6]);
+  /* Background misty skyline silhouettes for depth */
+  for(let i=0;i<24;i++){
+    const bx=25+i*54+(rnd()-.5)*18,bw=22+rnd()*32,bh=34+rnd()*56;
+    drawTower(bx,bw,bh,'#2d304b',.22,true);
   }
+  /* Left Financial District cluster (x = 12..515) */
+  const leftSpecs=[[16,44,66,'#1f253c'],[68,36,52,'#1b2036'],[112,50,72,'#232942'],[172,30,56,'#1d2339'],[210,40,62,'#242a43'],[260,34,74,'#1e243b'],[302,30,58,'#1a2034'],[340,26,68,'#232a44'],[418,46,108,'#171d32'],[472,34,62,'#20263e']];
+  for(const [x,w,h,c] of leftSpecs)drawTower(x,w,h,c,.38,false);
+  /* Transamerica Pyramid beside 555 California (x = 382) */
+  {const px=382,pw=24,pt=SKY_BOT-116;
+   b.fillStyle='#262d48';b.beginPath();b.moveTo(px-pw/2,SKY_BOT+16);b.lineTo(px,pt);b.lineTo(px+pw/2,SKY_BOT+16);b.closePath();b.fill();
+   for(let wy=pt+24;wy<SKY_BOT+2;wy+=6){const hw=pw*.36*((wy-pt)/(SKY_BOT-pt));for(let wx=px-hw;wx<px+hw;wx+=4.5){if(rnd()<.48){b.fillStyle='rgba(255,222,165,.55)';b.fillRect(wx,wy,1.6,2);}}}
+   bulbs.push([px,pt+1,'#fff1c2',2.0,1.1]);}
+  /* Center downtown cluster (x = 516..1360) */
+  const midSpecs=[[518,32,74,'#1f253c'],[556,40,86,'#252c46'],[604,34,70,'#1c2238'],[646,44,82,'#222942'],[698,36,66,'#1d243b'],[742,40,80,'#242b45'],[790,34,62,'#1b2136'],[832,42,84,'#232a44'],[956,30,72,'#1d233a'],[992,32,108,'#262e4b'],[1032,32,80,'#1c2339'],[1072,38,66,'#212840'],[1122,28,94,'#1f2640'],[1158,36,58,'#1b2137'],[1202,32,64,'#212842'],[1242,34,74,'#232a45'],[1292,24,90,'#1e253e'],[1326,22,102,'#262e4b']];
+  for(const [x,w,h,c] of midSpecs)drawTower(x,w,h,c,.38,false);
+  /* Iconic slender tapered Salesforce Tower at center (x = 918) */
+  {const sx=918,sw=28,st2=SKY_BOT-164;
+   const sg=b.createLinearGradient(sx-sw/2,0,sx+sw/2,0);sg.addColorStop(0,'#1c233b');sg.addColorStop(.5,'#2f395b');sg.addColorStop(1,'#181e33');
+   b.fillStyle=sg;b.beginPath();b.moveTo(sx-sw/2,SKY_BOT+16);b.lineTo(sx-sw*.36,st2+22);b.quadraticCurveTo(sx,st2-6,sx+sw*.36,st2+22);b.lineTo(sx+sw/2,SKY_BOT+16);b.closePath();b.fill();
+   /* subtle luminous top crown (restrained, atmospheric!) */
+   glow(b,sx,st2+14,22,'255,218,162',.35);
+   for(let wy=st2+24;wy<SKY_BOT+4;wy+=6)for(let wx=sx-sw*.28;wx<sx+sw*.28;wx+=4.5){if(rnd()<.40){b.fillStyle=rnd()<.6?'rgba(210,232,255,.46)':'rgba(255,218,162,.46)';b.fillRect(wx,wy,1.8,2.2);}}
+   bulbs.push([sx,st2-2,'#ff6654',1.4,0]);}
+  /* warm misty atmospheric veil softening the skyline base into the Mission valley */
+  b.fillStyle=grad(SKY_BOT-65,SKY_BOT+32,[[0,'rgba(220,152,118,0)'],[.7,'rgba(145,102,115,.22)'],[1,'rgba(32,30,48,.48)']]);
+  b.fillRect(0,SKY_BOT-65,SW,98);
 
-  /* 8. Iconic Dolores Street palm trees (right rolling slope) + cypress & fairy-lit park trees framing the hills */
-  for(let k=0;k<8;k++){
-    const v=.06+k/7*.84,[x,y]=P(.95+.03*(1-v),v),s=PS(v);const hgt=190*s,top=y-hgt,lean=(k%2?1:-1)*10*s;
-    b.strokeStyle='#100d0c';b.lineWidth=7*s;b.lineCap='round';
-    b.beginPath();b.moveTo(x,y);b.quadraticCurveTo(x+lean*.4,(y+top)/2,x+lean,top);b.stroke();
-    for(let j=1;j<13;j++){const f=j/13;bulbs.push([x+lean*f+Math.sin(j*2.4)*3.5*s,y-hgt*f,j%2?'#ffd680':'#ff7352',1.6*s+.4,rnd()*6]);}
-    b.fillStyle='#07160f';
-    for(let fl=0;fl<9;fl++){
-      const a=-Math.PI*.96+fl/8*Math.PI*.92,L=(50+rnd()*18)*s;
-      const ex=x+lean+Math.cos(a)*L,ey=top+Math.sin(a)*L*.42+L*.38,cx=x+lean+Math.cos(a)*L*.55,cy=top+Math.sin(a)*L*.45-8*s;
-      b.beginPath();b.moveTo(x+lean,top);b.quadraticCurveTo(cx,cy-4*s,ex,ey);b.quadraticCurveTo(cx,cy+6*s,x+lean,top+3*s);b.fill();
+  /* 4. Organic Mission District Neighborhood Valley (staggered SF roofs, gables, leafy pockets & warm glowing windows — ZERO rigid horizontal stripes!) */
+  b.fillStyle=grad(SKY_BOT-4,485,[[0,'#171a2b'],[.45,'#131726'],[1,'#0d121d']]);b.fillRect(0,SKY_BOT-4,SW,185);
+  /* subtle diagonal receding street glow corridors */
+  b.save();b.globalCompositeOperation='lighter';
+  for(const [sx,ex] of [[180,340],[560,640],[920,930],[1290,1180],[1680,1480]]){
+    b.strokeStyle='rgba(255,172,92,.09)';b.lineWidth=14;b.beginPath();b.moveTo(sx,470);b.lineTo(ex,SKY_BOT+8);b.stroke();
+  }
+  b.restore();
+  /* 240 staggered, depth-sorted Mission District buildings & backyard trees */
+  const missionObjs=[];
+  for(let i=0;i<260;i++){
+    const depth=Math.pow(rnd(),.85); /* 0 = far near downtown, 1 = near Dolores St */
+    const y=lerp(SKY_BOT+4,458,depth);
+    const x=rnd()*(SW+40)-20;
+    const isTree=rnd()<.22;
+    missionObjs.push({y,x,depth,isTree});
+  }
+  missionObjs.sort((a,d)=>a.y-d.y);
+  for(const o of missionObjs){
+    if(o.isTree){
+      const tr=8+o.depth*16;
+      b.fillStyle=rnd()<.5?'#0b1b16':'#11241c';
+      circ(b,o.x,o.y,tr);b.fill();
+      circ(b,o.x+tr*.45,o.y+2,tr*.75);b.fill();
+      continue;
+    }
+    const sc=.65+o.depth*.85;
+    const w=(18+rnd()*36)*sc,h=(14+rnd()*24)*sc;
+    const top=o.y-h;
+    const palette=rnd();
+    const sh=16+Math.round(o.depth*10+rnd()*8);
+    const col=palette<.25?`rgb(${sh+18},${sh+8},${sh+10})`:palette<.55?`rgb(${sh+6},${sh+8},${sh+16})`:`rgb(${sh+12},${sh+12},${sh+15})`;
+    b.fillStyle=col;b.fillRect(o.x,top,w,h+14);
+    /* subtle side shadow for 3D block volume */
+    b.fillStyle='rgba(5,7,14,.35)';b.fillRect(o.x+w*.76,top,w*.24,h+14);
+    /* varied SF roof style: Victorian pitched gable, flat cornice, or terracotta mansard */
+    const rt=rnd();
+    if(rt<.38){
+      b.fillStyle=col;b.beginPath();b.moveTo(o.x-1,top+1);b.lineTo(o.x+w*.5,top-6*sc-rnd()*6*sc);b.lineTo(o.x+w+1,top+1);b.closePath();b.fill();
+    } else {
+      b.fillStyle='rgba(255,225,190,.09)';b.fillRect(o.x,top,w,2);
+    }
+    /* warm irregular apartment windows */
+    const cols=Math.max(2,Math.floor(w/(7*sc)));
+    const rows=Math.max(1,Math.floor(h/(8*sc)));
+    for(let r=0;r<rows;r++)for(let k=0;k<cols;k++)if(rnd()<.44){
+      b.fillStyle=rnd()<.82?`rgba(255,${190+rnd()*38|0},118,${.35+rnd()*.45})`:'rgba(190,220,255,.35)';
+      b.fillRect(o.x+3+k*(w-6)/cols,top+4+r*7.5*sc,Math.max(2,3.2*sc),Math.max(2.5,4.2*sc));
+    }
+    if(o.depth>.55&&rnd()<.18){
+      for(let k=0;k<4;k++)bulbs.push([o.x+2+k*(w-4)/3,top,['#ff6b4a','#ffcf73','#7dffa6','#8fb8ff'][(k+Math.floor(o.x))%4],1.0,rnd()*6]);
     }
   }
-  /* lush rolling park cypress & eucalyptus groves dotting the left & upper-left hillside (adds genuine SF park terrain scale!) */
-  for(const [u,v,h0] of [[-.02,.18,170],[.05,.38,145],[.14,.66,125],[.02,.76,120],[.82,.82,115]]){
-    const [tx,ty]=P(u,v),s=PS(v),hh=h0*s;
-    b.fillStyle='#081c14';b.beginPath();b.moveTo(tx,ty-hh);b.quadraticCurveTo(tx+32*s,ty-hh*.35,tx+38*s,ty);b.lineTo(tx-38*s,ty);b.quadraticCurveTo(tx-32*s,ty-hh*.35,tx,ty-hh);b.closePath();b.fill();
-    b.fillStyle='#0e2b1e';b.beginPath();b.ellipse(tx-6*s,ty-hh*.52,22*s,hh*.36,0,0,7);b.fill();
-    for(let i=0;i<14;i++)bulbs.push([tx+(rnd()*2-1)*20*s,ty-rnd()*hh*.82,'#ffd888',1.4*s,rnd()*6]);
+  /* Iconic brick-red gabled Mission church nestled among trees on the right-center (x = 1365) */
+  {const cx=1365,cy=468;
+   b.fillStyle='#4e211e';b.beginPath();b.moveTo(cx-40,cy);b.lineTo(cx-40,cy-38);b.lineTo(cx,cy-76);b.lineTo(cx+40,cy-38);b.lineTo(cx+40,cy);b.closePath();b.fill();
+   b.strokeStyle='rgba(255,205,155,.18)';b.lineWidth=1.6;b.stroke();
+   b.fillStyle='#ffca76';b.beginPath();b.moveTo(cx-10,cy-18);b.lineTo(cx-10,cy-42);b.arc(cx,cy-42,10,Math.PI,0);b.lineTo(cx+10,cy-18);b.closePath();b.fill();
+   b.save();b.globalCompositeOperation='lighter';glow(b,cx,cy-34,42,'255,175,90',.25);b.restore();}
+  /* warm subtle sodium glow pools scattered organically across the Mission */
+  b.save();b.globalCompositeOperation='lighter';
+  for(let k=0;k<22;k++)glow(b,rnd()*SW,325+rnd()*120,38+rnd()*30,'255,168,88',.07);
+  b.restore();
+
+  /* 5. Midground Dolores Park valley bowl & lush wet night grass (harmonized moody teal-emerald tones!) */
+  const bowlG=grad(455,935,[[0,'#091c16'],[.34,'#102c20'],[.72,'#163828'],[1,'#091b14']]);
+  b.fillStyle=bowlG;b.fillRect(0,455,SW,485);
+  /* gentle wet hillside contour swells & rain sheen in the midground bowl */
+  for(let i=0;i<22;i++){
+    const gx=rnd()*SW,gy=500+rnd()*300,rw=160+rnd()*260,rh=20+rnd()*40;
+    const gr=b.createRadialGradient(gx,gy,4,gx,gy,rw);
+    gr.addColorStop(0,i%2?'rgba(44,86,62,.16)':'rgba(4,14,12,.26)');gr.addColorStop(1,'rgba(0,0,0,0)');
+    b.save();b.translate(gx,gy);b.scale(1,rh/rw);b.translate(-gx,-gy);b.fillStyle=gr;b.fillRect(gx-rw,gy-rw,2*rw,2*rw);b.restore();
   }
 
-  /* 9. Sculpted 3D conical Christmas tree perched on the central grassy hillside + cozy glowing hot cocoa cart */
-  {const [tx,tb]=P(.54,crossPathV(.54)-.02),s=PS(crossPathV(.54));drawParkTree3D(b,tx,tb,215*s,s);}
-  {const [cx,cy]=P(...CART_UV),s=PS(CART_UV[1]);
-   b.save();b.globalCompositeOperation='lighter';glow(b,cx,cy-18*s,125*s,'255,172,82',.28);b.restore();
-   b.fillStyle='#2a1912';b.fillRect(cx-38*s,cy-32*s,76*s,28*s);
-   b.fillStyle='rgba(255,204,128,.85)';b.fillRect(cx-32*s,cy-28*s,64*s,13*s);
-   b.strokeStyle='#18110d';b.lineWidth=2.5*s;b.beginPath();b.moveTo(cx-34*s,cy-32*s);b.lineTo(cx-34*s,cy-50*s);b.moveTo(cx+34*s,cy-32*s);b.lineTo(cx+34*s,cy-50*s);b.stroke();
-   for(let k=0;k<6;k++){b.fillStyle=k%2?'#f4ebd8':'#b6282e';b.fillRect(cx-42*s+k*14*s,cy-54*s,14*s,11*s);}
-   for(let k=0;k<5;k++)bulbs.push([cx-36*s+k*18*s,cy-43*s,'#ffe09c',2.2*s,k]);}
-  /* lush foreground hilltop grass tufts sweeping across the bottom edge */
-  for(let i=0;i<300;i++){
-    const gx=rnd()*SW,gy=SH-2-rnd()*58,gh=12+rnd()*28,lean=(rnd()-.5)*14;
-    b.strokeStyle=rnd()<.6?'rgba(12,38,27,.62)':'rgba(24,60,42,.48)';b.lineWidth=1.5+rnd()*1.6;
-    b.beginPath();b.moveTo(gx,gy+14);b.quadraticCurveTo(gx+lean*.5,gy-gh*.5,gx+lean,gy-gh);b.stroke();
+  /* Lush painterly dark eucalyptus/oak canopies lining the northern edge of Dolores Park */
+  for(const [x,y,rx,ry,tn] of [[95,478,92,58,0],[275,465,110,64,1],[465,456,128,72,0],[655,466,102,58,1],[1175,472,118,66,0],[1475,468,112,64,1],[1685,474,116,66,0],[1915,488,112,62,1]]){
+    drawPainterlyTree(b,x,y,rx,ry,tn);
+  }
+
+  /* Wet concrete plaza promenade & diagonal terraced amphitheater steps */
+  b.fillStyle='rgba(58,66,82,.55)';
+  b.beginPath();b.moveTo(210,692);b.quadraticCurveTo(720,618,1185,646);b.lineTo(1165,716);b.quadraticCurveTo(700,686,210,742);b.closePath();b.fill();
+  /* terraced concrete amphitheater steps (center-right, x = 1030..1245) */
+  b.fillStyle='#3d4554';
+  b.beginPath();b.moveTo(1030,715);b.lineTo(1165,618);b.lineTo(1248,640);b.lineTo(1160,735);b.closePath();b.fill();
+  b.strokeStyle='rgba(220,214,205,.26)';b.lineWidth=1.8;
+  for(let k=1;k<8;k++){const u=k/8;b.beginPath();b.moveTo(lerp(1035,1165,u),lerp(715,620,u));b.lineTo(lerp(1155,1243,u),lerp(730,640,u));b.stroke();}
+  /* sweeping wet curved concrete walkway across the midground */
+  for(const [col,w] of [['rgba(8,12,20,.55)',32],['rgba(94,102,118,.52)',22],['rgba(255,212,155,.15)',9]]){
+    b.strokeStyle=col;b.lineWidth=w;b.lineCap='round';b.beginPath();
+    for(let x=0;x<=SW;x+=32){const y=promY(x);x?b.lineTo(x,y):b.moveTo(x,y);}b.stroke();
+  }
+
+  /* 6. THE ICONIC RED STEEL TRUSS PEDESTRIAN BRIDGE (x = 1318..1612, angled right just like the photo!) */
+  {const x0=1318,y0=608,x1=1610,y1=686,th=38;
+   /* dark bridge cast shadow & concrete abutments */
+   b.fillStyle='rgba(4,9,11,.58)';b.beginPath();b.moveTo(x0-10,y0+24);b.lineTo(x1+10,y1+24);b.lineTo(x1+4,y1+52);b.lineTo(x0-16,y0+52);b.closePath();b.fill();
+   b.fillStyle='#38404e';b.fillRect(x0-18,y0+8,22,42);b.fillRect(x1-8,y1+8,24,44);
+   /* back truss rail */
+   b.strokeStyle='#631c1a';b.lineWidth=3.6;
+   b.beginPath();b.moveTo(x0+14,y0-th+6);b.lineTo(x1+14,y1-th+6);b.moveTo(x0+14,y0+6);b.lineTo(x1+14,y1+6);b.stroke();
+   /* wet walkway deck */
+   b.fillStyle='#2c2d36';b.beginPath();b.moveTo(x0,y0+6);b.lineTo(x1,y1+6);b.lineTo(x1+16,y1+14);b.lineTo(x0+16,y0+14);b.closePath();b.fill();
+   /* front iconic weathered crimson-rust Warren steel truss */
+   b.fillStyle='rgba(128,36,32,.36)';b.beginPath();b.moveTo(x0,y0-th);b.lineTo(x1,y1-th);b.lineTo(x1,y1+4);b.lineTo(x0,y0+4);b.closePath();b.fill();
+   b.strokeStyle='#a8332b';b.lineWidth=4.6;b.lineJoin='round';
+   b.beginPath();b.moveTo(x0,y0-th);b.lineTo(x1,y1-th);b.moveTo(x0,y0+4);b.lineTo(x1,y1+4);b.stroke();
+   b.lineWidth=2.8;
+   const segs=10;
+   for(let k=0;k<=segs;k++){
+     const u=k/segs,px=lerp(x0,x1,u),py=lerp(y0,y1,u);
+     b.beginPath();b.moveTo(px,py-th);b.lineTo(px,py+4);b.stroke();
+     if(k<segs){
+       const px2=lerp(x0,x1,(k+1)/segs),py2=lerp(y0,y1,(k+1)/segs);
+       b.beginPath();b.moveTo(px,py+4);b.lineTo(px2,py2-th);b.stroke();
+     }
+     bulbs.push([px,py-th-2,k%2?'#ffd580':'#fff2c6',2.1,k*.6]);
+   }
+   b.save();b.globalCompositeOperation='lighter';glow(b,(x0+x1)/2,(y0+y1)/2-8,125,'255,148,88',.16);b.restore();}
+
+  /* 7. Warm Victorian Park Lamps + 3D Christmas Tree + Cozy Hot Cocoa Cart in the lower park plaza */
+  b.save();b.globalCompositeOperation='lighter';
+  for(const [lx,ly,s] of LAMP_PTS)glow(b,lx,ly,135*s,'255,182,88',.28);
+  b.restore();
+  for(const [lx,ly,s] of LAMP_PTS){
+    b.fillStyle='#0c0f17';b.fillRect(lx-2*s,ly-70*s,4*s,70*s);b.fillRect(lx-4.5*s,ly-72*s,9*s,2.8*s);
+    bulbs.push([lx,ly-74*s,'#ffd884',4.2*s+.4,rnd()*6]);
+  }
+  drawParkTree3D(b,885,686,162,.90);
+  {const cx=792,cy=686,s=.74;
+   b.save();b.globalCompositeOperation='lighter';glow(b,cx,cy-18*s,98*s,'255,168,80',.26);b.restore();
+   b.fillStyle='#24150f';b.fillRect(cx-32*s,cy-28*s,64*s,24*s);
+   b.fillStyle='rgba(255,204,126,.85)';b.fillRect(cx-27*s,cy-24*s,54*s,12*s);
+   for(let k=0;k<6;k++){b.fillStyle=k%2?'#efe4d0':'#9e2429';b.fillRect(cx-35*s+k*11.7*s,cy-45*s,11.7*s,8.5*s);}
+   for(let k=0;k<5;k++)bulbs.push([cx-29*s+k*14.5*s,cy-36*s,'#ffdc96',1.8,k]);}
+
+  /* 8. Iconic Dolores Park Palm Trees matching the real photo! */
+  for(const [x,by,h,ln] of [[1548,558,255,-7],[1642,550,288,-4],[1742,546,308,4],[1860,556,296,8],[1940,568,256,11]]){
+    drawTallPalm(b,x,by,h,ln);
+  }
+  for(const [x,by,h,sc] of [[52,758,150,1.04],[202,672,142,.98],[346,742,134,.94],[510,736,138,.96],[718,694,148,1.02],[932,746,120,.86],[1270,698,126,.88]]){
+    drawDatePalm(b,x,by,h,sc,true);
+  }
+  /* lush low foliage on the far-right hillside behind the foreground crest */
+  drawPainterlyTree(b,1865,672,138,58,0);
+
+  /* 9. ROLLING FOREGROUND GRASSY HILL SLOPE (organic rolling crest + velvety dark wet moss grass — NO sharp artificial line!) */
+  const fgG=b.createLinearGradient(0,685,0,SH);
+  fgG.addColorStop(0,'#1b3c29');fgG.addColorStop(.26,'#122c1e');fgG.addColorStop(.68,'#0a1d14');fgG.addColorStop(1,'#040e0a');
+  b.fillStyle=fgG;
+  b.beginPath();b.moveTo(-4,SH+4);
+  for(let x=-4;x<=SW+4;x+=12)b.lineTo(x,fgHillY(Math.max(0,Math.min(SW,x))));
+  b.lineTo(SW+4,SH+4);b.closePath();b.fill();
+  /* soft warm dappled spill along the upper hillside from the glowing park plaza below */
+  b.save();b.globalCompositeOperation='lighter';
+  for(const [hx,hr,ha] of [[320,200,.06],[860,260,.08],[1440,240,.07],[1820,210,.05]]){
+    glow(b,hx,fgHillY(hx)+35,hr,'195,180,115',ha);
+  }
+  b.restore();
+  /* soft organic grass-blade tufts breaking up the foreground ridge crest so it feels lush & alive */
+  for(let x=0;x<SW;x+=5){
+    const ry=fgHillY(x);
+    const gh=6+rnd()*13,lean=(rnd()-.45)*8;
+    b.strokeStyle=rnd()<.5?'#1f432e':'#132f20';
+    b.lineWidth=1.4+rnd()*1.2;
+    b.beginPath();b.moveTo(x,ry+5);b.quadraticCurveTo(x+lean*.5,ry-gh*.5,x+lean,ry-gh);b.stroke();
+  }
+  /* rich painterly wet grass strokes across the foreground slope */
+  for(let i=0;i<950;i++){
+    const gx=rnd()*SW,topY=fgHillY(gx);
+    const gy=topY+6+rnd()*(SH-topY+10);
+    const near=(gy-topY)/Math.max(40,SH-topY);
+    const gh=(8+rnd()*17)*(.55+.95*near),lean=(rnd()-.42)*11;
+    b.strokeStyle=rnd()<.52?`rgba(38,74,50,${.20+.26*near})`:`rgba(8,24,16,${.35+.35*near})`;
+    b.lineWidth=1.1+near*1.8;
+    b.beginPath();b.moveTo(gx,gy+gh*.4);b.quadraticCurveTo(gx+lean*.5,gy-gh*.3,gx+lean,gy-gh);b.stroke();
+  }
+  /* cozy waterproof picnic blankets tucked organically into the foreground grass */
+  for(const [bx,bw,bh,col,ang] of [[250,155,34,'#5a242a',-.10],[895,150,30,'#263b52',-.13],[1495,165,34,'#6d5838',-.15],[1845,125,28,'#3a2a42',-.12]]){
+    const by=fgHillY(bx)+48;
+    b.save();b.translate(bx,by);b.rotate(ang);
+    b.fillStyle='rgba(3,9,7,.45)';b.beginPath();b.ellipse(3,6,bw*.52,bh*.52,0,0,7);b.fill();
+    b.fillStyle=col;b.beginPath();b.ellipse(0,0,bw*.5,bh*.46,0,0,7);b.fill();
+    b.strokeStyle='rgba(245,228,198,.18)';b.lineWidth=1.6;
+    b.beginPath();b.moveTo(-bw*.38,-bh*.1);b.lineTo(bw*.38,-bh*.1);b.moveTo(-bw*.34,bh*.14);b.lineTo(bw*.34,bh*.14);b.stroke();
+    b.restore();
   }
 }
-/* ---------- the park's life, small in the distance ---------- */
-const COATS=['#7a1e24','#1f3d5c','#2f5a3a','#8a5a2a','#4a2a52','#2b2f3a','#a8452a','#5c6a4a','#6e2e3e','#c8a070','#1a1c22','#3c5a7a'];
-const UMBS=['#b22a2f','#1d3f6e','#2f5a3a','#d49a2a','#e8e4da','#5b2a5e','#111318','#e0603a','#3a6a8a'];
-const SCARVES=['#d83a3a','#e8c070','#efe6d4','#2f7a4a','#e0803a','#7aa0d8'];
-const SKINS=['#e0b090','#c98a62','#a86a48','#8a5838','#f0c8a8','#6e4632'];
-const HAIRS=['#1a1210','#3a2418','#6a4428','#b08850','#8a8890','#2a1a14'];
+
+/* ---------- Midground & Foreground Park Visitors (relaxed back-view silhouettes gazing over the SF skyline!) ---------- */
+const COATS=['#6e2026','#1c3752','#284d34','#7a4e26','#43264a','#252933','#963e26','#4c5a3e','#5e2836','#a6845c','#181a22','#324e6a'];
+const UMBS=['#b62e34','#20487a','#295e3f','#cf9428','#dcd6c8','#5c2c60','#1d222e','#cc5a34','#336685'];
+const SCARVES=['#c83636','#dcb464','#e6dcc8','#2b6c42','#d47434','#6e92c8'];
+const SKINS=['#d8a684','#c2845e','#a26646','#825236','#e6bea0','#684230'];
+const HAIRS=['#181210','#342016','#5e3c24','#9c7848','#7c7c84','#261812'];
 const pickR=a=>a[Math.floor(rnd()*a.length)];
 function look(kid){return {coat:pickR(COATS),scarf:pickR(SCARVES),skin:pickR(SKINS),hair:pickR(HAIRS),
-  hat:rnd()<.45?(rnd()<.5?'beanie':rnd()<.5?'cap':'santa'):null,kid,h:kid?.62:.92+rnd()*.16,
-  item:rnd()<.22?'cocoa':rnd()<.3?'bag':null,bagCol:pickR(['#c23030','#e8c070','#2f6a4a','#efe6d4']),ph:rnd()*6.28};}
-/* a person, drawn like Snowfall's people: legs and arms swinging, warm light on the face and coat */
-function person(c,m,x,y,H,dir,walk,moving,t,look){
+  hat:rnd()<.45?(rnd()<.5?'beanie':rnd()<.5?'cap':'santa'):null,kid,h:kid?.64:.92+rnd()*.16,
+  item:rnd()<.25?'cocoa':rnd()<.25?'bag':null,bagCol:pickR(['#b82c2c','#dfb464','#2a5e42','#e6dcc8']),ph:rnd()*6.28};}
+
+function person(c,m,x,y,H,dir,walk,moving,t,lookUp){
   const sw=Math.sin(walk+m.ph)*moving,bob=Math.abs(sw)*H*.02;
-  c.save();c.translate(x,y-bob);c.lineCap='round';c.lineJoin='round';
-  /* soft shadow on the wet stone */
-  c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(0,bob,H*.2,H*.03,0,0,7);c.fill();
-  /* legs, boots */
-  c.strokeStyle='#14141a';c.lineWidth=H*.075;
+  c.save();c.translate(x,y-bob);c.scale(1/AX,1);c.lineCap='round';c.lineJoin='round';
+  c.fillStyle='rgba(0,0,0,.38)';c.beginPath();c.ellipse(0,bob,H*.2,H*.035,0,0,7);c.fill();
+  c.strokeStyle='#121319';c.lineWidth=H*.072;
   c.beginPath();c.moveTo(0,-H*.42);c.lineTo(sw*H*.15,0);c.moveTo(0,-H*.42);c.lineTo(-sw*H*.15,0);c.stroke();
-  c.fillStyle='#0b0b0f';c.beginPath();c.ellipse(sw*H*.15+dir*H*.02,0,H*.05,H*.025,0,0,7);c.ellipse(-sw*H*.15+dir*H*.02,0,H*.05,H*.025,0,0,7);c.fill();
-  /* coat, with a warm rim from the stalls and a darker shade on the far side */
-  c.fillStyle=m.coat;c.beginPath();c.moveTo(-H*.11,-H*.78);c.lineTo(H*.11,-H*.78);c.lineTo(H*.17,-H*.32);c.lineTo(-H*.17,-H*.32);c.closePath();c.fill();
-  c.fillStyle='rgba(0,0,0,.22)';c.beginPath();c.moveTo(-dir*H*.02,-H*.78);c.lineTo(-dir*H*.11,-H*.78);c.lineTo(-dir*H*.17,-H*.32);c.lineTo(-dir*H*.04,-H*.32);c.closePath();c.fill();
-  c.strokeStyle='rgba(255,185,105,.55)';c.lineWidth=H*.018;c.beginPath();c.moveTo(dir*H*.11,-H*.78);c.lineTo(dir*H*.17,-H*.32);c.stroke();
-  c.fillStyle='rgba(0,0,0,.25)';for(let k=0;k<3;k++){c.beginPath();c.arc(dir*H*.03,-H*.7+k*H*.12,H*.008,0,7);c.fill();}
-  /* back arm swings; front arm swings or holds something */
-  c.strokeStyle=m.coat;c.lineWidth=H*.06;
-  c.beginPath();c.moveTo(-dir*H*.09,-H*.74);c.lineTo(-dir*H*.09-sw*H*.11,-H*.45);c.stroke();
-  let hx=dir*H*.09+sw*H*.11,hy=-H*.45;
-  if(m.item==='cocoa'){hx=dir*H*.14;hy=-H*.6;}
-  if(m.umb||m.balloon){hx=dir*H*.07;hy=-H*.62;}
-  c.beginPath();c.moveTo(dir*H*.09,-H*.74);c.lineTo(hx,hy);c.stroke();
-  c.fillStyle=m.skin;c.beginPath();c.arc(hx,hy,H*.025,0,7);c.fill();
-  if(m.item==='cocoa'){c.fillStyle='#efe6d4';c.fillRect(hx-H*.025,hy-H*.06,H*.05,H*.06);c.fillStyle='#8a3a2a';c.fillRect(hx-H*.025,hy-H*.045,H*.05,H*.015);
-    c.strokeStyle='rgba(240,240,240,.35)';c.lineWidth=H*.01;c.beginPath();for(let k=0;k<3;k++){const sx=hx-H*.01+k*H*.01;c.moveTo(sx,hy-H*.07);c.quadraticCurveTo(sx+Math.sin(t*2+k)*H*.03,hy-H*.12,sx,hy-H*.17);}c.stroke();}
-  if(m.item==='bag'){c.fillStyle=m.bagCol;c.fillRect(-dir*H*.2-H*.06,-H*.47+sw*H*.02,H*.12,H*.14);c.strokeStyle='rgba(0,0,0,.4)';c.lineWidth=H*.008;c.beginPath();c.arc(-dir*H*.2,-H*.47+sw*H*.02,H*.035,Math.PI,0);c.stroke();}
-  /* scarf */
-  c.fillStyle=m.scarf;c.fillRect(-H*.09,-H*.81,H*.18,H*.05);c.fillRect(-dir*H*.06,-H*.78,H*.04,H*.13);
-  /* head: hair, a warm-lit face that turns toward the stalls when browsing */
-  const hy0=-H*.885;const face=look?0:dir;
-  c.fillStyle=m.hair;c.beginPath();c.arc(0,hy0,H*.078,0,7);c.fill();
-  c.fillStyle=m.skin;c.beginPath();c.ellipse(face*H*.03,hy0+H*.012,H*.05,H*.06,0,0,7);c.fill();
-  c.fillStyle='rgba(255,200,130,.35)';c.beginPath();c.arc(face*H*.045,hy0+H*.02,H*.03,0,7);c.fill();
-  c.fillStyle='rgba(30,15,10,.6)';if(!look){c.beginPath();c.arc(face*H*.055,hy0+H*.005,H*.008,0,7);c.fill();}
-  if(m.hat==='beanie'){c.fillStyle=m.scarf;c.beginPath();c.arc(0,hy0-H*.03,H*.075,Math.PI,0);c.fill();c.beginPath();c.arc(0,hy0-H*.11,H*.022,0,7);c.fill();}
-  else if(m.hat==='cap'){c.fillStyle='#1a1c22';c.beginPath();c.arc(0,hy0-H*.03,H*.075,Math.PI,0);c.fill();c.fillRect(dir*H*.02,hy0-H*.035,dir*H*.09,H*.018);}
-  else if(m.hat==='santa'){c.fillStyle='#b8262c';c.beginPath();c.moveTo(-H*.075,hy0-H*.03);c.lineTo(H*.075,hy0-H*.03);c.lineTo(-dir*H*.11,hy0-H*.17);c.closePath();c.fill();c.fillStyle='#efe6d4';c.fillRect(-H*.08,hy0-H*.045,H*.16,H*.03);c.beginPath();c.arc(-dir*H*.11,hy0-H*.17,H*.022,0,7);c.fill();}
-  /* umbrella, swaying with the walk */
-  if(m.umb){const ur=m.shared?H*.5:H*.38,tilt=dir*.12*moving+Math.sin(t*1.3+m.ph)*.06;
+  c.fillStyle=m.coat;c.beginPath();c.moveTo(-H*.12,-H*.78);c.lineTo(H*.12,-H*.78);c.lineTo(H*.17,-H*.32);c.lineTo(-H*.17,-H*.32);c.closePath();c.fill();
+  c.strokeStyle='rgba(255,190,115,.44)';c.lineWidth=H*.016;c.beginPath();c.moveTo(dir*H*.12,-H*.78);c.lineTo(dir*H*.17,-H*.32);c.stroke();
+  const hx=dir*H*.09,hy=-H*.60;
+  c.fillStyle=m.scarf;c.fillRect(-H*.09,-H*.81,H*.18,H*.045);
+  const hy0=-H*.885;
+  c.fillStyle=m.hair;c.beginPath();c.arc(0,hy0,H*.075,0,7);c.fill();
+  c.fillStyle=m.skin;c.beginPath();c.ellipse((lookUp?0:dir)*H*.025,hy0+H*.01,H*.044,H*.052,0,0,7);c.fill();
+  if(m.hat==='beanie'){c.fillStyle=m.scarf;c.beginPath();c.arc(0,hy0-H*.028,H*.074,Math.PI,0);c.fill();}
+  else if(m.hat==='santa'){c.fillStyle='#a82228';c.beginPath();c.moveTo(-H*.072,hy0-H*.028);c.lineTo(H*.072,hy0-H*.028);c.lineTo(-dir*H*.10,hy0-H*.16);c.closePath();c.fill();c.fillStyle='#e6dcc8';c.fillRect(-H*.076,hy0-H*.042,H*.152,H*.028);}
+  if(m.umb){const ur=m.shared?H*.48:H*.38,tilt=dir*.10*moving+Math.sin(t*1.3+m.ph)*.05;
     c.save();c.translate(hx,hy);c.rotate(tilt);
-    c.strokeStyle='#14141a';c.lineWidth=H*.012;c.beginPath();c.moveTo(0,0);c.lineTo(0,-H*.42);c.stroke();
-    c.fillStyle=m.umb;c.beginPath();c.ellipse(0,-H*.42,ur,ur*.55,0,Math.PI,0);for(let k=4;k>=-4;k-=2)c.quadraticCurveTo((k+1)*ur*.25,-H*.42-ur*.06,k*ur*.25,-H*.42);c.closePath();c.fill();
-    c.strokeStyle='rgba(255,255,255,.12)';c.lineWidth=H*.008;for(let k=-2;k<=2;k++){c.beginPath();c.moveTo(0,-H*.42-ur*.55);c.quadraticCurveTo(k*ur*.25,-H*.42-ur*.3,k*ur*.42,-H*.42);c.stroke();}
-    c.fillStyle='rgba(255,195,120,.25)';c.beginPath();c.ellipse(dir*ur*.3,-H*.42-ur*.32,ur*.32,ur*.12,.3*dir,0,7);c.fill();
+    c.strokeStyle='#121319';c.lineWidth=Math.max(1,H*.014);c.beginPath();c.moveTo(0,0);c.lineTo(0,-H*.42);c.stroke();
+    c.fillStyle=m.umb;c.beginPath();c.ellipse(0,-H*.42,ur,ur*.52,0,Math.PI,0);for(let k=4;k>=-4;k-=2)c.quadraticCurveTo((k+1)*ur*.25,-H*.42-ur*.06,k*ur*.25,-H*.42);c.closePath();c.fill();
+    c.fillStyle='rgba(255,205,135,.22)';c.beginPath();c.ellipse(dir*ur*.25,-H*.42-ur*.28,ur*.30,ur*.11,.28*dir,0,7);c.fill();
     c.restore();}
-  if(m.balloon){const bx=hx+dir*H*.05,by=hy-H*.75+Math.sin(t*2+m.ph)*H*.03;
-    c.strokeStyle='rgba(230,230,230,.5)';c.lineWidth=H*.006;c.beginPath();c.moveTo(hx,hy);c.quadraticCurveTo(bx-dir*H*.05,(hy+by)/2,bx,by+H*.12);c.stroke();
-    const bg2=c.createRadialGradient(bx-H*.04,by-H*.04,1,bx,by,H*.13);bg2.addColorStop(0,'rgba(255,255,255,.7)');bg2.addColorStop(.25,m.balloon);bg2.addColorStop(1,m.balloon);
-    c.fillStyle=bg2;c.beginPath();c.ellipse(bx,by,H*.11,H*.13,0,0,7);c.fill();}
-  c.restore();
-}
-function dogDraw(c,x,y,S,dir,walk,d){
-  c.save();c.translate(x,y);c.scale(dir,1);
-  c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(0,0,S*.5,S*.06,0,0,7);c.fill();
-  c.strokeStyle=d.col;c.lineWidth=S*.1;c.lineCap='round';
-  for(const [lx,k] of [[-.3,1],[-.2,-1],[.22,-1],[.32,1]]){c.beginPath();c.moveTo(lx*S,-S*.35);c.lineTo(lx*S+k*Math.sin(walk*1.6)*S*.08,0);c.stroke();}
-  c.fillStyle=d.col;c.beginPath();c.ellipse(0,-S*.42,S*.4,S*.17,0,0,7);c.fill();
-  if(d.coat){c.fillStyle=d.coat;c.beginPath();c.ellipse(0,-S*.45,S*.28,S*.15,0,Math.PI,0);c.fill();}
-  c.beginPath();c.ellipse(S*.42,-S*.6,S*.15,S*.12,0,0,7);c.fillStyle=d.col;c.fill();
-  c.beginPath();c.ellipse(S*.36,-S*.7,S*.05,S*.09,-.4,0,7);c.fill();
-  c.strokeStyle=d.col;c.lineWidth=S*.06;c.beginPath();c.moveTo(-S*.38,-S*.48);c.quadraticCurveTo(-S*.55,-S*.7+Math.sin(walk*3)*S*.05,-S*.5,-S*.78);c.stroke();
   c.restore();
 }
 
-/* walkers strolling along the two curving hillside paths */
+/* Natural back-view / 3/4-back seated visitors lounging on the steep foreground slope gazing at the glowing city (NO staring doll faces!) */
+function drawHillSitter(c,s,t){
+  const {x,y,H,coat,pants,scarf,hair,hat,lean,umb,shared,umbSide,ph}=s;
+  c.save();c.translate(x,y);c.scale(1/AX,1);c.lineCap='round';c.lineJoin='round';
+  /* soft grounded shadow in the wet grass */
+  c.fillStyle='rgba(3,9,7,.52)';c.beginPath();c.ellipse(0,8,H*.48,H*.11,-.08,0,7);c.fill();
+  /* relaxed folded/tucked legs sitting on the grass slope */
+  c.fillStyle=pants;
+  c.beginPath();c.moveTo(-H*.28,4);c.quadraticCurveTo(-H*.38,-H*.08,-H*.18,-H*.14);
+  c.lineTo(H*.26,-H*.12);c.quadraticCurveTo(H*.42,-H*.04,H*.32,8);c.quadraticCurveTo(0,12,-H*.28,4);c.closePath();c.fill();
+  /* relaxed leaning back-view torso in winter coat/jacket */
+  const tx=lean*H*.10;
+  const cg=c.createLinearGradient(-H*.24,-H*.52,H*.24,0);
+  cg.addColorStop(0,coat);cg.addColorStop(1,'#0c0f16');
+  c.fillStyle=cg;
+  c.beginPath();
+  c.moveTo(-H*.26,2);
+  c.quadraticCurveTo(-H*.30,-H*.30,tx-H*.21,-H*.47);
+  c.quadraticCurveTo(tx,-H*.54,tx+H*.21,-H*.47);
+  c.quadraticCurveTo(H*.30,-H*.30,H*.26,2);
+  c.closePath();c.fill();
+  /* subtle arm propped back or holding umbrella */
+  c.strokeStyle=coat;c.lineWidth=H*.11;
+  c.beginPath();c.moveTo(tx-H*.18,-H*.40);c.quadraticCurveTo(tx-H*.32,-H*.22,-H*.28,2);c.stroke();
+  /* warm golden city-glow rim light across upper shoulders & back of collar */
+  c.strokeStyle='rgba(255,205,138,.40)';c.lineWidth=Math.max(1.5,H*.022);
+  c.beginPath();c.moveTo(tx-H*.20,-H*.46);c.quadraticCurveTo(tx,-H*.54,tx+H*.20,-H*.46);c.stroke();
+  /* wrapped knit scarf draped naturally around back of neck */
+  c.fillStyle=scarf;
+  c.beginPath();c.ellipse(tx,-H*.49,H*.15,H*.055,lean*.15,0,7);c.fill();
+  c.beginPath();c.moveTo(tx+H*.04,-H*.48);c.quadraticCurveTo(tx+H*.11,-H*.34,tx+H*.07,-H*.22);
+  c.lineTo(tx+H*.14,-H*.24);c.quadraticCurveTo(tx+H*.16,-H*.36,tx+H*.11,-H*.48);c.closePath();c.fill();
+  /* back of head (hair + optional cozy knit beanie) gazing outward toward the park & SF skyline! */
+  const hx=tx+lean*H*.02,hy=-H*.62;
+  c.fillStyle=hair;c.beginPath();c.ellipse(hx,hy,H*.105,H*.112,0,0,7);c.fill();
+  if(hat){
+    c.fillStyle=hat;
+    c.beginPath();c.arc(hx,hy-H*.02,H*.108,Math.PI*1.04,-0.04);c.closePath();c.fill();
+    /* folded beanie cuff + tiny pompom */
+    c.fillStyle='rgba(255,255,255,.16)';c.fillRect(hx-H*.106,hy-H*.032,H*.212,H*.03);
+    c.fillStyle=hat;c.beginPath();c.arc(hx,hy-H*.135,H*.03,0,7);c.fill();
+  }
+  /* subtle warm city-light rim along top edge of head/beanie */
+  c.strokeStyle='rgba(255,210,145,.36)';c.lineWidth=1.6;
+  c.beginPath();c.arc(hx,hy-H*.01,H*.108,Math.PI*1.18,Math.PI*1.82);c.stroke();
+  /* moody rain-sheened umbrella angled naturally into the rain over the seated visitor / couple */
+  if(umb){
+    const ur=shared?H*.68:H*.50,sway=Math.sin(t*1.05+ph)*.035;
+    c.save();c.translate(tx+umbSide*H*.16,-H*.38);c.rotate(umbSide*.14+sway);
+    /* umbrella shaft */
+    c.strokeStyle='#12141a';c.lineWidth=Math.max(1.8,H*.016);c.beginPath();c.moveTo(0,0);c.lineTo(0,-H*.52);c.stroke();
+    /* dark underside of umbrella canopy (adds realistic 3D depth!) */
+    c.fillStyle='rgba(8,10,18,.68)';c.beginPath();c.ellipse(0,-H*.50,ur*.96,ur*.16,0,0,Math.PI*2);c.fill();
+    /* colored outer dome with wet rain sheen gradient */
+    const ug=c.createRadialGradient(-ur*.2,-H*.52-ur*.34,ur*.06,0,-H*.52-ur*.12,ur*1.05);
+    ug.addColorStop(0,'rgba(255,235,205,.38)');ug.addColorStop(.32,umb);ug.addColorStop(1,'#0d1018');
+    c.fillStyle=umb;c.beginPath();c.ellipse(0,-H*.52,ur,ur*.48,0,Math.PI,0);
+    for(let k=4;k>=-4;k-=2)c.quadraticCurveTo((k+1)*ur*.25,-H*.52-ur*.07,k*ur*.25,-H*.52);c.closePath();c.fill();
+    c.fillStyle=ug;c.globalAlpha=.62;c.fill();c.globalAlpha=1;
+    /* subtle rib seams & warm city rim sheen */
+    c.strokeStyle='rgba(255,225,180,.20)';c.lineWidth=1.1;
+    for(let k=-2;k<=2;k++){c.beginPath();c.moveTo(0,-H*.52-ur*.48);c.quadraticCurveTo(k*ur*.24,-H*.52-ur*.26,k*ur*.44,-H*.52);c.stroke();}
+    c.restore();
+  }
+  c.restore();
+}
+
+/* Midground walkers strolling along the curved promenade + crossing the iconic red bridge */
 const walkers=[];
-for(let i=0;i<24;i++){const onMain=i%2===0;const kind=rnd();
-  const w={onMain,u:rnd(),sp:(.012+rnd()*.018)*(rnd()<.5?-1:1),walk:rnd()*6,members:[],dog:null,pause:0,pauseT:0,base:0};w.base=w.sp;
-  if(kind<.5)w.members.push(Object.assign(look(false),{dx:0,umb:rnd()<.75?pickR(UMBS):null}));
-  else if(kind<.75)w.members.push(Object.assign(look(false),{dx:-.16,umb:pickR(UMBS),shared:true}),Object.assign(look(false),{dx:.16,umb:null}));
-  else if(kind<.9)w.members.push(Object.assign(look(false),{dx:0,umb:pickR(UMBS)}),Object.assign(look(true),{dx:.28,umb:null,balloon:rnd()<.6?pickR(['#d83a3a','#e8c070','#3a8ad8']):null}));
-  else{w.members.push(Object.assign(look(false),{dx:0,umb:rnd()<.6?pickR(UMBS):null}));w.dog={col:pickR(['#c99a6b','#3a3330','#f1e6d2']),coat:rnd()<.5?'#c23030':null};}
-  walkers.push(w);}
-/* people lingering on the lawn under umbrellas, carolers near the tree, kids sliding down the near hill */
-const lingerers=Array.from({length:12},()=>({u:.08+rnd()*.84,v:.08+rnd()*.66,m:Object.assign(look(rnd()<.2),{dx:0,umb:pickR(UMBS)}),dir:rnd()<.5?-1:1}));
-const carolers=Array.from({length:5},(_,i)=>Object.assign(look(i===3),{dx:0,umb:null,item:null,hat:i%2?'santa':'beanie'}));
-const sledders=Array.from({length:4},(_,i)=>Object.assign(look(true),{dx:0,umb:null,item:null,ph:i/4,u:.25+i*.12}));
-const muni={v:-.3};
+for(let i=0;i<22;i++){
+  const onBridge=i<5;
+  const kind=rnd();
+  const w={onBridge,u:rnd(),sp:(onBridge?.030:.010+rnd()*.015)*(rnd()<.5?-1:1),walk:rnd()*6,members:[]};
+  if(kind<.55)w.members.push(Object.assign(look(false),{dx:0,umb:rnd()<.82?pickR(UMBS):null}));
+  else w.members.push(Object.assign(look(false),{dx:-.18,umb:pickR(UMBS),shared:true}),Object.assign(look(false),{dx:.18,umb:null}));
+  walkers.push(w);
+}
+/* Midground park lingerers around the central plaza & lawn (strictly behind the foreground hill crest!) */
+const midCrowd=Array.from({length:16},(_,i)=>{
+  const x=140+i*116+(rnd()-.5)*55,y=Math.min(fgHillY(x)-28,595+rnd()*135);
+  return {x,y,H:36+rnd()*18,m:Object.assign(look(rnd()<.2),{umb:rnd()<.8?pickR(UMBS):null}),dir:rnd()<.5?-1:1};
+});
+/* Relaxed back-view foreground hillside sitters gazing over Dolores Park & SF skyline (placed naturally ON the rolling hillside!) */
+const fgSitters=[
+  {x:210,y:968,H:158,coat:'#222c3c',pants:'#141820',scarf:'#b83236',hair:'#1e1510',hat:'#c89642',lean:.18,umb:'#a82c32',shared:true,umbSide:1,ph:0.4},
+  {x:292,y:974,H:150,coat:'#54252c',pants:'#181b24',scarf:'#dfd2bc',hair:'#382216',hat:null,lean:-.18,umb:null,shared:false,umbSide:-1,ph:1.1},
+  {x:585,y:950,H:142,coat:'#244234',pants:'#14181e',scarf:'#d8a852',hair:'#241812',hat:'#204472',lean:.08,umb:'#224878',shared:false,umbSide:1,ph:2.0},
+  {x:862,y:910,H:136,coat:'#5e3226',pants:'#171a22',scarf:'#e2d6c2',hair:'#161210',hat:null,lean:.15,umb:'#c48a28',shared:true,umbSide:1,ph:2.8},
+  {x:930,y:912,H:130,coat:'#2c3a52',pants:'#151820',scarf:'#b83236',hair:'#4c3220',hat:'#8e282e',lean:-.16,umb:null,shared:false,umbSide:-1,ph:3.4},
+  {x:1238,y:862,H:144,coat:'#1e2430',pants:'#12141a',scarf:'#6e90c0',hair:'#1a1412',hat:'#4e2a54',lean:-.06,umb:'#5c2c62',shared:false,umbSide:-1,ph:4.1},
+  {x:1456,y:842,H:142,coat:'#68282e',pants:'#161820',scarf:'#e2d8c6',hair:'#342016',hat:null,lean:.14,umb:'#26583b',shared:true,umbSide:1,ph:4.9},
+  {x:1528,y:846,H:136,coat:'#344252',pants:'#14171e',scarf:'#cc6c32',hair:'#181210',hat:'#28523a',lean:-.16,umb:null,shared:false,umbSide:-1,ph:5.3},
+  {x:1845,y:815,H:156,coat:'#3e4654',pants:'#161922',scarf:'#b83236',hair:'#141010',hat:null,lean:-.10,umb:'#be5430',shared:false,umbSide:-1,ph:5.9}
+];
+
 const mkDrops=(n)=>Array.from({length:n},()=>[rnd()*(SW+200),rnd()*SH,rnd()]);
-const RAIN=[{d:mkDrops(520),sp:380,len:7,w:.7,a:.13,col:'190,200,225',floor:SH*.62,splash:0},
-            {d:mkDrops(300),sp:620,len:16,w:1,a:.2,col:'205,215,235',floor:SH*.8,splash:.2},
-            {d:mkDrops(90),sp:1000,len:34,w:1.5,a:.24,col:'220,225,240',floor:SH+40,splash:.35}];
+const RAIN=[{d:mkDrops(480),sp:380,len:7,w:.7,a:.13,col:'190,200,225',floor:SH*.58,splash:0},
+            {d:mkDrops(280),sp:620,len:16,w:1.0,a:.20,col:'205,215,235',floor:SH*.80,splash:.22},
+            {d:mkDrops(95),sp:980,len:34,w:1.5,a:.24,col:'220,225,240',floor:SH+40,splash:.35}];
 let LAMPRAIN=null;
-const MIST=Array.from({length:5},()=>({x:rnd()*SW,y:0,r:320+rnd()*300,v:6+rnd()*8}));
+const MIST=Array.from({length:5},()=>({x:rnd()*SW,y:420+rnd()*80,r:340+rnd()*260,v:6+rnd()*8}));
 const splashes=[];
+
 function paintStreetFrame(t,dt){
-  if(!LAMPRAIN){LAMPRAIN=LAMPS.map(([u,v])=>{const [x,y]=P(u,v),sc=PS(v);const R=95*sc;
-      return {x,y:y-72*sc,r:R,s:sc,d:Array.from({length:14},()=>[(Math.random()*2-1)*R,(Math.random()*2-1)*R,Math.random()])};});
-    for(const m of MIST)m.y=P(.5,.62+Math.random()*.12)[1];}
+  if(!LAMPRAIN){LAMPRAIN=LAMP_PTS.map(([x,y,sc])=>{const R=95*sc;
+    return {x,y:y-70*sc,r:R,s:sc,d:Array.from({length:14},()=>[(Math.random()*2-1)*R,(Math.random()*2-1)*R,Math.random()])};});}
   g.drawImage(bg,0,0);
-  /* distant tiny glowing traffic gliding through the Mission valley below the skyline */
+  /* distant tiny glowing traffic gliding through the Mission valley */
   g.save();g.globalCompositeOperation='lighter';
   for(const vc of valleyCars){
     vc.x=(vc.x+vc.v*dt+SW)%SW;
-    glow(g,vc.x,vc.y,11,vc.col,.38);
-    g.fillStyle=`rgba(${vc.col},.9)`;g.fillRect(vc.x-2,vc.y-1,4,2);
+    glow(g,vc.x,vc.y,8,vc.col,.32);
+    g.fillStyle=`rgba(${vc.col},.82)`;g.fillRect(vc.x-2,vc.y-1,3.5,1.8);
   }
   g.restore();
-  /* the J-Church streetcar gliding along the left Church St edge */
-  muni.v+=dt*.05;if(muni.v>1.4)muni.v=-.4;
-  if(muni.v>-.17&&muni.v<1.1){const v0=Math.max(0,muni.v),v1=Math.max(v0+.01,Math.min(1,muni.v+.18));const a=P(-.1,v0),c=P(-.03,v0),d=P(-.03,v1),e=P(-.1,v1),s=PS((v0+v1)/2);
-    g.fillStyle='#e6e2d8';g.beginPath();g.moveTo(a[0],a[1]-40*s);g.lineTo(c[0],c[1]-40*s);g.lineTo(d[0],d[1]-40*PS(v1));g.lineTo(e[0],e[1]-40*PS(v1));g.lineTo(e[0],e[1]);g.lineTo(a[0],a[1]);g.closePath();g.fill();
-    g.fillStyle='#b8312a';g.fillRect(Math.min(a[0],e[0]),a[1]-12*s,Math.abs(c[0]-a[0])+6,5*s);
-    for(let k=0;k<5;k++){const vv=lerp(v0,v1,(k+.5)/5),[x,y]=P(-.1,vv),ss=PS(vv);g.fillStyle='rgba(255,224,160,.9)';g.fillRect(x-2*ss,y-34*ss,6*ss,12*ss);}
-    g.globalCompositeOperation='lighter';glow(g,(a[0]+d[0])/2,(a[1]+d[1])/2-20*s,120*s,'255,210,150',.2);g.globalCompositeOperation='source-over';}
-  /* everyone, back to front so the near ones overlap the far ones */
+  /* midground park crowd & walkers (strictly behind the foreground hill crest!) */
   const crowd=[];
+  for(const m of midCrowd)if(m.y<fgHillY(m.x)-14)crowd.push({y:m.y,draw:()=>person(g,m.m,m.x,m.y,m.H,m.dir,0,0,t,false)});
   for(const w of walkers){
-    const getUV=(t)=>{return w.onMain?[mainPathU(t),t]:[t,crossPathV(t)];};
-    const [cu,cv]=getUV(w.u);
-    const nearCart=Math.abs(cu-CART_UV[0])<.05&&Math.abs(cv-CART_UV[1])<.05;
-    if(w.pause<=0&&nearCart&&Math.random()<dt*.5){w.pause=1;w.pauseT=2+Math.random()*3;}
-    if(w.pause>0){w.pauseT-=dt;if(w.pauseT<=0)w.pause=0;}
-    const sp=w.pause>0?0:w.base;w.u+=sp*dt;if(w.u>1)w.u-=1;if(w.u<0)w.u+=1;w.walk+=dt*Math.abs(sp)*9;
-    const [u,v]=getUV(w.u),[u2,v2]=getUV(Math.min(1,w.u+.01));const [x0,y0]=P(u,v),[x1]=P(u2,v2);
-    const dir=(x1-x0)*Math.sign(w.base)>=0?1:-1;crowd.push({v,draw:()=>{const H=74*PS(v);
-      if(w.dog)dogDraw(g,x0+dir*H*.55,y0,H*.32,dir,w.walk,w.dog);
-      for(const m of w.members)person(g,m,x0+m.dx*H*dir,y0,H*m.h,dir,w.walk,w.pause>0?0:1,t,w.pause>.5);}});}
-  for(const l of lingerers)crowd.push({v:l.v,draw:()=>{const [x,y]=P(l.u,l.v);person(g,l.m,x,y,72*PS(l.v)*l.m.h,l.dir,0,0,t,false);}});
-  {const [cx,cy]=P(.55,.44);carolers.forEach((m,i)=>crowd.push({v:.44,draw:()=>{g.save();g.translate(cx+(i-2)*22*PS(.44)+40,cy);g.rotate(Math.sin(t*1.5+i*.6)*.05);person(g,m,0,0,(m.kid?46:68)*PS(.44),i<2?1:-1,0,0,t,true);g.restore();}}));}
-  for(const k of sledders){const ph=(t*.18+k.ph)%1,v=lerp(.24,.06,ph);crowd.push({v,draw:()=>{const [x,y]=P(k.u,v),s=PS(v);
-    g.fillStyle='#8a6a40';g.fillRect(x-18*s,y-4*s,36*s,5*s);person(g,k,x,y-2*s,46*s,-1,0,0,t,false);}});}
-  crowd.sort((a,c)=>c.v-a.v);for(const c of crowd)c.draw();
+    w.u+=w.sp*dt;if(w.u>1)w.u-=1;if(w.u<0)w.u+=1;w.walk+=dt*Math.abs(w.sp)*36;
+    const x=w.onBridge?lerp(1322,1604,w.u):w.u*SW;
+    const y=w.onBridge?lerp(612,690,w.u):promY(x)+2;
+    if(y>fgHillY(x)-10)continue;
+    const H=w.onBridge?38:44;
+    const dir=w.sp>=0?1:-1;
+    crowd.push({y,draw:()=>{for(const m of w.members)person(g,m,x+m.dx*H*dir,y,H*m.h,dir,w.walk,1,t,false);}});
+  }
+  crowd.sort((a,c)=>a.y-c.y);for(const c of crowd)c.draw();
+  /* foreground steep hillside sitters under rain-sheened umbrellas (drawn over the rolling foreground slope!) */
+  for(const s of fgSitters)drawHillSitter(g,s,t);
+  /* twinkling Christmas bulbs on the red bridge, palms, 3D tree, skyline & lamps */
   g.globalCompositeOperation='lighter';
   for(const [x,y,c,r,ph] of bulbs){const tw=.6+.4*Math.sin(t*2.+ph);
-    g.globalAlpha=.14*tw;g.fillStyle=c;g.beginPath();g.arc(x,y,r*5,0,7);g.fill();
+    g.globalAlpha=.14*tw;g.fillStyle=c;g.beginPath();g.arc(x,y,r*4.8,0,7);g.fill();
     g.globalAlpha=.95*tw;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
   g.globalAlpha=1;g.globalCompositeOperation='source-over';
-  /* rain over the whole park, in three depths: fine and faint far away, long and clear up close,
-     all leaning the same way in the same light wind */
+  /* 3-depth slanted rain */
   const WIND=.16;
   for(const L of RAIN){g.strokeStyle=`rgba(${L.col},${L.a})`;g.lineWidth=L.w;g.beginPath();
     for(const f of L.d){f[1]+=dt*L.sp*(.85+.3*f[2]);f[0]-=dt*L.sp*WIND;
-      if(f[1]>L.floor){if(L.splash&&Math.random()<L.splash){const u=Math.random(),v=Math.random()*.74;const [sx,sy]=P(u,v);splashes.push([sx,sy,0,PS(v)]);}
+      if(f[1]>L.floor){if(L.splash&&Math.random()<L.splash){const sx=Math.random()*SW,sy=promY(sx)+(Math.random()-.5)*40;splashes.push([sx,sy,0,.75]);}
         f[1]=-30-Math.random()*60;f[0]=Math.random()*(SW+200);}
       const xx=((f[0]%(SW+200))+SW+200)%(SW+200)-100,len=L.len*(.7+.6*f[2]);g.moveTo(xx,f[1]);g.lineTo(xx-len*WIND,f[1]+len);}
     g.stroke();}
-  /* rain caught in the lamplight: golden streaks only inside each lamp's glow */
+  /* golden rain streaks caught inside each Victorian park lamp's halo */
   g.globalCompositeOperation='lighter';
   for(const lr of LAMPRAIN){const R=lr.r;g.lineWidth=1.2*lr.s;
     for(const f of lr.d){f[1]+=dt*(480+200*f[2])*lr.s;if(f[1]>R)f[1]-=2*R;
       const dx=f[0]-f[1]*WIND,dy=f[1],fall=1-Math.min(1,Math.hypot(dx,dy)/R);if(fall<=0)continue;
       g.strokeStyle=`rgba(255,215,150,${.55*fall*fall})`;g.beginPath();g.moveTo(lr.x+dx,lr.y+dy);g.lineTo(lr.x+dx-14*lr.s*WIND,lr.y+dy+14*lr.s);g.stroke();}}
   g.globalCompositeOperation='source-over';
-  /* splashes on the wet grass and paths: a tiny crown, then a ring flattened by perspective */
+  /* wet splashes on the concrete promenade */
   for(let i=splashes.length-1;i>=0;i--){const s=splashes[i];s[2]+=dt*3;if(s[2]>1){splashes.splice(i,1);continue;}
     const k=s[3];g.globalAlpha=(1-s[2])*.7;
-    if(s[2]<.3){g.fillStyle='rgba(230,235,245,.6)';for(let j=-1;j<=1;j++){g.beginPath();g.arc(s[0]+j*3*k,s[1]-(4+6*s[2])*k*(j?1:1.4),.9*k+.4,0,7);g.fill();}}
     g.strokeStyle='rgba(215,225,240,.45)';g.lineWidth=.8;g.beginPath();g.ellipse(s[0],s[1],(1.5+s[2]*7)*k,(.6+s[2]*2)*k,0,0,7);g.stroke();}
   g.globalAlpha=1;
-  /* a low veil of mist drifting across the far side of the park */
+  /* soft misty veil drifting through the Mission valley below the skyline */
   for(const m of MIST){m.x=(m.x+m.v*dt+SW+600)%(SW+600);const mx=m.x-300;
-    const mg=g.createRadialGradient(mx,m.y,0,mx,m.y,m.r);mg.addColorStop(0,'rgba(200,180,190,.07)');mg.addColorStop(1,'rgba(200,180,190,0)');
-    g.fillStyle=mg;g.save();g.translate(mx,m.y);g.scale(1,.28);g.translate(-mx,-m.y);g.fillRect(mx-m.r,m.y-m.r,2*m.r,2*m.r);g.restore();}
+    const mg=g.createRadialGradient(mx,m.y,0,mx,m.y,m.r);mg.addColorStop(0,'rgba(200,180,195,.07)');mg.addColorStop(1,'rgba(200,180,195,0)');
+    g.fillStyle=mg;g.save();g.translate(mx,m.y);g.scale(1,.26);g.translate(-mx,-m.y);g.fillRect(mx-m.r,m.y-m.r,2*m.r,2*m.r);g.restore();}
 }
 
 /* ---------- the ceiling's own view (?roofview): Dolores Park and the Mission from above ----------
