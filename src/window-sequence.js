@@ -148,7 +148,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         void draw().catch(error => { onError(error.message); stop(); });
       }
     };
-    const extra = isRoofTrack ? '&roofview&fallscale=' + ROOF_FALL : '';
+    const extra = isRoofTrack ? '&nodrops&roofview&fallscale=' + ROOF_FALL : '';
     iframe.src = '/variants/' + windowScenes[index][0] + '.html?screen=' + encodeURIComponent(track) + '&embedded' + extra;
     document.body.append(iframe);
     return entry;

@@ -127,7 +127,7 @@ export function startScenePreview() {
         circleStatus.textContent = entry.ready ? 'Live' : 'Error';
       }
     };
-    const extra = isRoof ? '&roofview&fallscale=0.45' : '';
+    const extra = isRoof ? '&nodrops&roofview&fallscale=0.45' : '';
     const screen = isRoof ? 'preview-roof' : 'preview-circle';
     iframe.src = `/variants/${sceneId}.html?screen=${screen}&embedded${extra}`;
     document.body.append(iframe);
