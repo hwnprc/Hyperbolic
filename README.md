@@ -16,7 +16,7 @@ The live site opens on the brief. Choose **Open camera screens** to start the th
 | --- | --- | --- | --- |
 | Circular LED 1 | [Window 1](https://hyperbolic-node.pages.dev/?screen=plaza&kiosk) | 1,920 × 1,904 | Ten interactive scenes in synchronized zoom rotation |
 | Circular LED 2 | [Window 2](https://hyperbolic-node.pages.dev/?screen=arcade&kiosk) | 1,920 × 1,904 | Identical synchronized playback of Window 1 |
-| Ceiling LED | [Street window](https://hyperbolic-node.pages.dev/?screen=roof&kiosk) | 3,840 × 1,560 | Wide flat window looking out onto the hyperbolic rainy Christmas street |
+| Ceiling LED | [Glass roof](https://hyperbolic-node.pages.dev/?screen=roof&kiosk) | 3,840 × 1,560 | The circles' live scene continued overhead in the band model of the same hyperbolic plane (`?roof=3d` for the 3D street window) |
 
 ![Street window (Ceiling LED)](docs/glass-roof.png)
 
