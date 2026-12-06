@@ -3,6 +3,7 @@ import { createSceneAudio } from './audio.js';
 import { connectWipe, createWipeMasks, readStroke } from './wipe.js';
 import { createWindowSequence } from './window-sequence.js';
 import prdUrl from '../PRD.md?url';
+import { createHomeSnow } from './home-snow.js';
 
 const prdLink = document.querySelector('a[href="/project-prd.md"]');
 if (prdLink) prdLink.href = prdUrl;
@@ -30,6 +31,8 @@ const audioToggle = document.querySelector('#audio-toggle');
 const sequences = new Map();
 let audioRequested = null;
 let audioOn = false;
+// A light snowfall over the homepage only (not the screens, the board or the phone remote).
+const homeSnow = new URLSearchParams(location.search).has('wipe') ? null : createHomeSnow();
 const audio = createSceneAudio((enabled) => {
   audioOn = enabled;
   audioToggle.textContent = enabled ? 'Mute sound' : 'Enable sound';
@@ -190,6 +193,7 @@ function updateMode() {
   const showBoard = !surface && params.get('view') === 'screens';
   const showControls = params.has('controls');
   brief.hidden = showBoard || Boolean(surface);
+  homeSnow?.setVisible(!brief.hidden);
   screenBoard.hidden = !showBoard;
   projection.hidden = !surface;
   canvas.hidden = !brief.hidden;
