@@ -38,10 +38,11 @@ vec3 band(vec2 q,float shift){
       vec3 sm=texture2D(img,clamp(uv0+rr*vec2(cos(a)/aspect,sin(a)),0.,1.)).rgb;glow+=max(sm-.58,0.);}
     return mix(base,base+glow/12.*vec3(1.3,.85,.5)*1.5,1.)*1.;
   }
-  // Gently curved glass-dome projection: relaxed conformal band so the street reads wide and graceful.
-  vec2 w=vec2(q.x*aspect*PI*.62-shift,q.y*PI*.88);
+  // The band model of the circles' own disk, z = tanh(w/2): the same scene and the same drops,
+  // stretched into hyperbolic ovals toward both ends (the rim of the window, at infinity).
+  vec2 w=vec2(q.x*aspect*PI-shift,q.y*PI);
   vec2 z=ctanh(w*.5);
-  return disk(z)*(1.-.3*smoothstep(.88,1.,length(z)));
+  return disk(z)*(1.-.35*smoothstep(.86,1.,length(z)));
 }
 // Radial dome raindrops: beads form near the glass crown and slide radially outward toward
 // all sides in seamless wrapped log-polar space (no grid seams, small jewel-like drop size).
@@ -95,7 +96,7 @@ void main(){
   vec2 P=vec2(uv.x*aspect,uv.y);   // roof pixels, height 1
   float s=abs(q.y)*2.;             // 0 on the ridge, 1 at the eaves
   vec3 c;
-  if(style<1.5){c=roofDrops(band(q,0.),q);}
+  if(style<1.5){c=band(q,0.);}   /* the circles' own drops, nothing sliding sideways */
   else if(style<2.5){c=roofDrops(band(q,1.3*sin(t*.06)),q);}
   else if(style<3.5){
     float th=2.*PI*uv.x+(q.y<0.?PI:0.)+PI*.5;
