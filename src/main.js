@@ -75,7 +75,7 @@ const screenSize = ({ width, height }) => width.toLocaleString('en-US') + ' × '
 // Projector windows keep the fog and relay settings of the page that opened them.
 const carriedParams = () => {
   const params = new URLSearchParams(location.search);
-  return ['fog', 'relay', 'roof'].filter((key) => params.has(key))
+  return ['fog', 'relay', 'roof', 'roofstyle', 'scene'].filter((key) => params.has(key))
     .map((key) => '&' + key + '=' + encodeURIComponent(params.get(key))).join('');
 };
 const screenUrl = (id) => '?screen=' + encodeURIComponent(id) + carriedParams();

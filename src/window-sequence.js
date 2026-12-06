@@ -26,6 +26,10 @@ function readSceneDuration() {
 
 function pickRandomStartIndex() {
   const count = windowScenes.length;
+  // ?scene=01-warm (or a name prefix) pins the starting scene, e.g. to compare roof styles.
+  const pinned = new URLSearchParams(location.search).get('scene');
+  const pinIndex = pinned ? windowScenes.findIndex(([id]) => id.startsWith(pinned)) : -1;
+  if (pinIndex >= 0) return pinIndex;
   let last = -1;
   try { last = Number(sessionStorage.getItem('hyperbolic-last-start') ?? -1); } catch {}
   let next = Math.floor(Math.random() * count);
@@ -33,6 +37,9 @@ function pickRandomStartIndex() {
   try { sessionStorage.setItem('hyperbolic-last-start', String(next)); } catch {}
   return next;
 }
+
+// ?roofstyle=1..6 picks how the ceiling continues the circles (see roof-band.js).
+const roofStyle = Math.min(6, Math.max(1, Math.round(Number(new URLSearchParams(location.search).get('roofstyle')) || 1)));
 
 export const sceneDuration = readSceneDuration();
 
@@ -326,7 +333,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
           canvas.className = roof ? 'roof-film' : 'window-film';
           canvas.width = roof ? 1920 : SIZE;
           canvas.height = roof ? Math.round(1920 * surface.height / surface.width) : SIZE;
-          if (roof) canvas.band = createRoofBand(canvas);
+          if (roof) canvas.band = createRoofBand(canvas, roofStyle);
           attachDirectWipe(canvas, surface.id);
           viewport.append(canvas);
         }
