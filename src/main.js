@@ -27,7 +27,7 @@ const closeButton = document.querySelector('#close-screens');
 const fullscreenButton = document.querySelector('#fullscreen');
 const renderStatus = document.querySelector('#render-status');
 const audioToggle = document.querySelector('#audio-toggle');
-let windowSequence;
+const sequences = new Map();
 let audioRequested = null;
 let audioOn = false;
 const audio = createSceneAudio((enabled) => {
@@ -46,9 +46,12 @@ let relayRemotes = 0;
 let localRemoteUntil = 0;
 const hasRemotes = () => relayRemotes > 0 || Date.now() < localRemoteUntil;
 const syncFrameStream = () => {
-  windowSequence?.setFrameStream(hasRemotes(), ({ screen, name, dataUrl }) => {
-    transport?.send({ type: 'frame', screen, name, dataUrl });
-  });
+  const streamTarget = sequences.get('plaza') ?? sequences.get('arcade');
+  for (const seq of sequences.values()) {
+    seq.setFrameStream(seq === streamTarget && hasRemotes(), ({ screen, name, dataUrl }) => {
+      transport?.send({ type: 'frame', screen, name, dataUrl });
+    });
+  }
 };
 const transport = !remoteMode
   ? connectWipe((message) => {
@@ -65,7 +68,7 @@ const transport = !remoteMode
       const stroke = readStroke(message, surfaceIds);
       if (!stroke) return;
       wipeMasks.stroke(stroke.screen, stroke.points, stroke.radius);
-      windowSequence?.stroke(stroke);
+      for (const seq of sequences.values()) seq.stroke(stroke);
       audio.wipe(stroke.points);
       audio.ring();
     }, () => {}, 'screen')
@@ -150,22 +153,36 @@ let viewerTask;
 
 function syncViewer() {
   const windowViews = activeViews.filter(({ surface }) => surface.shape === 'circle' || (!roof3d && surface.id === 'roof'));
-  if (windowViews.length && !windowSequence) {
-    windowSequence = createWindowSequence(
-      (message) => {
-        renderStatus.textContent = message;
-        renderStatus.hidden = false;
-      },
-      (screen, points, radius) => {
-        const message = { type: 'wipe', screen, points, radius };
-        windowSequence?.stroke(message);
-        transport?.send(message);
-        audio.wipe(points);
-        audio.ring();
-      }
-    );
+  const byTrack = new Map();
+  for (const view of windowViews) {
+    const id = view.surface.id;
+    if (!byTrack.has(id)) byTrack.set(id, []);
+    byTrack.get(id).push(view);
   }
-  windowSequence?.setViews(windowViews);
+  for (const [track, trackViews] of byTrack) {
+    let seq = sequences.get(track);
+    if (!seq) {
+      seq = createWindowSequence(
+        (message) => {
+          renderStatus.textContent = message;
+          renderStatus.hidden = false;
+        },
+        (screen, points, radius) => {
+          const message = { type: 'wipe', screen, points, radius };
+          for (const s of sequences.values()) s.stroke(message);
+          transport?.send(message);
+          audio.wipe(points);
+          audio.ring();
+        },
+        { track }
+      );
+      sequences.set(track, seq);
+    }
+    seq.setViews(trackViews);
+  }
+  for (const [track, seq] of sequences) {
+    if (!byTrack.has(track)) seq.setViews([]);
+  }
   syncFrameStream();
   const roofViews = roof3d ? activeViews.filter(({ surface }) => surface.id === 'roof') : [];
   canvas.hidden = !roofViews.length;

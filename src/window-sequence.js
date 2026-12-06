@@ -35,16 +35,31 @@ const pinnedIndex = readPinnedIndex();
 const ROOF_FALL = Math.min(1, Math.max(.2, Number(new URLSearchParams(location.search).get('roofspeed')) || .45));
 // ?roofstyle=1..6 picks how the ceiling continues the circles (see roof-band.js).
 const roofStyle = Math.min(6, Math.max(1, Math.round(Number(new URLSearchParams(location.search).get('roofstyle')) || 1)));
-
-// Scenes that paint their own view for the ceiling.
+// Scenes that paint their own flat view for the ceiling (?roofview).
 const FLAT_ROOF_SCENES = new Set(['10-train-window']);
 
 export const sceneDuration = readSceneDuration();
 
-export function createWindowSequence(onError, onLocalStroke = () => {}, { standalone = false } = {}) {
+// All three screens run on the same UTC world clock (Date.now()) with distinct,
+// never-colliding scene orders so visitors see 3 different themes at every moment:
+//   arcade : 1 → 10  (k)
+//   plaza  : 10 → 1  (9 - k)
+//   roof   : 5 → 10 → 1 → 4  ((k + 4) % 10; even offset never collides with 9 - k)
+export function sceneIndexForTrack(step, track = 'plaza') {
+  if (pinnedIndex >= 0) return pinnedIndex;
+  const n = windowScenes.length;
+  const k = ((step % n) + n) % n;
+  if (track === 'arcade') return k;
+  if (track === 'roof') return (k + 4) % n;
+  return n - 1 - k; // plaza: 10 → 1
+}
+
+export function createWindowSequence(onError, onLocalStroke = () => {}, { standalone = false, track = 'plaza' } = {}) {
+  const isRoofTrack = track === 'roof';
+  const lockName = 'hyperbolic-window-renderer-' + track;
   const channel = standalone || typeof BroadcastChannel === 'undefined'
     ? null
-    : new BroadcastChannel('hyperbolic-window-sequence');
+    : new BroadcastChannel('hyperbolic-window-sequence-' + track);
   const composite = document.createElement('canvas');
   composite.width = composite.height = SIZE;
   const context = composite.getContext('2d');
@@ -54,52 +69,35 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   const lastFrame = document.createElement('canvas');
   lastFrame.width = lastFrame.height = SIZE;
   const lastContext = lastFrame.getContext('2d');
-  // The roof gets the same frame without the windows' fog: nobody can reach the ceiling to wipe it.
-  const clean = document.createElement('canvas');
-  clean.width = clean.height = SIZE;
-  const cleanContext = clean.getContext('2d');
-  const lastClean = document.createElement('canvas');
-  lastClean.width = lastClean.height = SIZE;
-  const lastCleanContext = lastClean.getContext('2d');
   const preview = document.createElement('canvas');
   preview.width = preview.height = 480;
   const previewContext = preview.getContext('2d');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // Synchronized globally via the UTC world clock (Date.now()) so every window, roof, and phone
-  // shows the exact same scene and transitions together every 3 minutes.
   let views = [], current = null, incoming = null;
   let controller = null, release = null, rafId = 0, lastFrameAt = 0;
   let leading = false, fallbackRendering = false, bcFramesSupported = true;
   let followersUntil = 0, lastRemoteFrameAt = 0, watchdogTimer = 0, helloTimer = 0;
-  let publishing = false, frameStep = null, lastName = '', lastStreamAt = 0;
-  // Any open roof, in this tab or another projector tab, asks the renderer for the fog-free frame.
-  let roofWanted = true;
+  let publishing = false, frameStep = null, lastName = '', lastFlat = false, lastStreamAt = 0;
   let streamHandler = null, streamActive = false, streamDirty = false;
 
   const isRendering = () => leading || fallbackRendering;
-
-  function indexForStep(step) {
-    if (pinnedIndex >= 0) return pinnedIndex;
-    return ((step % windowScenes.length) + windowScenes.length) % windowScenes.length;
-  }
+  const isFlatEntry = (entry) => isRoofTrack && Boolean(entry?.ready && FLAT_ROOF_SCENES.has(windowScenes[entry.index][0]));
 
   function stepState(now) {
     const step = Math.floor(now / sceneDuration);
     const elapsed = now % sceneDuration;
-    const index = indexForStep(step);
+    const index = sceneIndexForTrack(step, track);
     return { step, index, elapsed };
   }
 
-  let lastFlat = false;
-  function present(source, step, name, roofSource = source, flat = false) {
+  function present(source, step, name, flat = false) {
     lastFlat = flat;
     lastContext.drawImage(source, 0, 0, SIZE, SIZE);
-    if (roofSource !== lastClean) lastCleanContext.drawImage(roofSource, 0, 0, SIZE, SIZE);
     frameStep = step;
     lastName = name;
     for (const { canvas, viewport, band } of views) {
-      if (band) band.draw(roofSource, flat);
+      if (band) band.draw(source, flat);
       else canvas.getContext('2d')?.drawImage(source, 0, 0, SIZE, SIZE);
       viewport.dataset.scene = name;
       viewport.dataset.slot = String(step);
@@ -115,24 +113,21 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       }
       if (data.type !== 'frame') return;
       lastRemoteFrameAt = performance.now();
-      // If the leader resumed pushing frames, yield our local fallback to avoid duplicate GPU work.
       if (fallbackRendering && !leading) stopRenderLoop();
-      if (views.length && !leading) present(data.image, data.slot, data.name, data.clean || data.image, Boolean(data.flat));
+      if (views.length && !leading) present(data.image, data.slot, data.name, Boolean(data.flat));
       data.image?.close?.();
-      data.clean?.close?.();
     };
   }
 
   function removeEntry(entry) {
     entry?.iframe.remove();
-    entry?.roof?.iframe.remove();
   }
 
   function loadScene(step) {
-    const index = indexForStep(step);
+    const index = sceneIndexForTrack(step, track);
     const iframe = document.createElement('iframe');
     iframe.className = 'variant-source';
-    iframe.title = windowScenes[index][1] + ' render source';
+    iframe.title = windowScenes[index][1] + ' (' + track + ') render source';
     iframe.tabIndex = -1;
     iframe.setAttribute('aria-hidden', 'true');
     const entry = { iframe, step, index, ready: false, readyAt: 0 };
@@ -144,33 +139,14 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         void draw().catch(error => { onError(error.message); stop(); });
       }
     };
-    iframe.src = '/variants/' + windowScenes[index][0] + '.html?screen=plaza&embedded';
+    const extra = isRoofTrack ? '&nodrops&roofview&fallscale=' + ROOF_FALL : '';
+    iframe.src = '/variants/' + windowScenes[index][0] + '.html?screen=' + encodeURIComponent(track) + '&embedded' + extra;
     document.body.append(iframe);
-    if (roofWanted) {
-      // The ceiling renders its own copy of the same scene with the rain at a calmer pace:
-      // the circles' speed reads as too fast on a 3840-pixel surface overhead.
-      const roofFrame = document.createElement('iframe');
-      roofFrame.className = 'variant-source variant-roof';
-      roofFrame.title = windowScenes[index][1] + ' roof render source';
-      roofFrame.tabIndex = -1;
-      roofFrame.setAttribute('aria-hidden', 'true');
-      entry.roof = { iframe: roofFrame, ready: false };
-      roofFrame.onload = () => {
-        entry.roof.ready = Boolean(roofFrame.contentWindow.stepVariant && roofFrame.contentDocument.querySelector('#c'));
-      };
-      roofFrame.src = '/variants/' + windowScenes[index][0] + '.html?screen=plaza&embedded&nodrops&roofview&fallscale=' + ROOF_FALL;
-      document.body.append(roofFrame);
-    }
     return entry;
   }
 
-  // A scene can paint its own roof view (?roofview), already laid out flat for the ceiling;
-  // the others are shown through the band model.
-  const flatRoof = (entry) => Boolean(entry?.roof?.ready && FLAT_ROOF_SCENES.has(windowScenes[entry.index][0]));
-  let roofFlat = false;
-
-  function drawScene(entry, opacity, scale, roofOpacity = opacity) {
-    if (!entry?.ready) return;
+  function drawScene(entry, opacity, scale) {
+    if (!entry?.ready || opacity <= 0) return;
     const win = entry.iframe.contentWindow;
     win.stepVariant();
     const canvas = entry.iframe.contentDocument.querySelector('#c');
@@ -183,25 +159,8 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     context.drawImage(canvas, 0, 0, SIZE, SIZE);
     const glass = win.variantGlass;
     if (glass?.behind?.width) context.drawImage(glass.behind, 0, 0, SIZE, SIZE);
-    if (roofWanted) {
-      let src = canvas, srcGlass = glass;
-      if (entry.roof?.ready) {
-        const rw = entry.roof.iframe.contentWindow;
-        rw.stepVariant();
-        src = entry.roof.iframe.contentDocument.querySelector('#c');
-        srcGlass = rw.variantGlass;
-      }
-      cleanContext.save();
-      cleanContext.globalAlpha = roofOpacity;
-      cleanContext.translate(SIZE / 2, SIZE / 2);
-      cleanContext.scale(scale, scale);
-      cleanContext.translate(-SIZE / 2, -SIZE / 2);
-      cleanContext.drawImage(src, 0, 0, SIZE, SIZE);
-      if (srcGlass?.behind?.width) cleanContext.drawImage(srcGlass.behind, 0, 0, SIZE, SIZE);
-      if (srcGlass?.overlay?.width) cleanContext.drawImage(srcGlass.overlay, 0, 0, SIZE, SIZE);
-      cleanContext.restore();
-    }
-    if (glass && !glass.fog.classList.contains('off')) {
+    // Roof stays completely clear of fog; circular windows apply the fog mask.
+    if (!isRoofTrack && glass && !glass.fog.classList.contains('off')) {
       fogContext.clearRect(0, 0, SIZE, SIZE);
       fogContext.filter = 'blur(10px) brightness(1.07) saturate(.7)';
       fogContext.drawImage(canvas, 0, 0, SIZE, SIZE);
@@ -232,35 +191,34 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     if (current.ready) {
       context.fillStyle = '#000';
       context.fillRect(0, 0, SIZE, SIZE);
-      if (roofWanted) { cleanContext.fillStyle = '#000'; cleanContext.fillRect(0, 0, SIZE, SIZE); }
+      let flat = false;
       if (incoming?.ready && incoming.step === step) {
         const scheduledAt = step * sceneDuration;
         const started = Math.max(scheduledAt, incoming.readyAt);
         const progress = Math.min(1, Math.max(0, (now - started) / TRANSITION_DURATION_MS));
         const blend = progress * progress * (3 - 2 * progress);
-        // Cinematic hyperbolic zoom transition: current zooms past viewer while next zooms smoothly in
-        // On the ceiling, a flat roof view and a band view can't be blended: cut at the midpoint.
-        const sameKind = flatRoof(current) === flatRoof(incoming);
-        roofFlat = flatRoof(blend > .5 ? incoming : current);
-        drawScene(current, 1 - blend * 0.85, reducedMotion.matches ? 1 : 1 + .42 * blend, sameKind ? 1 - blend * 0.85 : (blend > .5 ? 0 : 1));
-        drawScene(incoming, blend, reducedMotion.matches ? 1 : .74 + .26 * blend, sameKind ? blend : (blend > .5 ? 1 : 0));
+        const sameKind = isFlatEntry(current) === isFlatEntry(incoming);
+        flat = isFlatEntry(blend > .5 ? incoming : current);
+        // Cinematic hyperbolic zoom transition (cut at midpoint if flat roof <-> band roof).
+        drawScene(current, sameKind ? 1 - blend * 0.85 : (blend > .5 ? 0 : 1), reducedMotion.matches ? 1 : 1 + .42 * blend);
+        drawScene(incoming, sameKind ? blend : (blend > .5 ? 1 : 0), reducedMotion.matches ? 1 : .74 + .26 * blend);
         if (progress >= 1) {
           removeEntry(current);
           current = incoming;
           incoming = null;
         }
       } else {
-        roofFlat = flatRoof(current);
+        flat = isFlatEntry(current);
         drawScene(current, 1, 1);
       }
       const name = windowScenes[current.index][1];
-      present(composite, current.step, name, clean, roofFlat);
+      present(composite, current.step, name, flat);
       if (streamActive && streamHandler && (streamDirty || now - lastStreamAt >= 180)) {
         lastStreamAt = now;
         streamDirty = false;
         previewContext.drawImage(composite, 0, 0, preview.width, preview.height);
         streamHandler({
-          screen: 'plaza',
+          screen: track,
           index: current.index,
           name,
           dataUrl: preview.toDataURL('image/jpeg', 0.72)
@@ -268,18 +226,14 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       }
       if (leading && channel && bcFramesSupported && !publishing && now < followersUntil) {
         publishing = true;
-        let image = null, roofImage = null;
+        let image = null;
         try {
           image = await createImageBitmap(composite);
-          roofImage = roofWanted ? await createImageBitmap(clean) : null;
-          if (leading) channel.postMessage({ type: 'frame', image, clean: roofImage, flat: roofFlat, slot: current.step, name });
+          if (leading) channel.postMessage({ type: 'frame', image, flat, slot: current.step, name });
         } catch {
-          // Safari and some embedded contexts cannot clone ImageBitmap over BroadcastChannel;
-          // followers automatically switch to synced local rendering via their watchdog.
           bcFramesSupported = false;
         } finally {
           image?.close?.();
-          roofImage?.close?.();
           publishing = false;
         }
       }
@@ -354,7 +308,6 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       if (leading || !views.length || document.hidden) return;
       const now = performance.now();
       const sinceFrame = lastRemoteFrameAt ? now - lastRemoteFrameAt : now - joinedAt;
-      // If the leader tab is throttled behind popups or cannot clone bitmaps, render locally in sync.
       if (!fallbackRendering && sinceFrame > 900) {
         fallbackRendering = true;
         startRenderLoop();
@@ -371,7 +324,6 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     }
     controller = new AbortController();
     let lockResolved = false;
-    // If Web Locks IPC is unavailable or stalled in a sandboxed/embedded frame, start rendering anyway.
     const lockTimer = setTimeout(() => {
       if (lockResolved || !controller) return;
       lockResolved = true;
@@ -390,16 +342,13 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       return true;
     };
 
-    // Fast path: grab leadership immediately if no other tab holds the renderer lock.
-    navigator.locks.request('hyperbolic-window-renderer', { ifAvailable: true }, async (lock) => {
+    navigator.locks.request(lockName, { ifAvailable: true }, async (lock) => {
       if (lockResolved) return;
       if (lock) return holdLock(lock);
       clearTimeout(lockTimer);
       lockResolved = true;
-      // Another tab holds the lock: subscribe to its frames, with a 900ms synced local fallback,
-      // and wait to take over leadership if that tab closes.
       startFollowerWatchdog();
-      navigator.locks.request('hyperbolic-window-renderer', { signal: controller.signal }, async () => {
+      navigator.locks.request(lockName, { signal: controller.signal }, async () => {
         await new Promise(resolve => {
           release = resolve;
           startLeading();
@@ -475,17 +424,13 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         }
         return { viewport, canvas, band: canvas.band };
       });
-      if (frameStep !== null) present(lastFrame, frameStep, lastName, lastClean, lastFlat);
+      if (frameStep !== null) present(lastFrame, frameStep, lastName, lastFlat);
       coordinate();
     },
     stroke(stroke) {
       if (!isRendering()) return;
-      // Both circular windows display the same scene; roof wipes still feed the shared snow meter.
-      const targetScreen = stroke.screen === 'roof' ? 'roof' : 'plaza';
       for (const entry of [current, incoming]) {
-        entry?.iframe.contentWindow.wipeVariant?.({ ...stroke, type: 'wipe', screen: targetScreen });
-        // The roof copy hears every wipe too, so its snow story keeps time with the circles.
-        entry?.roof?.iframe.contentWindow?.wipeVariant?.({ ...stroke, type: 'wipe', screen: targetScreen });
+        entry?.iframe.contentWindow.wipeVariant?.({ ...stroke, type: 'wipe' });
       }
       if (streamActive) streamDirty = true;
     },
