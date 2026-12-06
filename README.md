@@ -5,7 +5,7 @@
 **Team Hyperbolic** · Rae Jin and Haewon Park  
 Human in the Loop Hackathon @ NODE (Palo Alto) · Track 2: Audio-Visual Art
 
-Christmas in the Bay Area comes with raindrops. We bring a rainy San Francisco Christmas night to NODE’s three architectural LED surfaces — two circular wall windows and one wide overhead glass ceiling — rendered live in the Poincaré disk and hyperbolic band models. Visitors scan a QR code on either circular window to wipe fog from the glass on their phone; wipe hard enough and the rain on that window turns to snow.
+Christmas in the Bay Area arrives with raindrops, not snow. Why chase artificial snow when a rainy Christmas carries its own quiet romance—warm lights glowing through misted glass and wet streets shimmering in the night? From the Golden Gate Bridge and Dolores Park to Powell Street, Chinatown, the Painted Ladies, and Union Square, we created an interactive audio-visual experience where you can wipe away the fog and wholeheartedly feel the magic of a rainy Bay Area Christmas.
 
 ![Three-screen camera wall showing Window 1, Window 2, and the Glass roof](docs/camera-wall.png)
 
@@ -50,9 +50,8 @@ All three screens follow a synchronized UTC world clock (`Date.now()`) transitio
 ### Roof projections & rain modes
 
 The ceiling renderer ([roof-band.js](src/roof-band.js)) matches each scene’s perspective:
-- **Street scenes (`05`, `06`, `07`, `08`):** gentle hyperbolic dome curvature (`ROOF_BEND`) with vertical top-to-bottom hyperbolic-lens rain (Train-Window beads + glistening runner streaks).
+- **Street & park vista scenes (`05`, `06`, `07`, `08`, `12`):** gentle hyperbolic dome curvature (`ROOF_BEND`) or panoramic vista (`12`) with glass-bead & glistening runner-streak rain (`hyperBeads` + `hyperStreaks`).
 - **Top-down scenes (`03`, `04`, `09`, `10`, `11`):** drops plunge straight toward the ground and splash into concentric water ripples (`groundDrops`).
-- **Dolores Park (`12`):** renders its own 3-depth painted rain and ground splashes (`OWN_RAIN_ROOF_SCENES`).
 
 ## Interactive glass wiping & snow
 
@@ -64,7 +63,7 @@ Visitors clear condensation on either circular window from their phone over a Cl
 | Window 2 (`arcade`) | `https://hyperbolic-node.pages.dev/?wipe=arcade` | [docs/please-wipe-the-window.pdf](docs/please-wipe-the-window.pdf) (Page 2) |
 | Both windows | `https://hyperbolic-node.pages.dev/?wipe` | — |
 
-- **Independent circle mist & snow:** Each circular window breathes fog smoothly on a continuous 95-second cosine wave (`MIN_FOG = 0.22` ↔ `0.86`) on its own unsynced phase, refogging gently after wiping (`DELAY = 2.6s`, `REFOG = 13s`). Heavy wiping triggers interactive snowflakes **only on the wiped circle** (the ceiling stays fog-free and snow-free).
+- **Independent circle mist & snow:** Each circular window breathes fog smoothly on a continuous 95-second cosine wave (`MIN_FOG = 0.11` ↔ `0.57`) on its own unsynced phase, refogging gently after wiping (`DELAY = 2.6s`, `REFOG = 13s`). Heavy wiping triggers interactive snowflakes **only on the wiped circle** (the ceiling stays fog-free and snow-free).
 - **Subtle local wipe audio:** Soft glass-wiping friction ([squeak.js](src/squeak.js)) plays **only on the active wiper’s phone** ([wipe-remote.js](src/wipe-remote.js)) — silent for passive viewers and silent on the exhibition screens.
 
 ## Ceiling soundscape
