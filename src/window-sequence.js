@@ -1,16 +1,17 @@
 import { createRoofBand } from './roof-band.js';
 
 export const windowScenes = [
-  ['01-warm', 'Warm'],
-  ['02-circle-limit', 'Circle Limit Rain'],
+  // Warm (01) and Circle Limit Rain (02) are out of the rotation; their files stay in /variants.
+  ['11-golden-gate', 'Golden Gate Bridge'],
+  ['12-dolores-park', 'Dolores Park'],
   ['03-snowfall', 'Snowfall'],
   ['04-puddle-mirror', 'Puddle Mirror'],
   ['05-powell-street', 'Powell Street'],
   ['06-embarcadero', 'Embarcadero'],
   ['07-chinatown', 'Chinatown Lanterns'],
   ['08-painted-ladies', 'Painted Ladies'],
-  ['09-ice-rink', 'Ice Rink'],
-  ['10-train-window', 'Train Window']
+  ['09-ice-rink', 'Union Square Ice Rink'],
+  ['10-train-window', 'BART Station']
 ];
 
 const DEFAULT_DURATION_MS = 180_000; // 3 minutes per scene
