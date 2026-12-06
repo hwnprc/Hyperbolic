@@ -39,18 +39,27 @@ html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.4 Inter,sy
 
 <script id="fs" type="x-shader/x-fragment">
 uniform vec2 R; uniform float T; uniform float H; uniform float F;
-uniform float DEN; uniform float SPD;
+uniform float DEN; uniform float SPD; uniform float RV;
 uniform sampler2D S; uniform sampler2D B;
 const float K=2.4;
 float atanh_(float x){return .5*log((1.+x)/(1.-x));}
 float tanh_(float x){float e=exp(2.*clamp(x,-9.,9.));return (e-1.)/(e+1.);}
 float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-/* disk point -> hyperbolic plane coordinates (blend with flat by H) */
-vec2 toU(vec2 p){float r=length(p);if(r<1e-4)return p;return p*mix(1.,atanh_(min(r,.9995))/r*.62,H);}
+/* disk point -> hyperbolic plane coordinates (blend with flat by H; gentler on ?roofview) */
+vec2 toU(vec2 p){
+  float r=length(p);if(r<1e-4)return p;
+  if(RV>.5){
+    vec2 ps=vec2(p.x,p.y*.74);
+    float rs=length(ps);if(rs<1e-4)return ps;
+    return ps*mix(1.,atanh_(min(rs*.72,.95))/max(rs*.72,1e-4)*.75,H*.24);
+  }
+  return p*mix(1.,atanh_(min(r,.9995))/r*.62,H);
+}
 /* hyperbolic coordinates -> the top-down plaza texture (rink at the centre, city at infinity) */
 vec3 plaza(vec2 u){
   if(F>.5)u=-u;
-  vec2 q=u/mix(1.,.62*K,H);
+  float h=RV>.5?H*.24:H;
+  vec2 q=RV>.5 ? u/mix(1.,.62*K,h)*.95 : u/mix(1.,.62*K,H);
   float rr=length(q); if(rr>.997)q*=.997/rr;
   vec2 t=.5+.5*q;
   vec3 c=texture2D(S,t).rgb;
@@ -97,15 +106,16 @@ void main(){
   float s=min(R.x,R.y);
   vec2 p=(gl_FragCoord.xy-.5*R)/(.5*s);
   float r=length(p);
-  if(r>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+  if(RV<.5&&r>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
   vec2 u=toU(p);
   float px=1./(.5*s);
-  float jac=max(.15,1.-r*r*H);
+  float h=RV>.5?H*.24:H;
+  float jac=max(.15,1.-r*r*h);
   vec3 col=plaza(u)*.9;
   /* wet ice shimmer: slow travelling sheen in hyperbolic space */
   float sh=sin(u.x*7.+u.y*3.+T*.35)*sin(u.y*5.-u.x*2.-T*.27);
   col+=col*.12*smoothstep(.5,1.,sh);
-  col=mix(col,col*.6+vec3(.04,.05,.09),smoothstep(.75,1.,r)*.35*H);
+  if(RV<.5)col=mix(col,col*.6+vec3(.04,.05,.09),smoothstep(.75,1.,r)*.35*h);
   vec2 cu;float ru;vec4 d;
   d=layer(u,11.,.55,1.7,.16,cu,ru); col=shadeDrop(col,d,cu,ru,3.*px/(ru*jac+1e-4),0.);
   d=layer(u,6.,.9,5.3,.18,cu,ru);   col=shadeDrop(col,d,cu,ru,2.*px/(ru*jac+1e-4),0.);
@@ -114,9 +124,11 @@ void main(){
   /* a spoonful of warmth: split-tone, cool shadows and amber light */
   float lum=dot(col,vec3(.299,.587,.114));
   col=mix(col*vec3(.9,.97,1.1),col*vec3(1.08,1.,.86),smoothstep(.08,.55,lum));
-  col+=vec3(.16,.08,.02)*exp(-r*r*3.)*.2;
-  col+=vec3(.55,.62,.8)*smoothstep(.975,1.,r)*.22;
-  col*=1.-.22*smoothstep(.75,1.,r);
+  if(RV<.5){
+    col+=vec3(.16,.08,.02)*exp(-r*r*3.)*.2;
+    col+=vec3(.55,.62,.8)*smoothstep(.975,1.,r)*.22;
+    col*=1.-.22*smoothstep(.75,1.,r);
+  }
   col=col/(1.+col*.22);
   gl_FragColor=vec4(col,1.);
 }
@@ -510,7 +522,8 @@ function mkTex(unit){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+uni
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);return t;}
 const tx=mkTex(0),tb=mkTex(1);gl.activeTexture(gl.TEXTURE0);
 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-const U={};for(const n of ['R','T','H','F','S','B','DEN','SPD'])U[n]=gl.getUniformLocation(pr,n);
+const U={};for(const n of ['R','T','H','F','S','B','DEN','SPD','RV'])U[n]=gl.getUniformLocation(pr,n);
+gl.uniform1f(U.RV,new URLSearchParams(location.search).has('roofview')?1:0);
 gl.uniform1i(U.S,0);gl.uniform1i(U.B,1);
 
 let size=1;
