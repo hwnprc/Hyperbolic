@@ -4,7 +4,7 @@ import { windowScenes } from './window-sequence.js';
 const SIZE = 1280;
 const ROOF_W = 1600;
 const ROOF_H = Math.round(ROOF_W * 1560 / 3840);
-const FLAT_ROOF_SCENES = new Set(['10-train-window', '11-golden-gate']);
+const FLAT_ROOF_SCENES = new Set(['10-train-window', '11-golden-gate', '12-dolores-park']);
 
 function releaseIframe(entry) {
   if (!entry?.iframe) return;
