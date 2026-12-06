@@ -64,24 +64,30 @@ vec3 street(vec2 q,float b){
 /* one layer of slowly falling, swaying flakes in plane coords.
    returns (local xy / radius, normalised distance, hit) */
 vec4 layer(vec2 u,float sc,float sp,float sd,float rmin,float rmax,float dens,float sway,out vec2 cu,out float ru,out float hh){
-  vec2 q=u*sc;
-  q.x+=sin(T*.11+sd)*.7+TF*.06;                 /* slow wind drift for the whole layer */
-  float colm=floor(q.x);
-  float fall=TF*sp*(.6+.8*hs(vec2(colm,sd)));   /* every column falls at its own pace */
-  q.y+=fall;
-  vec2 id=floor(q);
-  float h=hs(id+sd);hh=h;
-  cu=vec2(0.);ru=0.;
-  if(h>dens)return vec4(0.);
-  float rr=mix(rmin,rmax,hs(id+sd+11.3));
-  float m=.5-rr;
-  vec2 off=(vec2(hs(id+sd+3.1),hs(id+sd+7.7))-.5)*m*.55;
-  off.x+=sin(T*(.45+.5*h)+h*40.)*m*sway;         /* snowflake sway */
-  off.y+=cos(T*(.4+.5*h)+h*23.)*m*.15;
-  vec2 v=fract(q)-.5-off;
-  cu=(id+.5+off-vec2(sin(T*.11+sd)*.7+TF*.06,fall))/sc;
-  ru=rr/sc;
-  return vec4(v/rr,length(v)/rr,1.);
+  float wx=sin(T*.11+sd)*.7+TF*.06;
+  vec2 q0=u*sc; q0.x+=wx;
+  float baseCol=floor(q0.x);
+  cu=vec2(0.);ru=0.;hh=0.;
+  vec4 best=vec4(0.,0.,9.,0.);
+  for(int ox=-1;ox<=1;ox++){
+    float colm=baseCol+float(ox);
+    float fall=TF*sp*(.6+.8*hs(vec2(colm,sd)));
+    float qy=q0.y+fall;
+    float baseRow=floor(qy);
+    for(int oy=-1;oy<=1;oy++){
+      vec2 id=vec2(colm,baseRow+float(oy));
+      float h=hs(id+sd);
+      if(h>dens)continue;
+      float rr=mix(rmin,rmax,hs(id+sd+11.3));
+      vec2 off=(vec2(hs(id+sd+3.1),hs(id+sd+7.7))-.5)*.75;
+      off.x+=sin(T*(.45+.5*h)+h*40.)*.22*sway;
+      off.y+=cos(T*(.4+.5*h)+h*23.)*.08;
+      vec2 v=vec2(q0.x-(id.x+.5),qy-(id.y+.5))-off;
+      float L=length(v)/rr;
+      if(L<best.z){best=vec4(v/rr,L,1.);cu=(id+.5+off-vec2(wx,fall))/sc;ru=rr/sc;hh=h;}
+    }
+  }
+  return best;
 }
 /* warm light reaching a drop from direction n (the shops and bulbs around it) */
 vec3 envLight(vec2 cu,vec2 n,float ru){

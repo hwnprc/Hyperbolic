@@ -93,12 +93,20 @@ float gU(float r){return mix(1.,.62/(1.-r*r),H);}
 /* round beads on the glass, drifting like slow snow */
 vec4 bead(vec2 u,float sc,float sp,float sd,float rmax){
   vec2 q=u*sc;q.y+=T*sp*SPD;q.x+=T*sp*SPD*.55+sin(T*.3+sd)*.2;
-  vec2 id=floor(q);float h=hs(id+sd);
-  if(h>DEN)return vec4(0.);
-  float rr=rmax*(.4+.6*hs(id+sd+11.3));
-  vec2 off=(vec2(hs(id+sd+3.1),hs(id+sd+7.7))-.5)*(1.-2.*rr)*.9;
-  vec2 v=fract(q)-.5-off;
-  return vec4(v/rr,length(v)/rr,rr/sc);
+  vec2 baseId=floor(q),baseF=fract(q)-.5;
+  vec4 best=vec4(0.,0.,9.,0.);
+  for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){
+    vec2 nb=vec2(float(ox),float(oy));
+    vec2 id=baseId+nb;
+    float h=hs(id+sd);
+    if(h>DEN)continue;
+    float rr=rmax*(.4+.6*hs(id+sd+11.3));
+    vec2 off=(vec2(hs(id+sd+3.1),hs(id+sd+7.7))-.5)*.85;
+    vec2 v=baseF-nb-off;
+    float L=length(v)/rr;
+    if(L<best.z)best=vec4(v/rr,L,rr/sc);
+  }
+  return best;
 }
 /* fast drops streaking diagonally across the glass, each with a wet trail */
 vec4 streak(vec2 u,float sc,float sp,float sd,float rmax,out float trail){

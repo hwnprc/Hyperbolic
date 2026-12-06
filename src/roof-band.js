@@ -29,34 +29,56 @@ float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 // Sample the window at a point z of the unit disk (y down, like the frame).
 vec3 disk(vec2 z){return texture2D(img,.5+.5*z*.975).rgb;}
 vec3 diskSoft(vec2 z){vec3 c=vec3(0.);for(int i=0;i<5;i++){float a=float(i)*1.2566;c+=disk(z+.035*vec2(cos(a),sin(a)));}return c/5.;}
-vec3 band(vec2 q,float shift){vec2 w=vec2(q.x*aspect*PI-shift,q.y*PI);vec2 z=ctanh(w*.5);
-  return disk(z)*(1.-.35*smoothstep(.86,1.,length(z)));}
-// The ceiling's own raindrops. They run from the ridge down both slopes toward the eaves
-// (two opposite directions), shrinking hyperbolically as they go, each one a little lens.
+vec3 band(vec2 q,float shift){
+  // Gently curved glass-dome projection: relaxed conformal band so the street reads wide and graceful.
+  vec2 w=vec2(q.x*aspect*PI*.62-shift,q.y*PI*.88);
+  vec2 z=ctanh(w*.5);
+  return disk(z)*(1.-.3*smoothstep(.88,1.,length(z)));
+}
+// Radial dome raindrops: beads form near the glass crown and slide radially outward toward
+// all sides in seamless wrapped log-polar space (no grid seams, small jewel-like drop size).
 uniform float drops;
 vec3 roofDrops(vec3 c,vec2 q){
-  float ys=abs(q.y),side=sign(q.y+1e-6);
-  float Yh=.5*atanh_(min(2.*ys,.995));          // hyperbolic distance from the ridge
+  vec2 P=vec2(q.x*aspect,q.y);
+  float R=length(P),ang=atan(P.y,P.x);
   for(int L=0;L<2;L++){
-    float fl=float(L),cell=.15-.06*fl,sp=.05+.03*fl;
-    vec2 G=vec2(q.x*aspect/cell+fl*7.3+(side>0.?3.7:0.),Yh/cell-t*sp);
-    vec2 id=floor(G),f=fract(G)-.5;
-    vec2 key=id+vec2(side*13.,fl*31.);
-    if(h1(key)>.42*drops)continue;
-    vec2 off=(vec2(h1(key+3.1),h1(key+7.7))-.5)*.5;
-    float rr=(.16+.16*h1(key+11.))*cell;
-    float yc=.5*tanh_(2.*(id.y+.5+off.y+t*sp)*cell);   // centre back on the roof
-    float shrink=max(1.-4.*yc*yc,.04);
-    vec2 d=vec2((f.x-off.x)*cell,(ys-yc)*1.)/(rr*shrink);
-    float dl=length(d);
-    if(dl<1.){
-      vec2 cq=vec2(q.x-(f.x-off.x)*cell/aspect,side*yc);
-      vec3 lens=band(cq-d*rr*shrink*1.6*vec2(1./aspect,side),0.)*1.15;
-      float rim=smoothstep(.65,1.,dl);
-      lens*=.75+.25*(1.-rim);
-      lens+=vec3(1.,.95,.85)*pow(max(0.,1.-length(d-vec2(-.35,-.4*side))*2.4),3.)*.7;
-      c=mix(c,lens,smoothstep(1.,.9,dl));
-    } else if(dl<1.25){c*=1.-.18*smoothstep(1.25,1.,dl);}
+    float fl=float(L);
+    float N=L==0?26.:42.;
+    float stepA=2.*PI/N;
+    float sp=L==0?.24:.36;
+    float uR=log(max(R,.018))/stepA-t*sp;
+    float uA=(ang+PI)/stepA;
+    float baseIx=floor(uA),baseIy=floor(uR);
+    for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){
+      float ix=mod(baseIx+float(ox)+N,N);
+      float iy=baseIy+float(oy);
+      vec2 key=vec2(ix,iy)+vec2(fl*37.,fl*19.);
+      float dens=(L==0?.34:.40)*drops;
+      if(h1(key)>dens)continue;
+      float offA=(h1(key+3.1)-.5)*.85;
+      float offR=(h1(key+7.7)-.5)*.85;
+      float dropAng=(ix+.5+offA)*stepA-PI;
+      float dropR=exp((iy+.5+offR+t*sp)*stepA);
+      if(dropR<.028)continue;
+      vec2 dir=vec2(cos(dropAng),sin(dropAng));
+      vec2 dropP=dropR*dir;
+      float baseRad=(L==0?.015:.009)*(.65+.7*h1(key+11.3));
+      float rad=baseRad*smoothstep(.025,.20,dropR)*(1.-.28*smoothstep(.55,1.35,dropR));
+      vec2 delta=P-dropP;
+      float along=dot(delta,dir);
+      float across=dot(delta,vec2(-dir.y,dir.x));
+      vec2 d=vec2(across,along/1.15)/max(rad,1e-4);
+      float dl=length(d);
+      if(dl<1.){
+        vec2 dq=vec2(dropP.x/aspect,dropP.y);
+        vec2 refractDir=vec2(delta.x/aspect,delta.y);
+        vec3 lens=band(dq-refractDir*2.2,0.)*1.16;
+        float rim=smoothstep(.62,1.,dl);
+        lens*=.76+.24*(1.-rim);
+        lens+=vec3(1.,.95,.85)*pow(max(0.,1.-length(d-vec2(-.32,-.38))*2.3),3.)*.72;
+        c=mix(c,lens,smoothstep(1.,.88,dl));
+      } else if(dl<1.24){c*=1.-.16*smoothstep(1.24,1.,dl);}
+    }
   }
   return c;
 }
@@ -88,16 +110,20 @@ void main(){
       float L=float(layer),cell=.26-.07*L;
       float sp=.018+.01*L;
       vec2 g=vec2(P.x/cell,(s*.5-t*sp)/cell);
-      vec2 id=floor(g),f=fract(g)-.5;
-      float rnd=h1(id+L*17.);
-      if(rnd<.55)continue;
-      vec2 ctr=vec2(h1(id+3.1+L)-.5,h1(id+7.7+L)-.5)*.5;
-      float rad=(.2+.18*h1(id+11.+L))*(1.-.3*s);
-      vec2 d=(f-ctr)/rad;float dl=length(d);
-      if(dl<1.){vec2 z=-d*.98*(q.y<0.?vec2(1.,-1.):vec2(1.));
-        vec3 lens=disk(z*(.6+.4*dl));
-        c=lens*(.85+.25*(1.-dl))+vec3(1.)*.5*pow(max(0.,1.-length(d-vec2(-.35,-.4))*2.2),3.);
-        c*=1.-.45*smoothstep(.8,1.,dl);}
+      vec2 baseId=floor(g),baseF=fract(g)-.5;
+      for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){
+        vec2 nb=vec2(float(ox),float(oy));
+        vec2 id=baseId+nb;
+        float rnd=h1(id+L*17.);
+        if(rnd<.55)continue;
+        vec2 ctr=(vec2(h1(id+3.1+L),h1(id+7.7+L))-.5)*.85;
+        float rad=(.10+.09*h1(id+11.+L))*(1.-.3*s);
+        vec2 d=(baseF-nb-ctr)/rad;float dl=length(d);
+        if(dl<1.){vec2 z=-d*.98*(q.y<0.?vec2(1.,-1.):vec2(1.));
+          vec3 lens=disk(z*(.6+.4*dl));
+          c=lens*(.85+.25*(1.-dl))+vec3(1.)*.5*pow(max(0.,1.-length(d-vec2(-.35,-.4))*2.2),3.);
+          c*=1.-.45*smoothstep(.8,1.,dl);}
+      }
     }}
   else{
     vec3 bg=band(q,0.)*.12;c=bg;
@@ -108,7 +134,6 @@ void main(){
       if(length(z)<1.){c=disk(z)*(1.-.12*float(i));break;}
       float nr=r*k;cx+=r+nr+.012;r=nr;flip=-flip;}
   }
-  c+=exp(-pow(q.y*28.,2.))*.05;      // a soft glass ridge where the two slopes meet
   gl_FragColor=vec4(c,1.);}`;
 
 export function createRoofBand(canvas, style = 1) {

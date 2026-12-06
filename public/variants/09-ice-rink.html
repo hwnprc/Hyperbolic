@@ -59,19 +59,24 @@ vec3 plaza(vec2 u){
 }
 /* one layer of falling drops, laid out in hyperbolic coordinates so they shrink toward the rim */
 vec4 layer(vec2 u,float sc,float sp,float sd,float rmax,out vec2 cu,out float ru){
-  vec2 q=u*sc; q.y+=T*sp*SPD; q.x+=sin(T*.4+sd)*.3;
-  vec2 id=floor(q);
-  float h=hs(id+sd);
+  vec2 drift=vec2(sin(T*.4+sd)*.3,T*sp*SPD);
+  vec2 q=u*sc+drift;
+  vec2 baseId=floor(q),baseF=fract(q)-.5;
   cu=vec2(0.);ru=0.;
-  if(h>DEN)return vec4(0.);
-  float rr=rmax*(.45+.55*hs(id+sd+11.3));
-  vec2 off=(vec2(hs(id+sd+3.1),hs(id+sd+7.7))-.5)*(1.-2.*rr)*.9;
-  off.x+=sin(T*1.1*SPD+h*40.)*.08*(1.-2.*rr);
-  vec2 v=fract(q)-.5-off;
-  float L=length(v)/rr;
-  cu=(id+.5+off-vec2(sin(T*.4+sd)*.3,T*sp*SPD))/sc;
-  ru=rr/sc;
-  return vec4(v/rr,L,1.);
+  vec4 best=vec4(0.,0.,9.,0.);
+  for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){
+    vec2 nb=vec2(float(ox),float(oy));
+    vec2 id=baseId+nb;
+    float h=hs(id+sd);
+    if(h>DEN)continue;
+    float rr=rmax*(.45+.55*hs(id+sd+11.3));
+    vec2 off=(vec2(hs(id+sd+3.1),hs(id+sd+7.7))-.5)*.85;
+    off.x+=sin(T*1.1*SPD+h*40.)*.08;
+    vec2 v=baseF-nb-off;
+    float L=length(v)/rr;
+    if(L<best.z){best=vec4(v/rr,L,1.);cu=(id+.5+off-drift)/sc;ru=rr/sc;}
+  }
+  return best;
 }
 vec3 shadeDrop(vec3 col,vec4 d,vec2 cu,float ru,float edge,float blur){
   if(d.w<.5||d.z>1.)return col;

@@ -136,15 +136,21 @@ float invR(float U){float r=clamp(U,0.,.95);for(int i=0;i<8;i++){float f=mix(r,.
 vec2 fromU(vec2 u){float U=length(u);return U<1e-5?u:u/U*invR(U);}
 float hsh(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 vec3 rainLayer(vec3 col,vec2 p,vec2 u,float sc,float sp,float sd,float rmax,float px,float soft,float bright,float k){
-  vec2 q=u*sc;q.y+=P*sp;q.x+=sin(P*.35+sd)*.25;
-  vec2 id=floor(q);float h=hsh(id+sd);
-  if(h>.45+.5*DEN)return col;
-  float rr=rmax*(.45+.55*hsh(id+sd+11.3));
-  vec2 off=(vec2(hsh(id+sd+3.1),hsh(id+sd+7.7))-.5)*(1.-2.*rr)*.9;
-  vec2 cu=(id+.5+off-vec2(sin(P*.35+sd)*.25,P*sp))/sc;
-  vec2 zc=fromU(cu);
-  float rad=rr/sc/(.31+.69*(1.-H))*.85*k;
-  return shadeDrop(col,p,zc,rad,px,soft,bright);
+  vec2 drift=vec2(sin(P*.35+sd)*.25,P*sp);
+  vec2 q=u*sc+drift;
+  vec2 baseId=floor(q);
+  for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){
+    vec2 id=baseId+vec2(float(ox),float(oy));
+    float h=hsh(id+sd);
+    if(h>.45+.5*DEN)continue;
+    float rr=rmax*(.45+.55*hsh(id+sd+11.3));
+    vec2 off=(vec2(hsh(id+sd+3.1),hsh(id+sd+7.7))-.5)*.85;
+    vec2 cu=(id+.5+off-drift)/sc;
+    vec2 zc=fromU(cu);
+    float rad=rr/sc/(.31+.69*(1.-H))*.85*k;
+    col=shadeDrop(col,p,zc,rad,px,soft,bright);
+  }
+  return col;
 }
 void main(){
   float s=min(R.x,R.y);
