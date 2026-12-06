@@ -462,7 +462,7 @@ if(canvas){
   let energy=0,snowUntil=0,snowAmt=0;
   // Each particle starts as a clear glass drop and swells into a fluffy snowflake (함박눈).
   const flakes=Array.from({length:RECT?150:80},(_,i)=>{const big=i<(RECT?60:34);return {x:RECT?Math.random():.08+Math.random()*.84,y:.05+Math.random()*.9,
-    r:big?.02+Math.random()*.018:.009+Math.random()*.007,v:big?.035+Math.random()*.03:.05+Math.random()*.05,
+    r:big?.011+Math.random()*.008:.005+Math.random()*.004,v:big?.035+Math.random()*.03:.05+Math.random()*.05,
     p:Math.random()*6.3,rot:Math.random()*6.3,spin:(Math.random()-.5)*.6,spr:i%8,delay:Math.random()*.6};});
   function sprite(draw){const c=document.createElement('canvas');c.width=c.height=128;draw(c.getContext('2d'));return c;}
   const dropSprite=sprite(c=>{const g=c.createRadialGradient(64,64,10,64,64,62);g.addColorStop(0,'rgba(255,255,255,.04)');g.addColorStop(.7,'rgba(220,235,255,.10)');
@@ -692,7 +692,7 @@ if(canvas){
           f.y+=f.v*fall*dt*(RECT?.55:1);f.x+=Math.sin(nowMs/1700+f.p)*.00045*m;f.rot+=f.spin*dt*m;
           if(f.y>1.04){f.y=-.04;f.x=RECT?Math.random():.08+Math.random()*.84;}
           const rx=f.x-.5,ry=f.y-.5;if(!RECT&&rx*rx+ry*ry>.25)continue;
-          const R=f.r*S*(1+.3*m),X=f.x*W,Y=f.y*Hh;
+          const R=f.r*S*(1+.15*m),X=f.x*W,Y=f.y*Hh;
           c.save();c.translate(X,Y);c.rotate(f.rot);
           if(m<1){c.globalAlpha=st.glass*(1-m);c.drawImage(dropSprite,-R*.62,-R*.62,R*1.24,R*1.24);}
           if(m>0){c.globalAlpha=st.glass*m*.82;c.drawImage(flakeSprites[f.spr],-R,-R,R*2,R*2);}
