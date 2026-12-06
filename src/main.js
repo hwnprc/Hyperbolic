@@ -9,9 +9,11 @@ document.querySelector('.brief-link').href = prdUrl;
 const surfaces = [
   { id: 'plaza', label: 'Window 1', width: 1920, height: 1904, shape: 'circle' },
   { id: 'arcade', label: 'Window 2', width: 1920, height: 1904, shape: 'circle' },
-  { id: 'roof', label: 'Street window', width: 3840, height: 1560, shape: 'rectangle' }
+  { id: 'roof', label: 'Glass roof', width: 3840, height: 1560, shape: 'rectangle' }
 ];
 const surfaceIds = surfaces.map(({ id }) => id);
+// The roof continues the circles' world (see roof-band.js). ?roof=3d brings back the 3D street.
+const roof3d = new URLSearchParams(location.search).get('roof') === '3d';
 const remoteMode = new URLSearchParams(location.search).has('wipe');
 const brief = document.querySelector('#brief');
 const canvas = document.querySelector('#scene');
@@ -73,7 +75,7 @@ const screenSize = ({ width, height }) => width.toLocaleString('en-US') + ' × '
 // Projector windows keep the fog and relay settings of the page that opened them.
 const carriedParams = () => {
   const params = new URLSearchParams(location.search);
-  return ['fog', 'relay'].filter((key) => params.has(key))
+  return ['fog', 'relay', 'roof'].filter((key) => params.has(key))
     .map((key) => '&' + key + '=' + encodeURIComponent(params.get(key))).join('');
 };
 const screenUrl = (id) => '?screen=' + encodeURIComponent(id) + carriedParams();
@@ -114,7 +116,7 @@ let viewer;
 let viewerTask;
 
 function syncViewer() {
-  const windowViews = activeViews.filter(({ surface }) => surface.shape === 'circle');
+  const windowViews = activeViews.filter(({ surface }) => surface.shape === 'circle' || (!roof3d && surface.id === 'roof'));
   if (windowViews.length && !windowSequence) {
     windowSequence = createWindowSequence(
       (message) => {
@@ -131,7 +133,7 @@ function syncViewer() {
   }
   windowSequence?.setViews(windowViews);
   syncFrameStream();
-  const roofViews = activeViews.filter(({ surface }) => surface.id === 'roof');
+  const roofViews = roof3d ? activeViews.filter(({ surface }) => surface.id === 'roof') : [];
   canvas.hidden = !roofViews.length;
   if (viewer) {
     viewer.setViews(roofViews);
@@ -143,7 +145,7 @@ function syncViewer() {
   renderStatus.hidden = false;
   viewerTask = import('./viewer.js').then(({ createViewer }) => {
     viewer = createViewer(canvas, surfaces, () => { renderStatus.hidden = true; }, wipeMasks);
-    viewer.setViews(activeViews.filter(({ surface }) => surface.id === 'roof'));
+    viewer.setViews(roofViews);
   }).catch((error) => {
     viewerTask = null;
     if (activeViews.length) {

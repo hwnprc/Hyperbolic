@@ -1,3 +1,5 @@
+import { createRoofBand } from './roof-band.js';
+
 export const windowScenes = [
   ['01-warm', 'Warm'],
   ['02-circle-limit', 'Circle Limit Rain'],
@@ -45,6 +47,13 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   const lastFrame = document.createElement('canvas');
   lastFrame.width = lastFrame.height = SIZE;
   const lastContext = lastFrame.getContext('2d');
+  // The roof gets the same frame without the windows' fog: nobody can reach the ceiling to wipe it.
+  const clean = document.createElement('canvas');
+  clean.width = clean.height = SIZE;
+  const cleanContext = clean.getContext('2d');
+  const lastClean = document.createElement('canvas');
+  lastClean.width = lastClean.height = SIZE;
+  const lastCleanContext = lastClean.getContext('2d');
   const preview = document.createElement('canvas');
   preview.width = preview.height = 480;
   const previewContext = preview.getContext('2d');
@@ -56,6 +65,8 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   let views = [], current = null, incoming = null;
   let controller = null, release = null, rafId = 0, lastFrameAt = 0, leading = false;
   let publishing = false, frameStep = null, lastName = '', lastStreamAt = 0;
+  // Any open roof, in this tab or another projector tab, asks the renderer for the fog-free frame.
+  let roofWanted = true;
   let streamHandler = null, streamActive = false, streamDirty = false;
 
   function stepState(now) {
@@ -66,12 +77,14 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     return { step, index, elapsed };
   }
 
-  function present(source, step, name) {
+  function present(source, step, name, roofSource = source) {
     lastContext.drawImage(source, 0, 0, SIZE, SIZE);
+    if (roofSource !== lastClean) lastCleanContext.drawImage(roofSource, 0, 0, SIZE, SIZE);
     frameStep = step;
     lastName = name;
-    for (const { canvas, viewport } of views) {
-      canvas.getContext('2d').drawImage(source, 0, 0, SIZE, SIZE);
+    for (const { canvas, viewport, band } of views) {
+      if (band) band.draw(roofSource);
+      else canvas.getContext('2d').drawImage(source, 0, 0, SIZE, SIZE);
       viewport.dataset.scene = name;
       viewport.dataset.slot = String(step);
     }
@@ -80,8 +93,9 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   if (channel) {
     channel.onmessage = ({ data }) => {
       if (data.type !== 'frame') return;
-      if (views.length && !leading) present(data.image, data.slot, data.name);
+      if (views.length && !leading) present(data.image, data.slot, data.name, data.clean || data.image);
       data.image.close();
+      data.clean?.close();
     };
   }
 
@@ -117,6 +131,17 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     context.drawImage(canvas, 0, 0, SIZE, SIZE);
     const glass = win.variantGlass;
     if (glass?.behind?.width) context.drawImage(glass.behind, 0, 0, SIZE, SIZE);
+    if (roofWanted) {
+      cleanContext.save();
+      cleanContext.globalAlpha = opacity;
+      cleanContext.translate(SIZE / 2, SIZE / 2);
+      cleanContext.scale(scale, scale);
+      cleanContext.translate(-SIZE / 2, -SIZE / 2);
+      cleanContext.drawImage(canvas, 0, 0, SIZE, SIZE);
+      if (glass?.behind?.width) cleanContext.drawImage(glass.behind, 0, 0, SIZE, SIZE);
+      if (glass?.overlay?.width) cleanContext.drawImage(glass.overlay, 0, 0, SIZE, SIZE);
+      cleanContext.restore();
+    }
     if (glass && !glass.fog.classList.contains('off')) {
       fogContext.clearRect(0, 0, SIZE, SIZE);
       fogContext.filter = 'blur(10px) brightness(1.07) saturate(.7)';
@@ -148,6 +173,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     if (current.ready) {
       context.fillStyle = '#000';
       context.fillRect(0, 0, SIZE, SIZE);
+      if (roofWanted) { cleanContext.fillStyle = '#000'; cleanContext.fillRect(0, 0, SIZE, SIZE); }
       if (incoming?.ready && incoming.step === step) {
         const scheduledAt = sessionStart + step * sceneDuration;
         const started = Math.max(scheduledAt, incoming.readyAt);
@@ -165,7 +191,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         drawScene(current, 1, 1);
       }
       const name = windowScenes[current.index][1];
-      present(composite, current.step, name);
+      present(composite, current.step, name, clean);
       if (streamActive && streamHandler && (streamDirty || now - lastStreamAt >= 180)) {
         lastStreamAt = now;
         streamDirty = false;
@@ -181,8 +207,10 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
         publishing = true;
         try {
           const image = await createImageBitmap(composite);
-          if (leading) channel.postMessage({ type: 'frame', image, slot: current.step, name });
+          const roofImage = roofWanted ? await createImageBitmap(clean) : null;
+          if (leading) channel.postMessage({ type: 'frame', image, clean: roofImage, slot: current.step, name });
           image.close();
+          roofImage?.close();
         } finally { publishing = false; }
       }
     }
@@ -291,17 +319,20 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   return {
     setViews(next) {
       views = next.map(({ viewport, surface }) => {
-        let canvas = viewport.querySelector('.window-film');
+        const roof = surface.shape === 'rectangle';
+        let canvas = viewport.querySelector(roof ? '.roof-film' : '.window-film');
         if (!canvas) {
           canvas = document.createElement('canvas');
-          canvas.className = 'window-film';
-          canvas.width = canvas.height = SIZE;
+          canvas.className = roof ? 'roof-film' : 'window-film';
+          canvas.width = roof ? 1920 : SIZE;
+          canvas.height = roof ? Math.round(1920 * surface.height / surface.width) : SIZE;
+          if (roof) canvas.band = createRoofBand(canvas);
           attachDirectWipe(canvas, surface.id);
           viewport.append(canvas);
         }
-        return { viewport, canvas };
+        return { viewport, canvas, band: canvas.band };
       });
-      if (frameStep !== null) present(lastFrame, frameStep, lastName);
+      if (frameStep !== null) present(lastFrame, frameStep, lastName, lastClean);
       coordinate();
     },
     stroke(stroke) {

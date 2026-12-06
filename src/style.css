@@ -93,6 +93,7 @@ button { cursor: pointer; }
 }
 .screen-well { min-height: 0; display: grid; align-items: center; }
 .feed { position: relative; overflow: hidden; aspect-ratio: var(--aspect); width: 100%; }
+.roof-film { display: block; width: 100%; height: 100%; background: #000; touch-action: none; }
 .window-film { display: block; width: 100%; height: 100%; background: #000; border-radius: 50%; touch-action: none; cursor: crosshair; }
 .variant-source {
   position: fixed; left: 0; top: 0; width: 1920px; height: 1920px;
