@@ -48,8 +48,8 @@ float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 toU(vec2 p){float r=length(p);if(r<1e-4)return p;return p*mix(1.,atanh_(min(r,.996))/r*.62,H);}
 vec3 street(vec2 q){
   if(F>.5)q=-q;
-  /* On the roof (?roofview), frame wider & higher toward the gables so all 6 stepped Painted Ladies + gables + skyline show un-stretched */
-  float xSpan=RV>.5?.46:.32;
+  /* On the roof (?roofview), frame wider & higher so the 6 central Painted Ladies sit framed by muted gray neighbors on both sides */
+  float xSpan=RV>.5?.50:.32;
   float yMid=RV>.5?.60:.44;
   float yScale=RV>.5?1.52:1.40;
   vec2 uv=vec2(.5+q.x*xSpan,yMid+.5*tanh_(q.y*yScale));
@@ -166,17 +166,16 @@ const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16);const f=v=>Math.max(0,Ma
 
 const PASTEL=['#c87d92','#78aa9e','#dbb876','#9a8ec6','#7aa6c8','#d69574','#8eb48c','#b684a8'];
 const SISTERS=[
-  {col:'#6288b0',trim:'#f0e8d8',acc:'#243a56'}, /* flanking left */
-  {col:'#ad6f88',trim:'#f2e7d6',acc:'#4d2236'},
-  {col:'#cfa45c',trim:'#f6eedc',acc:'#6a262f'}, /* Sister 1: Warm Buttercream Ochre */
-  {col:'#8871ab',trim:'#f3ead9',acc:'#3f2652'}, /* Sister 2: Dusty Lavender */
-  {col:'#5f8fb8',trim:'#f3ece0',acc:'#223d5e'}, /* Sister 3: Powder Blue */
-  {col:'#64997a',trim:'#f4ecdc',acc:'#224732'}, /* Sister 4: Mint Sage Green */
-  {col:'#c7707a',trim:'#f5ebdc',acc:'#662330'}, /* Sister 5: Dusty Rose Coral */
-  {col:'#cf8a5e',trim:'#f5ead8',acc:'#562b1f'}, /* Sister 6: Warm Terracotta Peach */
-  {col:'#549198',trim:'#f2eadc',acc:'#1e424d'}, /* Sister 7: Seafoam Teal */
-  {col:'#9b73a2',trim:'#f2e7d8',acc:'#43264d'}, /* flanking right */
-  {col:'#72926e',trim:'#f0e8d8',acc:'#2b452d'}
+  {col:'#4d5360',trim:'#9ca3b0',acc:'#272c38',muted:true}, /* outer gray neighbor left */
+  {col:'#585e6c',trim:'#a6adb9',acc:'#2c3240',muted:true}, /* outer gray neighbor left */
+  {col:'#cfa45c',trim:'#f6eedc',acc:'#6a262f'}, /* Painted Lady 1: Warm Buttercream Ochre */
+  {col:'#8871ab',trim:'#f3ead9',acc:'#3f2652'}, /* Painted Lady 2: Dusty Lavender */
+  {col:'#5f8fb8',trim:'#f3ece0',acc:'#223d5e'}, /* Painted Lady 3: Powder Blue */
+  {col:'#64997a',trim:'#f4ecdc',acc:'#224732'}, /* Painted Lady 4: Mint Sage Green */
+  {col:'#c7707a',trim:'#f5ebdc',acc:'#662330'}, /* Painted Lady 5: Dusty Rose Coral */
+  {col:'#549198',trim:'#f2eadc',acc:'#1e424d'}, /* Painted Lady 6: Seafoam Teal */
+  {col:'#565c69',trim:'#a4abb7',acc:'#2b303e',muted:true}, /* outer gray neighbor right */
+  {col:'#4b515e',trim:'#9aa1ae',acc:'#262b36',muted:true}  /* outer gray neighbor right */
 ];
 const wins=[];
 
@@ -235,20 +234,20 @@ function paintSky(){
   b.fillStyle=mist;b.fillRect(0,260,SW,BASE-260);
 }
 
-/* Authentic Steiner Street Painted Ladies (Seven Sisters stepping up the hill across center) */
+/* Authentic Steiner Street Painted Ladies: 6 colorful stepped houses centered, flanked by muted gray neighbors */
 function paintHouses(){
   const n=SISTERS.length;
   const w=SW/n;
-  /* Stepped Steiner Street hill profile: rises steadily across Sisters 1..7 (indices 2..8), wraps smoothly at edges */
-  const elev=[0,12,0,15,30,45,60,75,90,54,24];
+  /* Stepped Steiner Street hill profile: rises steadily across the 6 Painted Ladies (indices 2..7), wraps smoothly at outer gray neighbors */
+  const elev=[0,0,8,22,36,50,64,78,42,16];
   const houses=[];
   for(let i=0;i<n;i++){
     const pal=SISTERS[i];
-    houses.push({i,x:i*w,w,col:pal.col,trim:pal.trim,acc:pal.acc,ht:262,el:elev[i]});
+    houses.push({i,x:i*w,w,col:pal.col,trim:pal.trim,acc:pal.acc,muted:Boolean(pal.muted),ht:262,el:elev[i]});
   }
 
   for(const h of houses){
-    const {x,w,col,trim,acc,ht,el}=h;
+    const {x,w,col,trim,acc,muted,ht,el}=h;
     const gndY=BASE-el;                /* house ground level on the hill */
     const top=gndY-ht;                 /* main cornice level */
     const plinth=36+el;                /* foundation reaches smoothly down to BASE */
@@ -294,12 +293,12 @@ function paintHouses(){
     /* ornate roof-crest finial */
     b.fillStyle=trim;b.fillRect(gcx-1.8,gablePeak-22,3.6,15);
     b.beginPath();b.arc(gcx,gablePeak-23,3.2,0,7);b.fill();
-    /* subtle warm fairy lights along the gable eave */
-    for(let k=1;k<10;k++){const u=k/10;const lx=u<.5?bayX-8+(bayW/2+8)*u*2:gcx+(bayW/2+8)*(u-.5)*2;
+    /* subtle warm fairy lights along the gable eave (Painted Ladies only) */
+    if(!muted)for(let k=1;k<10;k++){const u=k/10;const lx=u<.5?bayX-8+(bayW/2+8)*u*2:gcx+(bayW/2+8)*(u-.5)*2;
       const ly=u<.5?top+5+(gablePeak-8-top-5)*u*2:gablePeak-8+(top+5-gablePeak+8)*(u-.5)*2;
       bulbs.push([lx,ly+3,FAIRY[k%FAIRY.length],2.0,rnd()*6]);}
     /* small arched attic window centered inside the gable */
-    wins.push({x:gcx-9,y:top-bayW*.30,w:18,h:24,arch:true,trim,acc});
+    wins.push({x:gcx-9,y:top-bayW*.30,w:18,h:24,arch:true,trim,acc,muted});
 
     /* 4. Main bracketed cornice across the house + gable horizontal tie-beam */
     b.fillStyle=trim;b.fillRect(x+1,top,w-2,corn);
@@ -333,9 +332,9 @@ function paintHouses(){
     /* 3 tall narrow Victorian sash windows per bay floor (center wide + 2 slender angled side panes) */
     for(let f=0;f<2;f++){
       const fy=by0+f*fh+13, wh=fh-26;
-      wins.push({x:bayX+4,y:fy,w:sideW-7,h:wh,trim,acc,narrow:true});
-      wins.push({x:bayX+sideW+7,y:fy,w:midW-14,h:wh,trim,acc,big:f===1});
-      wins.push({x:bayX+sideW+midW+3,y:fy,w:sideW-7,h:wh,trim,acc,narrow:true});
+      wins.push({x:bayX+4,y:fy,w:sideW-7,h:wh,trim,acc,narrow:true,muted});
+      wins.push({x:bayX+sideW+7,y:fy,w:midW-14,h:wh,trim,acc,big:!muted&&f===1,muted});
+      wins.push({x:bayX+sideW+midW+3,y:fy,w:sideW-7,h:wh,trim,acc,narrow:true,muted});
     }
 
     /* 6. Porch side (RIGHT): 2nd-floor ornate Victorian parlor window + covered arched entrance portico */
@@ -343,7 +342,7 @@ function paintHouses(){
     const pw2=porchW*.68, px2=porchX+(porchW-pw2)/2, py2=by0+14, ph2=fh-26;
     b.fillStyle=trim;b.beginPath();b.moveTo(px2-5,py2-2);b.lineTo(px2+pw2/2,py2-11);b.lineTo(px2+pw2+5,py2-2);b.closePath();b.fill();
     b.fillStyle=acc;b.fillRect(px2-4,py2-4,pw2+8,3);
-    wins.push({x:px2,y:py2,w:pw2,h:ph2,trim,acc,arch:true});
+    wins.push({x:px2,y:py2,w:pw2,h:ph2,trim,acc,arch:true,muted});
 
     /* covered portico roof cornice + recessed shaded porch vestibule */
     const portY=by0+fh-2, portH=by1-portY;
@@ -357,8 +356,8 @@ function paintHouses(){
     b.fillStyle=trim;b.fillRect(dx-3,dy-4,dw+6,dh+4);
     b.fillStyle=acc;b.fillRect(dx,dy,dw,dh);
     b.fillStyle='rgba(255,240,215,.16)';b.fillRect(dx+4,dy+dh*.48,dw-8,dh*.38);
-    wins.push({x:dx+2,y:dy+2,w:dw-4,h:dw*.34,trim:acc,acc,fan:true});
-    h.wreath=[dx+dw/2,dy+dw*.62,Math.max(4.5,dw*.24)];
+    wins.push({x:dx+2,y:dy+2,w:dw-4,h:dw*.34,trim:acc,acc,fan:true,muted});
+    h.wreath=muted?null:[dx+dw/2,dy+dw*.62,Math.max(4.5,dw*.24)];
     /* graceful cream porch columns + Victorian corner arch brackets framing the opening */
     b.fillStyle=trim;
     b.fillRect(porchX+1,portY+5,5,portH-5);
@@ -401,11 +400,11 @@ function paintHouses(){
   b.fillStyle=nt;b.fillRect(0,0,SW,BASE+2);b.restore();
 
   for(const w of wins)paintWindow(w);
-  for(const h of houses){const [wx,wy,r]=h.wreath;paintWreath(b,wx,wy,r,true);}
+  for(const h of houses){if(h.wreath){const [wx,wy,r]=h.wreath;paintWreath(b,wx,wy,r,true);}}
 
   /* gentle warm golden window glow (restrained so it enhances the pastel trim instead of washing it out) */
   b.save();b.globalCompositeOperation='lighter';
-  for(const w of wins){const cx=w.x+w.w/2,cy=w.y+w.h*.55,R=Math.max(w.w,w.h)*1.35;
+  for(const w of wins){if(w.muted)continue;const cx=w.x+w.w/2,cy=w.y+w.h*.55,R=Math.max(w.w,w.h)*1.35;
     const gr=b.createRadialGradient(cx,cy,0,cx,cy,R);gr.addColorStop(0,'rgba(255,192,118,.09)');gr.addColorStop(.55,'rgba(255,165,95,.03)');gr.addColorStop(1,'rgba(255,160,90,0)');b.fillStyle=gr;b.fillRect(cx-R,cy-R,2*R,2*R);}
   b.restore();
 }
@@ -423,9 +422,11 @@ function paintWindow(w){
     b.save();b.fillStyle=trim||'#f7f0e2';b.translate(x+ww/2,y+hh/2);b.scale((ww+6)/ww,(hh+6)/hh);b.translate(-x-ww/2,-y-hh/2);pth();b.fill();b.restore();
     b.save();b.fillStyle=acc||'#3a2e42';b.translate(x+ww/2,y+hh/2);b.scale((ww+2.5)/ww,(hh+2.5)/hh);b.translate(-x-ww/2,-y-hh/2);pth();b.fill();b.restore();
   }
-  const lit=w.fan||w.big||rnd()<.78;
+  const lit=w.muted?(rnd()<.34):(w.fan||w.big||rnd()<.78);
   if(lit){
-    const gl2=b.createLinearGradient(0,y,0,y+hh);gl2.addColorStop(0,'#ffe1a0');gl2.addColorStop(.6,'#f5b25c');gl2.addColorStop(1,'#d4753a');
+    const gl2=b.createLinearGradient(0,y,0,y+hh);
+    if(w.muted){gl2.addColorStop(0,'#9e9584');gl2.addColorStop(1,'#6a625a');}
+    else{gl2.addColorStop(0,'#ffe1a0');gl2.addColorStop(.6,'#f5b25c');gl2.addColorStop(1,'#d4753a');}
     b.fillStyle=gl2;
   }else{
     const gl2=b.createLinearGradient(0,y,0,y+hh);gl2.addColorStop(0,'#2b344d');gl2.addColorStop(1,'#182034');
@@ -449,7 +450,7 @@ function paintWindow(w){
   b.strokeStyle=acc||'rgba(68,48,58,.65)';b.lineWidth=1.4;b.beginPath();b.moveTo(x,y+hh*.52);b.lineTo(x+ww,y+hh*.52);b.stroke();
   /* projecting cream sill */
   b.fillStyle=trim;b.fillRect(x-3.5,y+hh,ww+7,3.5);
-  if(lit&&!w.narrow){
+  if(lit&&!w.narrow&&!w.muted){
     const r=Math.min(ww,hh)*.18;
     if(r>3.2&&rnd()<.55)paintWreath(b,x+ww/2,y+hh*.30,r,r>4.5);
     const cw=Math.max(2.2,ww*.065),ch=Math.max(4.5,hh*.16);
