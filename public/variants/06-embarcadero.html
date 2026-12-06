@@ -682,7 +682,7 @@ if(canvas){
   const clear=new Float32Array(NX*NY),age=new Float32Array(NX*NY).fill(1e3),trace=new Float32Array(NX*NY);
   const mc=document.createElement('canvas');mc.width=NX;mc.height=NY;const mx=mc.getContext('2d');const img=mx.createImageData(NX,NY);
   window.variantGlass = { mask: mc, fog, behind: sc, overlay: rc };
-  const FOG=.86,DELAY=2.2,REFOG=9;let level=0,on=true,busy=false,last=null,dirty=true;
+  const FOG=.86,DELAY=2.2,REFOG=9;const isFogPhase=p=>p<30||(p>=80&&p<110)||(p>=185&&p<215);let level=(!RECT&&isFogPhase((Date.now()/1000)%290))?FOG:0,on=true,busy=false,last=null,dirty=true;
   function place(){const r=canvas.getBoundingClientRect(),s=Math.min(r.width,r.height);
     const w=RECT?r.width:s,h=RECT?r.height:s;
     const box={left:r.left+(r.width-w)/2+'px',top:r.top+(r.height-h)/2+'px',width:w+'px',height:h+'px'};
@@ -711,7 +711,7 @@ if(canvas){
       const g=c.createRadialGradient(x-r*.2,y-r*.25,1,x,y,r);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.55,'rgba(245,249,255,.75)');
       g.addColorStop(.85,'rgba(215,228,245,.35)');g.addColorStop(1,'rgba(210,225,245,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,6.283);c.fill();}}));
   function addEnergy(len){const now=performance.now();if(now<snowUntil)return;energy=Math.min(1,energy+len*.13);
-    if(energy>=1){energy=0;snowUntil=now+30000;storyAt=now;rang={snow:false,thaw:false};saved=base||{fall:fallEl?.value,drop:dropEl?.value};freezeSound();}}
+    if(energy>=1){energy=0;snowUntil=now+25000;storyAt=now;rang={snow:false,thaw:false};saved=base||{fall:fallEl?.value,drop:dropEl?.value};freezeSound();}}
   const pathLen=pts=>{let L=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(a&&b)L+=Math.hypot((+b[0]||0)-(+a[0]||0),(+b[1]||0)-(+a[1]||0));}return Math.min(L,3);};
   const norm=e=>{const r=fog.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];};
   let rubT=0,rubP=null;
@@ -877,7 +877,7 @@ if(canvas){
     if(fs>0&&fs<4&&fallEl){fallEl.value=String(+fallEl.value*fs);fallEl.dispatchEvent(new Event('input',{bubbles:true}));}}
   // ?nodrops: the ceiling draws its own drops (running down both slopes), so its copy of the scene has none.
   if(new URLSearchParams(location.search).has('nodrops')&&dropEl){dropEl.value='0';dropEl.dispatchEvent(new Event('input',{bubbles:true}));}
-  let saved=null,base=null;
+    let saved=null,base={fall:fallEl?.value,drop:dropEl?.value},autoSnowSlot=-1;
   function setSlider(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}
   // Frost: branching crystals grown from the rim toward the centre.
   const frostArms=Array.from({length:RECT?160:110},(_,i)=>{const len=.05+Math.random()*.09;
@@ -902,20 +902,37 @@ if(canvas){
   function thawSound(){if(!ac||ac.state!=='running'||muted)return;if(ambientG)ambientG.gain.setTargetAtTime(1,ac.currentTime,2.5);}
   let prev=performance.now(),acc=0;
   (function tick(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
-    const nowMs=performance.now(),snowing=nowMs<snowUntil;
+    const nowMs=performance.now();
+    // World-clock 290 s rhythm (synchronized across every screen):
+    // foggy(30s) -> clear(50s) -> foggy(30s) -> snow(25s) -> clear(50s) -> foggy(30s) -> clear(50s) -> snow(25s)
+    // Roof stays clear of fog; snow runs on both circles and roof.
+    const worldSec=Date.now()/1000,cycle=Math.floor(worldSec/290),phase=worldSec%290;
+    let snowSlot=-1,snowAge=-1;
+    if(phase>=110&&phase<135){snowSlot=cycle*2;snowAge=phase-110;}
+    else if(phase>=265){snowSlot=cycle*2+1;snowAge=phase-265;}
+    if(snowSlot>=0&&autoSnowSlot!==snowSlot){
+      autoSnowSlot=snowSlot;
+      if(!storyAt){
+        storyAt=nowMs-snowAge*1000;snowUntil=storyAt+25000;
+        rang={snow:snowAge>4.2,thaw:snowAge>16.7};
+        saved={fall:base.fall,drop:base.drop};
+        if(snowAge<2)freezeSound();
+      }
+    }
+    const snowing=nowMs<snowUntil;
     if(!snowing)energy=Math.max(0,energy-dt*.005);
     let st={still:0,frost:0,glass:0,hide:0,morph:0,snow:0};
-    if(!base&&nowMs>1500)base={fall:fallEl?.value,drop:dropEl?.value};
-    if(storyAt){const e=(nowMs-storyAt)/1000;st=story(e);
+    if(storyAt){const e=(nowMs-storyAt)/1000;st=story(e*1.2);
       // Never touch the scene's fall speed: its drops are placed by time × speed, so changing
       // speed makes every drop jump. Its drops just fade; the hanging drops are our own.
       if(saved&&dropEl)setSlider(dropEl,(+saved.drop)*(1-.95*st.hide));
-      if(e>5&&!rang.snow){rang.snow=true;snowBegins();}
-      if(e>20&&!rang.thaw){rang.thaw=true;thawSound();}
-      if(e>=30){storyAt=0;if(saved){setSlider(dropEl,saved.drop);saved=null;}}}
+      if(e>4.2&&!rang.snow){rang.snow=true;snowBegins();}
+      if(e>16.7&&!rang.thaw){rang.thaw=true;thawSound();}
+      if(e>=25){storyAt=0;if(saved){setSlider(dropEl,saved.drop);saved=null;}}}
     snowAmt=st.snow;
-    const target=FOG*(1-.35*snowAmt);
-    if(Math.abs(level-target)>.002){level+=Math.sign(target-level)*Math.min(Math.abs(target-level),dt/4);dirty=true;}
+    const fogOn=!RECT&&isFogPhase(phase);
+    const target=fogOn?FOG*(1-Math.min(1,st.glass*1.15)):0;
+    if(Math.abs(level-target)>.002){level+=Math.sign(target-level)*Math.min(Math.abs(target-level),dt/3.5);dirty=true;}
     for(let k=0;k<trace.length;k++)if(trace[k]>0)trace[k]=Math.max(0,trace[k]-dt/75);
     if(((nowMs/500)|0)!==(((nowMs-dt*1000)/500)|0))dirty=true;
     if(sc.width){const W=sc.width,Hh=sc.height,S=Math.min(W,Hh);let c=rx;c.clearRect(0,0,W,Hh);sx.clearRect(0,0,W,Hh);

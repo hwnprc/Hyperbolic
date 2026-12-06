@@ -24,33 +24,12 @@ function readSceneDuration() {
   return DEFAULT_DURATION_MS;
 }
 
-function readSyncedClock() {
-  const params = new URLSearchParams(location.search);
-  const rawStart = params.get('start');
-  const rawT0 = params.get('t0');
-  if (rawStart === null) return null;
-  const idx = Number(rawStart);
-  if (!Number.isInteger(idx) || idx < 0 || idx >= windowScenes.length) return null;
-  const t0 = Number(rawT0);
-  return {
-    startIndex: idx,
-    sessionStart: Number.isFinite(t0) && t0 > 0 ? t0 : Date.now()
-  };
+function readPinnedIndex() {
+  const pinned = new URLSearchParams(location.search).get('scene');
+  return pinned ? windowScenes.findIndex(([id]) => id.startsWith(pinned)) : -1;
 }
 
-function pickRandomStartIndex() {
-  const count = windowScenes.length;
-  // ?scene=01-warm (or a name prefix) pins the starting scene, e.g. to compare roof styles.
-  const pinned = new URLSearchParams(location.search).get('scene');
-  const pinIndex = pinned ? windowScenes.findIndex(([id]) => id.startsWith(pinned)) : -1;
-  if (pinIndex >= 0) return pinIndex;
-  let last = -1;
-  try { last = Number(sessionStorage.getItem('hyperbolic-last-start') ?? -1); } catch {}
-  let next = Math.floor(Math.random() * count);
-  if (count > 1 && next === last) next = (next + 1 + Math.floor(Math.random() * (count - 1))) % count;
-  try { sessionStorage.setItem('hyperbolic-last-start', String(next)); } catch {}
-  return next;
-}
+const pinnedIndex = readPinnedIndex();
 
 // The ceiling's rain falls at this fraction of the circles' speed (?roofspeed=0.2..1).
 const ROOF_FALL = Math.min(1, Math.max(.2, Number(new URLSearchParams(location.search).get('roofspeed')) || .45));
@@ -84,10 +63,8 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   const previewContext = preview.getContext('2d');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // Fresh random starting scene on every load/refresh, unless launched with a synced clock (?start=&t0=).
-  const initialClock = readSyncedClock();
-  let startIndex = initialClock ? initialClock.startIndex : pickRandomStartIndex();
-  let sessionStart = initialClock ? initialClock.sessionStart : Date.now();
+  // Synchronized globally via the UTC world clock (Date.now()) so every window, roof, and phone
+  // shows the exact same scene and transitions together every 3 minutes.
   let views = [], current = null, incoming = null;
   let controller = null, release = null, rafId = 0, lastFrameAt = 0;
   let leading = false, fallbackRendering = false, bcFramesSupported = true;
@@ -99,11 +76,15 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
 
   const isRendering = () => leading || fallbackRendering;
 
+  function indexForStep(step) {
+    if (pinnedIndex >= 0) return pinnedIndex;
+    return ((step % windowScenes.length) + windowScenes.length) % windowScenes.length;
+  }
+
   function stepState(now) {
-    const sinceStart = Math.max(0, now - sessionStart);
-    const step = Math.floor(sinceStart / sceneDuration);
-    const elapsed = sinceStart % sceneDuration;
-    const index = (startIndex + step) % windowScenes.length;
+    const step = Math.floor(now / sceneDuration);
+    const elapsed = now % sceneDuration;
+    const index = indexForStep(step);
     return { step, index, elapsed };
   }
 
@@ -120,30 +101,11 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     }
   }
 
-  function broadcastClock() {
-    if (!channel || !leading) return;
-    try { channel.postMessage({ type: 'clock', startIndex, sessionStart }); } catch {}
-  }
-
   if (channel) {
     channel.onmessage = ({ data }) => {
       if (!data) return;
       if (data.type === 'hello-follower') {
         followersUntil = Date.now() + 12_000;
-        if (leading) broadcastClock();
-        return;
-      }
-      if (data.type === 'clock' && !leading) {
-        if (Number.isInteger(data.startIndex) && Number.isFinite(data.sessionStart)) {
-          const changed = data.startIndex !== startIndex || Math.abs(data.sessionStart - sessionStart) > 500;
-          startIndex = data.startIndex;
-          sessionStart = data.sessionStart;
-          if (changed && fallbackRendering) {
-            removeEntry(current);
-            removeEntry(incoming);
-            current = incoming = null;
-          }
-        }
         return;
       }
       if (data.type !== 'frame') return;
@@ -162,7 +124,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   }
 
   function loadScene(step) {
-    const index = (startIndex + step) % windowScenes.length;
+    const index = indexForStep(step);
     const iframe = document.createElement('iframe');
     iframe.className = 'variant-source';
     iframe.title = windowScenes[index][1] + ' render source';
@@ -251,7 +213,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     const { step, elapsed } = stepState(now);
     if (!current) current = loadScene(step);
     const nextStep = current.step === step ? step + 1 : step;
-    if (current.step !== step || elapsed > sceneDuration - Math.min(PRELOAD_DURATION_MS, sceneDuration * 0.45)) {
+    if (pinnedIndex < 0 && (current.step !== step || elapsed > sceneDuration - Math.min(PRELOAD_DURATION_MS, sceneDuration * 0.45))) {
       if (incoming?.step !== nextStep) {
         removeEntry(incoming);
         incoming = loadScene(nextStep);
@@ -262,7 +224,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       context.fillRect(0, 0, SIZE, SIZE);
       if (roofWanted) { cleanContext.fillStyle = '#000'; cleanContext.fillRect(0, 0, SIZE, SIZE); }
       if (incoming?.ready && incoming.step === step) {
-        const scheduledAt = sessionStart + step * sceneDuration;
+        const scheduledAt = step * sceneDuration;
         const started = Math.max(scheduledAt, incoming.readyAt);
         const progress = Math.min(1, Math.max(0, (now - started) / TRANSITION_DURATION_MS));
         const blend = progress * progress * (3 - 2 * progress);
@@ -361,7 +323,6 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
     stopFollowerTimers();
     leading = true;
     fallbackRendering = false;
-    broadcastClock();
     startRenderLoop();
   }
 
@@ -485,9 +446,6 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
   document.addEventListener('visibilitychange', coordinate);
   window.addEventListener('pagehide', stop);
   return {
-    getClock() {
-      return { startIndex, sessionStart };
-    },
     setViews(next) {
       views = next.map(({ viewport, surface }) => {
         const roof = surface.shape === 'rectangle';
