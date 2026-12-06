@@ -17,6 +17,7 @@ const surfaceIds = surfaces.map(({ id }) => id);
 // The roof continues the circles' world (see roof-band.js). ?roof=3d brings back the 3D street.
 const roof3d = new URLSearchParams(location.search).get('roof') === '3d';
 const remoteMode = new URLSearchParams(location.search).has('wipe');
+const previewMode = !remoteMode && (new URLSearchParams(location.search).get('view') === 'preview' || new URLSearchParams(location.search).has('preview'));
 const brief = document.querySelector('#brief');
 const canvas = document.querySelector('#scene');
 const screenBoard = document.querySelector('#screens');
@@ -31,8 +32,8 @@ const audioToggle = document.querySelector('#audio-toggle');
 const sequences = new Map();
 let audioRequested = null;
 let audioOn = false;
-// A light snowfall over the homepage only (not the screens, the board or the phone remote).
-const homeSnow = new URLSearchParams(location.search).has('wipe') ? null : createHomeSnow();
+// A light snowfall over the homepage only (not the screens, the board, scene preview, or phone remote).
+const homeSnow = remoteMode || previewMode ? null : createHomeSnow();
 const audio = createSceneAudio((enabled) => {
   audioOn = enabled;
   audioToggle.textContent = enabled ? 'Mute sound' : 'Enable sound';
@@ -45,7 +46,7 @@ audioToggle.addEventListener('click', () => {
 
 // Visitors' phones wipe the glass (see wipe.js). Screens listen; each wipe target is isolated per screen.
 const wipeMasks = createWipeMasks(surfaces);
-const transport = !remoteMode
+const transport = !remoteMode && !previewMode
   ? connectWipe((message) => {
       const stroke = readStroke(message, surfaceIds);
       if (!stroke) return;
@@ -245,6 +246,12 @@ if (remoteMode) {
   document.body.classList.add('wipe-mode');
   brief.hidden = screenBoard.hidden = projection.hidden = true;
   import('./wipe-remote.js').then(({ startRemote }) => startRemote(surfaces));
+} else if (previewMode) {
+  document.body.classList.add('preview-mode');
+  brief.hidden = screenBoard.hidden = projection.hidden = true;
+  document.querySelector('#venue-label').hidden = true;
+  document.querySelector('#back-to-screens').hidden = false;
+  import('./scene-preview.js').then(({ startScenePreview }) => startScenePreview());
 }
 
 async function toggleFullscreen() {
@@ -275,4 +282,4 @@ window.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('fullscreenchange', () => { renderStatus.hidden = true; });
-if (!remoteMode) updateMode();
+if (!remoteMode && !previewMode) updateMode();

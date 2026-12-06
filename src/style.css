@@ -215,3 +215,51 @@ body.wipe-mode #venue-label, body.wipe-mode #back-to-screens { display: none; }
 /* Light snow over the homepage; never in the way of a click. */
 .home-snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
 .home-snow[hidden] { display: none; }
+
+/* Scene checker: Circle + Roof preview with scene dropdown (?view=preview) */
+body.preview-mode { min-height: 100svh; background: var(--ink); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.scene-preview {
+  width: min(100%, 1560px); margin-inline: auto;
+  padding: 0 clamp(20px, 4vw, 60px) 48px;
+}
+.preview-header {
+  display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap;
+  gap: 18px 24px; margin-bottom: 26px;
+}
+.preview-title {
+  font: 400 clamp(2.6rem, 4.8vw, 4.4rem) / .9 var(--serif);
+  letter-spacing: -.03em; margin: 0;
+}
+.preview-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.preview-picker { display: inline-flex; align-items: center; gap: 6px; }
+.preview-step { padding: 10px 13px; }
+.preview-select {
+  appearance: auto; font: 600 .84rem/1.2 'DM Sans', sans-serif;
+  color: #f3ecdf; background: #131f26; border: 1px solid var(--line);
+  border-radius: 5px; padding: 11px 14px; min-width: 220px; cursor: pointer;
+}
+.preview-select-compact { min-width: 158px; }
+.preview-select:hover, .preview-select:focus-visible { border-color: var(--sand); outline: none; }
+.preview-grid {
+  display: grid; grid-template-columns: minmax(280px, 0.78fr) minmax(0, 1.42fr);
+  gap: clamp(16px, 2.2vw, 28px); align-items: stretch;
+}
+.preview-card {
+  min-width: 0; overflow: hidden; display: grid; grid-template-rows: 1fr auto;
+  border: 1px solid var(--line); border-radius: 10px; background: #0c1419;
+}
+.preview-well {
+  min-height: 0; display: grid; place-items: center;
+  padding: clamp(14px, 2vw, 26px); background: #05090c;
+}
+.preview-card-circle .feed { max-width: 480px; }
+.preview-badge {
+  font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--sand); border: 1px solid var(--line); border-radius: 999px;
+  padding: 5px 11px; white-space: nowrap;
+}
+@media (max-width: 960px) {
+  .preview-grid { grid-template-columns: 1fr; }
+  .preview-card-circle .feed { max-width: 400px; }
+}
