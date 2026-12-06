@@ -204,9 +204,12 @@ function figure(c,x,y,h,umb,lean=0){
   c.restore();
 }
 /* the lawn falls from the bottom left toward the city; the J-Church line crosses it */
-const lawnTop=(x)=>470+60*Math.sin(x/SW*Math.PI)+x*.03;
-const trackY=(x)=>lerp(610,520,x/SW);
-const path=(x)=>lerp(1010,640,Math.pow(x/SW,.8));
+/* the park's famous slopes: three crests of lawn at different depths, each rising and falling */
+const CRESTS=[[505,26,1.7,.3],[640,46,1.25,1.9],[820,70,.9,4.1]];
+const crest=(k,x)=>{const [y,a,f,p]=CRESTS[k];return y-a*Math.sin(x/SW*Math.PI*2*f+p)-a*.45*Math.sin(x/SW*Math.PI*6*f+p*2);};
+const lawnTop=(x)=>crest(0,x);
+const trackY=(x)=>crest(1,x)-6;
+const path=(x)=>crest(2,x)+70+40*Math.sin(x/SW*Math.PI*1.5+.6);
 function paintStatic(){
   b.fillStyle=grad(0,520,[[0,'#04060d'],[.5,'#0e1426'],[.85,'#2b2536'],[1,'#3b2d34']]);b.fillRect(0,0,SW,520);
   /* low rain clouds lit from below by the city */
@@ -231,6 +234,11 @@ function paintStatic(){
   for(let k=0;k<80;k++){const u=k/80;bulbs.push([1650+u*390,HZ0-10+Math.sin(u*Math.PI*3)*8+u*6,'#f2f4ff',1.1,k*.3]);}
   /* haze over the distance */
   b.fillStyle=grad(HZ0-200,HZ0+60,[[0,'rgba(255,170,110,0)'],[1,'rgba(255,165,105,.2)']]);b.fillRect(0,HZ0-200,SW,260);
+  /* the city's hills beyond, houses stacked up their slopes, windows glowing */
+  for(const [hx,hw,hh] of [[260,520,150],[1650,560,170],[1000,420,90]]){
+    b.fillStyle='#0f121c';b.beginPath();b.moveTo(hx-hw,HZ0+40);for(let k=0;k<=40;k++){const u=k/40;b.lineTo(hx-hw+u*2*hw,HZ0+40-hh*Math.sin(u*Math.PI));}b.closePath();b.fill();
+    for(let i=0;i<120;i++){const u=rnd();const xx=hx-hw+u*2*hw,top=HZ0+40-hh*Math.sin(u*Math.PI);const yy=top+rnd()*(HZ0+40-top);b.fillStyle='rgba(255,205,135,.55)';b.fillRect(xx,yy,3,3);}
+  }
   /* the Mission below: rooftops in perspective, warm windows, Christmas lights on the eaves */
   for(let row=0;row<4;row++){const y0=HZ0+20+row*22;x=-30;
     while(x<SW){const w=(46+rnd()*40)*(1+row*.25),h=28+row*10;
@@ -245,24 +253,29 @@ function paintStatic(){
   b.fillStyle='rgba(255,200,130,.6)';b.beginPath();b.arc(mx,my-40,16,0,7);b.fill();b.fillRect(mx-10,my-10,20,30);
   glow(b,mx,my-60,150,'255,210,160',.14);
   /* the lawn: dark wet grass falling away, mowing stripes in perspective */
-  b.fillStyle=grad(460,SH,[[0,'#121e19'],[.3,'#0a1511'],[1,'#030706']]);
-  b.beginPath();b.moveTo(0,SH);for(let xx=0;xx<=SW;xx+=16)b.lineTo(xx,lawnTop(xx));b.lineTo(SW,SH);b.closePath();b.fill();
-  for(let k=0;k<26;k++){const y=lawnTop(1024)+Math.pow(k/26,1.6)*(SH-lawnTop(1024));b.fillStyle=k%2?'rgba(40,70,45,.07)':'rgba(5,12,8,.12)';b.fillRect(0,y,SW,(SH-lawnTop(1024))/26*1.5);}
-  for(let i=0;i<6000;i++){const xx=rnd()*SW,yy=lawnTop(xx)+rnd()*(SH-lawnTop(xx));const s=(yy-460)/560;b.fillStyle=rnd()<.5?'rgba(60,100,70,.12)':'rgba(5,12,8,.28)';b.fillRect(xx,yy,1+s,2+s*6);}
+  for(let k=0;k<3;k++){
+    /* each hill: lit along its crest by the lamps and the city, dark in the hollow behind the next */
+    const top=CRESTS[k][0];
+    b.fillStyle=grad(top-80,SH,[[0,['#1a2a22','#13221b','#0e1a15'][k]],[.4,['#0c1712','#09130f','#06100c'][k]],[1,'#030706']]);
+    b.beginPath();b.moveTo(0,SH);for(let xx=0;xx<=SW;xx+=12)b.lineTo(xx,crest(k,xx));b.lineTo(SW,SH);b.closePath();b.fill();
+    b.strokeStyle=['rgba(255,190,120,.16)','rgba(255,190,120,.12)','rgba(255,190,120,.09)'][k];b.lineWidth=2+k;
+    b.beginPath();for(let xx=0;xx<=SW;xx+=12){const y=crest(k,xx);xx?b.lineTo(xx,y):b.moveTo(xx,y);}b.stroke();
+    for(let i=0;i<2200;i++){const xx=rnd()*SW,yy=crest(k,xx)+rnd()*120*(k+1);const s=.6+k*.8;b.fillStyle=rnd()<.5?'rgba(60,100,70,.12)':'rgba(5,12,8,.3)';b.fillRect(xx,yy,s,2+s*3);}
+  }
   /* the J-Church tracks crossing the park */
   for(const o of [0,7]){b.strokeStyle='rgba(150,150,160,.5)';b.lineWidth=1.4;b.beginPath();for(let xx=0;xx<=SW;xx+=16){const y=trackY(xx)+o;xx?b.lineTo(xx,y):b.moveTo(xx,y);}b.stroke();}
   for(let xx=0;xx<SW;xx+=90){b.fillStyle='#1b1d24';b.fillRect(xx,trackY(xx)-60,3,60);}
   b.strokeStyle='rgba(30,32,40,.8)';b.lineWidth=1;b.beginPath();for(let xx=0;xx<=SW;xx+=16){const y=trackY(xx)-58;xx?b.lineTo(xx,y):b.moveTo(xx,y);}b.stroke();
   /* the wet path winding down, lamps along it, light pooling on the grass */
-  b.strokeStyle='rgba(90,90,105,.55)';for(let xx=0;xx<SW;xx+=6){const y=path(xx);const w=lerp(90,14,xx/SW);b.lineWidth=w;b.beginPath();b.moveTo(xx,y);b.lineTo(xx+6,path(xx+6));b.stroke();}
+  b.strokeStyle='rgba(90,90,105,.55)';for(let xx=0;xx<SW;xx+=6){const y=path(xx);const w=46;b.lineWidth=w;b.beginPath();b.moveTo(xx,y);b.lineTo(xx+6,path(xx+6));b.stroke();}
   b.save();b.globalCompositeOperation='lighter';
-  for(const lx of [140,520,900,1240,1540,1800]){const ly=path(lx),s=lerp(1,.3,lx/SW);
+  for(const lx of [140,520,900,1240,1540,1800]){const ly=path(lx),s=.75;
     glow(b,lx,ly,260*s,'255,190,90',.3);
     const sl=b.createLinearGradient(0,ly,0,ly+200*s);sl.addColorStop(0,'rgba(255,200,110,.25)');sl.addColorStop(1,'rgba(255,160,80,0)');b.fillStyle=sl;b.fillRect(lx-3*s,ly,6*s,200*s);}
   b.restore();
-  for(const lx of [140,520,900,1240,1540,1800]){const ly=path(lx),s=lerp(1,.3,lx/SW);b.fillStyle='#101219';b.fillRect(lx-3*s,ly-190*s,6*s,190*s);bulbs.push([lx,ly-196*s,'#ffd27a',7*s+1,rnd()*6]);}
+  for(const lx of [140,520,900,1240,1540,1800]){const ly=path(lx),s=.75;b.fillStyle='#101219';b.fillRect(lx-3*s,ly-190*s,6*s,190*s);bulbs.push([lx,ly-196*s,'#ffd27a',7*s+1,rnd()*6]);}
   /* palm trees along Dolores Street, receding toward the church */
-  for(let k=0;k<6;k++){const u=k/5;const px=lerp(70,560,u),base=lerp(1000,560,Math.pow(u,.8)),hgt=lerp(560,150,u),s=lerp(1,.3,u);
+  for(let k=0;k<6;k++){const u=k/5;const px=lerp(70,560,u),base=crest(2,lerp(70,560,u))+lerp(140,-60,u),hgt=lerp(560,150,u),s=lerp(1,.3,u);
     const top=base-hgt;
     b.strokeStyle='#120e0c';b.lineWidth=16*s;b.beginPath();b.moveTo(px,base);b.quadraticCurveTo(px+18*s,(base+top)/2,px+6*s,top);b.stroke();
     for(let j=0;j<24;j++){const v=j/24;bulbs.push([px+Math.sin(v*Math.PI)*10*s+Math.sin(j*2.1)*6*s,base-hgt*v,j%2?'#ffcf73':'#ff6b4a',2.2*s+.6,rnd()*6]);}
@@ -293,7 +306,7 @@ function paintFrame(t,dt){
   const mx=muni.u*SW;if(mx>-260&&mx<SW+20)drawMuni(g,mx,t);
   /* walkers on the path */
   for(const w of walkers){w.u=(w.u+w.sp*dt+1)%1;const x=w.u*SW,y=path(x),s=lerp(1,.3,w.u);
-    figure(g,x,y+4,120*s,w.umb,Math.sin(t*3+w.ph)*.03);}
+    const slope=Math.atan2(path(x+8)-path(x-8),16)*.4;figure(g,x,y+4,96,w.umb,slope+Math.sin(t*3+w.ph)*.03);}
   g.globalCompositeOperation='lighter';
   for(const [x,y,c,r,ph] of bulbs){const tw=.6+.4*Math.sin(t*2.+ph);
     g.globalAlpha=.14*tw;g.fillStyle=c;g.beginPath();g.arc(x,y,r*5,0,7);g.fill();
