@@ -132,7 +132,50 @@ vec3 shadeDrop(vec3 col,vec4 d,vec2 p,float r,float edge,float blur){
   float a=smoothstep(1.,1.-max(edge,blur),L);
   return mix(col,o,a*(.88-blur*.5));
 }
+/* ---- ?roofview: the ceiling looks straight down at the platform (a plan of the same line),
+   squeezed hyperbolically toward both eaves, with a train gliding along the tracks.
+   Drawn pre-warped (inverse band model) so the ceiling's band map lays it out flat. ---- */
+uniform float RV;
+float sinh_(float x){return .5*(exp(x)-exp(-x));}
+vec3 plan(vec2 q){
+  float a=clamp(q.y*2.,-1.,1.);
+  float xpx=1024.+(1630.-1024.)*sinh_(1.9*a)/sinh_(1.9);
+  float ypx=q.x*2.4615*760.;
+  vec2 uv=vec2(xpx/2048.,-ypx/1024.);
+  vec3 c=texture2D(S,uv).rgb;
+  vec3 b=texture2D(B,uv).rgb;
+  c+=max(b-.3,0.)*vec3(1.3,.9,.55)*1.5;
+  /* the train, seen from above: carriages with a grey roof, warm light spilling from the windows */
+  if(xpx>950.&&xpx<1098.){
+    float y=ypx+T*V*260.;
+    float m=mod(y,430.);
+    float side=(xpx-950.)/148.;
+    if(m<410.){
+      float edge=min(side,1.-side);
+      vec3 roof=mix(vec3(.16,.17,.19),vec3(.30,.31,.33),smoothstep(0.,.5,edge));
+      roof*=.85+.15*step(.5,fract(m/34.));
+      float vent=step(abs(side-.5),.08)*step(abs(mod(m,136.)-68.),14.);
+      roof=mix(roof,vec3(.08),vent);
+      float glow=exp(-edge*26.);
+      roof+=vec3(1.,.72,.38)*glow*.9;
+      c=mix(c,roof,smoothstep(0.,.02,edge));
+    } else {c*=.6;}
+  }
+  c*=1.-.45*smoothstep(.55,1.,abs(a));
+  return c;
+}
 void main(){
+  if(RV>.5){
+    float s0=min(R.x,R.y);
+    vec2 p0=(gl_FragCoord.xy-.5*R)/(.5*s0);
+    vec2 z=vec2(p0.x,-p0.y)/.975;
+    if(dot(z,z)>=.9999){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+    vec2 n=vec2(1.+z.x,z.y),d=vec2(1.-z.x,-z.y);
+    vec2 a=vec2(n.x*d.x+n.y*d.y,n.y*d.x-n.x*d.y)/dot(d,d);
+    vec2 w=vec2(log(length(a)),atan(a.y,a.x));
+    gl_FragColor=vec4(plan(vec2(w.x/(2.4615*3.14159265),w.y/3.14159265)),1.);
+    return;
+  }
   float s=min(R.x,R.y);
   vec2 p=(gl_FragCoord.xy-.5*R)/(.5*s);
   float r=length(p);
@@ -442,7 +485,8 @@ function mkTex(unit,wrap){gl.activeTexture(gl.TEXTURE0+unit);const t=gl.createTe
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);return t;}
 const tx=mkTex(0,gl.REPEAT),tb=mkTex(1,gl.REPEAT),tp=mkTex(2,gl.CLAMP_TO_EDGE);
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,pc);
-const U={};for(const n of ['R','T','H','D','V','S','B','P','DEN','SPD','REF','TV'])U[n]=gl.getUniformLocation(pr,n);
+const U={};for(const n of ['R','T','H','D','V','S','B','P','DEN','SPD','REF','TV','RV'])U[n]=gl.getUniformLocation(pr,n);
+gl.uniform1f(U.RV,new URLSearchParams(location.search).has('roofview')?1:0);
 gl.uniform1i(U.S,0);gl.uniform1i(U.B,1);gl.uniform1i(U.P,2);
 
 let size=1;
@@ -762,6 +806,8 @@ if(canvas){
   // (a big screen overhead needs a calmer pace). Set once, never while running, so drops never jump.
   {const fs=+new URLSearchParams(location.search).get('fallscale');
     if(fs>0&&fs<4&&fallEl){fallEl.value=String(+fallEl.value*fs);fallEl.dispatchEvent(new Event('input',{bubbles:true}));}}
+  // ?nodrops: the ceiling draws its own drops (running down both slopes), so its copy of the scene has none.
+  if(new URLSearchParams(location.search).has('nodrops')&&dropEl){dropEl.value='0';dropEl.dispatchEvent(new Event('input',{bubbles:true}));}
   let saved=null,base=null;
   function setSlider(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}
   // Frost: branching crystals grown from the rim toward the centre.

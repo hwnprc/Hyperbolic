@@ -191,7 +191,7 @@ export function createWindowSequence(onError, onLocalStroke = () => {}, { standa
       roofFrame.onload = () => {
         entry.roof.ready = Boolean(roofFrame.contentWindow.stepVariant && roofFrame.contentDocument.querySelector('#c'));
       };
-      roofFrame.src = '/variants/' + windowScenes[index][0] + '.html?screen=plaza&embedded&fallscale=' + ROOF_FALL;
+      roofFrame.src = '/variants/' + windowScenes[index][0] + '.html?screen=plaza&embedded&nodrops&roofview&fallscale=' + ROOF_FALL;
       document.body.append(roofFrame);
     }
     return entry;

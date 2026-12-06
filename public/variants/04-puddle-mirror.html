@@ -700,6 +700,8 @@ if(canvas){
   // (a big screen overhead needs a calmer pace). Set once, never while running, so drops never jump.
   {const fs=+new URLSearchParams(location.search).get('fallscale');
     if(fs>0&&fs<4&&fallEl){fallEl.value=String(+fallEl.value*fs);fallEl.dispatchEvent(new Event('input',{bubbles:true}));}}
+  // ?nodrops: the ceiling draws its own drops (running down both slopes), so its copy of the scene has none.
+  if(new URLSearchParams(location.search).has('nodrops')&&dropEl){dropEl.value='0';dropEl.dispatchEvent(new Event('input',{bubbles:true}));}
   let saved=null,base=null;
   function setSlider(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}
   // Frost: branching crystals grown from the rim toward the centre.

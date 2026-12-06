@@ -31,13 +31,42 @@ vec3 disk(vec2 z){return texture2D(img,.5+.5*z*.975).rgb;}
 vec3 diskSoft(vec2 z){vec3 c=vec3(0.);for(int i=0;i<5;i++){float a=float(i)*1.2566;c+=disk(z+.035*vec2(cos(a),sin(a)));}return c/5.;}
 vec3 band(vec2 q,float shift){vec2 w=vec2(q.x*aspect*PI-shift,q.y*PI);vec2 z=ctanh(w*.5);
   return disk(z)*(1.-.35*smoothstep(.86,1.,length(z)));}
+// The ceiling's own raindrops. They run from the ridge down both slopes toward the eaves
+// (two opposite directions), shrinking hyperbolically as they go, each one a little lens.
+uniform float drops;
+vec3 roofDrops(vec3 c,vec2 q){
+  float ys=abs(q.y),side=sign(q.y+1e-6);
+  float Yh=.5*atanh_(min(2.*ys,.995));          // hyperbolic distance from the ridge
+  for(int L=0;L<2;L++){
+    float fl=float(L),cell=.15-.06*fl,sp=.05+.03*fl;
+    vec2 G=vec2(q.x*aspect/cell+fl*7.3+(side>0.?3.7:0.),Yh/cell-t*sp);
+    vec2 id=floor(G),f=fract(G)-.5;
+    vec2 key=id+vec2(side*13.,fl*31.);
+    if(h1(key)>.42*drops)continue;
+    vec2 off=(vec2(h1(key+3.1),h1(key+7.7))-.5)*.5;
+    float rr=(.16+.16*h1(key+11.))*cell;
+    float yc=.5*tanh_(2.*(id.y+.5+off.y+t*sp)*cell);   // centre back on the roof
+    float shrink=max(1.-4.*yc*yc,.04);
+    vec2 d=vec2((f.x-off.x)*cell,(ys-yc)*1.)/(rr*shrink);
+    float dl=length(d);
+    if(dl<1.){
+      vec2 cq=vec2(q.x-(f.x-off.x)*cell/aspect,side*yc);
+      vec3 lens=band(cq-d*rr*shrink*1.6*vec2(1./aspect,side),0.)*1.15;
+      float rim=smoothstep(.65,1.,dl);
+      lens*=.75+.25*(1.-rim);
+      lens+=vec3(1.,.95,.85)*pow(max(0.,1.-length(d-vec2(-.35,-.4*side))*2.4),3.)*.7;
+      c=mix(c,lens,smoothstep(1.,.9,dl));
+    } else if(dl<1.25){c*=1.-.18*smoothstep(1.25,1.,dl);}
+  }
+  return c;
+}
 void main(){
   vec2 q=uv-.5;                     // q.y < 0: the slope toward the front eave
   vec2 P=vec2(uv.x*aspect,uv.y);   // roof pixels, height 1
   float s=abs(q.y)*2.;             // 0 on the ridge, 1 at the eaves
   vec3 c;
-  if(style<1.5){c=band(q,0.);}
-  else if(style<2.5){c=band(q,1.3*sin(t*.06));}
+  if(style<1.5){c=roofDrops(band(q,0.),q);}
+  else if(style<2.5){c=roofDrops(band(q,1.3*sin(t*.06)),q);}
   else if(style<3.5){
     float th=2.*PI*uv.x+(q.y<0.?PI:0.)+PI*.5;
     float r=tanh_(mix(atanh_(.18),atanh_(.985),s));
@@ -107,7 +136,7 @@ export function createRoofBand(canvas, style = 1) {
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
     [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   const u = (name) => gl.getUniformLocation(prog, name);
-  const uAspect = u('aspect'), uTime = u('t'), uStyle = u('style');
+  const uAspect = u('aspect'), uTime = u('t'), uStyle = u('style'), uDrops = u('drops');
   const start = performance.now();
   return {
     style,
@@ -116,6 +145,7 @@ export function createRoofBand(canvas, style = 1) {
       gl.uniform1f(uAspect, canvas.width / canvas.height);
       gl.uniform1f(uTime, (performance.now() - start) / 1000);
       gl.uniform1f(uStyle, this.style);
+      gl.uniform1f(uDrops, this.drops ?? 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }

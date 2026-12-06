@@ -28,7 +28,7 @@ html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.4 Inter,sy
 </style>
 <canvas id="c" aria-label="A rainy Christmas street inside a round screen. People pass under umbrellas, and every drop falling like snow shows the street upside down, hyperbolically."></canvas>
 <div class="ui" id="ui">
-  <label>geodesics <input id="geo" type="range" min="0" max="1" step=".01" value=".28"></label>
+  <label hidden>geodesics <input id="geo" type="range" min="0" max="1" step=".01" value="0"></label>
   <label>hyperbolic <input id="hyp" type="range" min="0" max="1" step=".01" value=".8"></label>
   <label>Drops <input id="drp" type="range" min="0" max="1" step=".01" value=".55"></label>
   <label>Fall speed <input id="spd" type="range" min="0" max="2" step=".01" value=".6"></label>
@@ -131,6 +131,21 @@ vec3 shadeDrop(vec3 col,vec2 z,vec2 zc,float rad,float px,float soft,float brigh
   float a=smoothstep(1.,1.-edge,L);
   return mix(col,o,a*(1.-soft*.55));
 }
+/* disk radius from street-plane radius (inverse of toU's radial part) */
+float invR(float U){float r=clamp(U,0.,.95);for(int i=0;i<8;i++){float f=mix(r,.62*atanh_(min(r,.996)),H)-U;float d=mix(1.,.62/(1.-r*r),H);r=clamp(r-f/d,0.,.996);}return r;}
+vec2 fromU(vec2 u){float U=length(u);return U<1e-5?u:u/U*invR(U);}
+float hsh(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
+vec3 rainLayer(vec3 col,vec2 p,vec2 u,float sc,float sp,float sd,float rmax,float px,float soft,float bright,float k){
+  vec2 q=u*sc;q.y+=P*sp;q.x+=sin(P*.35+sd)*.25;
+  vec2 id=floor(q);float h=hsh(id+sd);
+  if(h>.45+.5*DEN)return col;
+  float rr=rmax*(.45+.55*hsh(id+sd+11.3));
+  vec2 off=(vec2(hsh(id+sd+3.1),hsh(id+sd+7.7))-.5)*(1.-2.*rr)*.9;
+  vec2 cu=(id+.5+off-vec2(sin(P*.35+sd)*.25,P*sp))/sc;
+  vec2 zc=fromU(cu);
+  float rad=rr/sc/(.31+.69*(1.-H))*.85*k;
+  return shadeDrop(col,p,zc,rad,px,soft,bright);
+}
 void main(){
   float s=min(R.x,R.y);
   vec2 p=(gl_FragCoord.xy-.5*R)/(.5*s);
@@ -140,18 +155,11 @@ void main(){
   vec2 u=toU(p);
   vec3 col=street(u)*.86+bloom(u)*.75;
   col=mix(col,col*.55+vec3(.05,.055,.09),smoothstep(.6,1.,r)*.5*H);
+  /* plain rain: drops scattered at random in the hyperbolic plane (no tiling, no geodesic lines),
+     so they still shrink toward the rim. P is the integrated fall phase. */
   float k=.45+.75*DEN;
-  vec2 zc;float eg,site,rd;
-  /* far layer: {8,3}, small snow-like droplets, slow */
-  rd=tiling(p,8.,3.,P*.55+.3,vec3(.12,.085,0.)*k,zc,eg,site);
-  if(rd>0.)col=shadeDrop(col,p,zc,rd,px,.18,.7);
-  /* near layer: {4,5}, the main Circle Limit drops */
-  rd=tiling(p,4.,5.,P,vec3(.28,.17,.07)*k,zc,eg,site);
-  float lw=eg*(1.-r*r)*.5;                      /* euclidean distance to tile edge */
-  float geo=(1.-smoothstep(.4*px,1.6*px,lw))*G*.5;
-  geo+=exp(-lw/(10.*px))*G*.06;
-  col+=vec3(1.,.78,.45)*geo*(1.-smoothstep(.97,1.,r));
-  if(rd>0.)col=shadeDrop(col,p,zc,rd,px,0.,1.);
+  col=rainLayer(col,p,u,7.,.9,1.7,.30,px,.18,.7,k);   /* far: small, slow */
+  col=rainLayer(col,p,u,3.4,1.25,5.3,.36,px,0.,1.,k); /* near: the big lens drops */
   /* rim glow + vignette + warm grade */
   col+=vec3(.6,.5,.4)*smoothstep(.975,1.,r)*.22;
   col*=1.-.28*smoothstep(.72,1.,r);
@@ -584,6 +592,8 @@ if(canvas){
   // (a big screen overhead needs a calmer pace). Set once, never while running, so drops never jump.
   {const fs=+new URLSearchParams(location.search).get('fallscale');
     if(fs>0&&fs<4&&fallEl){fallEl.value=String(+fallEl.value*fs);fallEl.dispatchEvent(new Event('input',{bubbles:true}));}}
+  // ?nodrops: the ceiling draws its own drops (running down both slopes), so its copy of the scene has none.
+  if(new URLSearchParams(location.search).has('nodrops')&&dropEl){dropEl.value='0';dropEl.dispatchEvent(new Event('input',{bubbles:true}));}
   let saved=null,base=null;
   function setSlider(el,v){if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}
   // Frost: branching crystals grown from the rim toward the centre.
