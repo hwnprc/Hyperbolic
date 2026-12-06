@@ -43,14 +43,22 @@ vec3 band(vec2 q,float shift){
   vec2 z=ctanh(w*.5);
   return disk(z)*(1.-.3*smoothstep(.88,1.,length(z)));
 }
-// Train-Window raindrop concept adapted radially for the glass roof dome:
-// combines slow clinging glass beads + fast radial runner drops pulling sinuous glistening wet trails,
-// with uniform density all the way from the dome center to the farthest left & right edges.
+// Train-Window raindrop concept falling vertically along the scene's own hyperbolic lens curves:
+// straight down at center, curving gracefully inward/outward like looking through a hyperbolic lens,
+// combining slow clinging beads + brisk downward runner drops with sinuous glistening wet trails.
 uniform float drops;
-vec3 shadeRoofDrop(vec3 c,vec2 d,float dl,vec2 dropP,vec2 delta,float edge){
-  vec2 dq=vec2(dropP.x/aspect,dropP.y);
-  vec2 refractDir=vec2(delta.x/aspect,delta.y);
-  vec3 o=band(dq-refractDir*2.2,0.)*1.38;
+vec2 roofHyperU(vec2 q){
+  if(flatSrc>.5)return vec2(q.x*aspect,q.y)*.82;
+  vec2 w=vec2(q.x*aspect*PI*.62,q.y*PI*.88);
+  vec2 z=ctanh(w*.5);
+  float r=length(z);
+  if(r<1e-4)return z;
+  return z*(atanh_(min(r,.94))/r*.72);
+}
+vec3 shadeRoofDrop(vec3 c,vec2 d,float dl,vec2 q,float edge){
+  vec2 n=d/max(dl,1e-4);
+  float w=mix(dl,atanh_(min(dl,.96))/2.2,.6);
+  vec3 o=band(q-vec2(n.x/aspect,n.y)*w*.055,0.)*1.36;
   vec3 nn=vec3(d,sqrt(max(0.,1.-dl*dl)));
   o*=.68+.32*smoothstep(1.,.45,dl);
   o+=vec3(1.,.98,.94)*pow(max(0.,dot(nn,normalize(vec3(-.4,.55,.75)))),36.)*.9;
@@ -59,90 +67,64 @@ vec3 shadeRoofDrop(vec3 c,vec2 d,float dl,vec2 dropP,vec2 delta,float edge){
   float a=smoothstep(1.,1.-edge,dl);
   return mix(c,o,a*.88);
 }
-vec3 radialBeads(vec3 c,vec2 P,float R,float ang,float dr,float sp,float sd,float radBase,float dens){
-  float uR=R/dr-t*sp/dr;
-  float baseIy=floor(uR);
-  for(int oy=-1;oy<=1;oy++){
-    float iy=baseIy+float(oy);
-    float ringR=(iy+.5)*dr+t*sp;
-    if(ringR<.02)continue;
-    float N=max(12.,floor(2.*PI*ringR/(dr*1.08)));
-    float stepA=2.*PI/N;
-    float baseIx=floor((ang+PI)/stepA);
-    for(int ox=-1;ox<=1;ox++){
-      float ix=mod(baseIx+float(ox)+N,N);
-      vec2 key=vec2(ix,iy)+vec2(sd*13.7,sd*7.3);
-      float h=h1(key);
-      if(h>dens)continue;
-      float offA=(h1(key+3.1)-.5)*.82;
-      float offR=(h1(key+7.7)-.5)*.78;
-      float dropAng=(ix+.5+offA)*stepA-PI;
-      float dropR=ringR+offR*dr;
-      if(dropR<.022)continue;
-      vec2 dir=vec2(cos(dropAng),sin(dropAng));
-      vec2 dropP=dropR*dir;
-      float rad=radBase*(.48+.62*h1(key+11.3))*smoothstep(.018,.085,dropR);
-      vec2 delta=P-dropP;
-      vec2 d=delta/max(rad,1e-4);
-      float dl=length(d);
-      if(dl<1.){
-        c=shadeRoofDrop(c,d,dl,dropP,delta,.12);
-      } else if(dl<1.18){
-        c*=1.-.10*smoothstep(1.18,1.,dl);
-      }
-    }
+vec3 hyperBeads(vec3 c,vec2 q,vec2 u,float sc,float sp,float sd,float rmax,float dens){
+  vec2 drift=vec2(sin(t*.3+sd)*.12,-t*sp);
+  vec2 g=u*sc+drift;
+  vec2 baseId=floor(g),baseF=fract(g)-.5;
+  vec4 best=vec4(0.,0.,9.,0.);
+  for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){
+    vec2 nb=vec2(float(ox),float(oy));
+    vec2 id=baseId+nb;
+    float h=h1(id+sd);
+    if(h>dens)continue;
+    float rr=rmax*(.45+.55*h1(id+sd+11.3));
+    vec2 off=(vec2(h1(id+sd+3.1),h1(id+sd+7.7))-.5)*.82;
+    vec2 v=baseF-nb-off;
+    float L=length(v)/rr;
+    if(L<best.z)best=vec4(v/rr,L,1.);
+  }
+  if(best.w>.5&&best.z<1.){
+    c=shadeRoofDrop(c,best.xy,best.z,q,.10);
+  } else if(best.w>.5&&best.z<1.18){
+    c*=1.-.10*smoothstep(1.18,1.,best.z);
   }
   return c;
 }
-vec3 radialStreaks(vec3 c,vec2 q,vec2 P,float R,float ang,float dr,float sp,float sd,float radBase,float dens,float N){
-  // Continuous radial runner lanes from center to every outer edge (zero band seams, per-lane speed & sinuous wet trails)
-  float cellR=dr*3.2;
-  float uRBase=R/cellR;
-  float stepA=2.*PI/N;
-  float baseIx=floor((ang+PI)/stepA);
+vec3 hyperStreaks(vec3 c,vec2 q,vec2 u,float sc,float sp,float sd,float rmax,float dens){
+  // Vertical hyperbolic runner lanes: drops slide briskly downward along the curved lens meridians,
+  // each pulling a gently wiggling glistening wet trail behind it (Train Window concept).
+  vec2 g=vec2(u.x*sc,u.y*sc/3.4);
+  float baseIx=floor(g.x);
   for(int ox=-1;ox<=1;ox++){
-    float ix=mod(baseIx+float(ox)+N,N);
-    float laneSeed=h1(vec2(ix,sd));
-    float laneSp=sp*(.68+.64*laneSeed);
-    float laneOff=h1(vec2(ix+3.7,sd+1.1))*9.;
-    float uR=uRBase-t*laneSp/cellR+laneOff;
-    float baseIy=floor(uR);
+    float cid=baseIx+float(ox);
+    float laneSp=sp*(.68+.64*h1(vec2(cid,sd)));
+    float laneOff=h1(vec2(cid,sd+1.7))*9.;
+    float gy=g.y-t*laneSp/3.4+laneOff;
+    float baseIy=floor(gy);
     for(int oy=-1;oy<=1;oy++){
       float iy=baseIy+float(oy);
-      vec2 key=vec2(ix,iy)+vec2(sd*17.3,sd*5.1);
-      float h=h1(key);
+      vec2 id=vec2(cid,iy);
+      float h=h1(id+sd);
       if(h>dens)continue;
-      float offA=(h1(key+2.3)-.5)*.66;
-      float dropAng=(ix+.5+offA)*stepA-PI;
-      float dropR=(iy+.68-laneOff)*cellR+t*laneSp;
-      if(dropR<.03)continue;
-      vec2 dir=vec2(cos(dropAng),sin(dropAng));
-      vec2 perp=vec2(-dir.y,dir.x);
-      vec2 dropP=dropR*dir;
-      float rad=radBase*(.58+.48*h1(key+4.2))*smoothstep(.025,.12,dropR);
-      vec2 delta=P-dropP;
-      float along=dot(delta,dir);
-      float across=dot(delta,perp);
-      // Sinuous glistening wet trail stretching back toward the dome center (fades gently near crown so center never starbursts)
-      float trailLen=cellR*.58;
-      if(along<0.&&along>-trailLen){
-        float ty=-along/trailLen;
-        float wd=rad*(.38*(1.-ty)+.08);
-        float wig=sin(-along*34.+h*30.)*rad*.24;
-        float centerFade=smoothstep(.08,.28,R);
-        float tr=smoothstep(wd,wd*.28,abs(across+wig))*(1.-ty)*centerFade;
+      float rr=rmax*(.55+.45*h1(id+sd+4.2));
+      float oxOff=(h1(id+sd+2.3)-.5)*(1.-2.*rr)*.72;
+      vec2 v=vec2(g.x-(cid+.5+oxOff),(gy-(iy+.68))*3.4);
+      // Wet trail stretches upward (v.y < 0) behind the falling drop head
+      float ty=-v.y;
+      if(ty>0.&&ty<2.2){
+        float wd=rr*.42*(1.-ty/2.4)+.004;
+        float wig=sin(ty*9.+h*30.)*.014;
+        float tr=smoothstep(wd,wd*.28,abs(v.x+wig))*(1.-ty/2.2);
         if(tr>.005){
-          vec2 tOff=vec2(dir.x/aspect,dir.y)*.022;
-          vec3 wet=band(q+tOff,0.)*1.24+vec3(.06,.08,.11);
-          c=mix(c,wet,tr*.60);
+          vec3 wet=band(q+vec2(.008,-.018),0.)*1.26+vec3(.06,.08,.11);
+          c=mix(c,wet,tr*.65);
         }
       }
-      // Plump leading runner drop head (slightly elongated along slide direction)
-      float ay=along*mix(1.,.78,step(along,0.));
-      vec2 d=vec2(across,ay)/max(rad,1e-4);
-      float dl=length(d);
+      // Teardrop runner head
+      vec2 dv=vec2(v.x,v.y*mix(1.,.80,step(v.y,0.)))/rr;
+      float dl=length(dv);
       if(dl<1.){
-        c=shadeRoofDrop(c,d,dl,dropP,delta,.10);
+        c=shadeRoofDrop(c,dv,dl,q,.10);
       }
     }
   }
@@ -150,15 +132,13 @@ vec3 radialStreaks(vec3 c,vec2 q,vec2 P,float R,float ang,float dr,float sp,floa
 }
 vec3 roofDrops(vec3 c,vec2 q){
   if(drops<=.01)return c;
-  vec2 P=vec2(q.x*aspect,q.y);
-  float R=length(P),ang=atan(P.y,P.x);
-  // 1) Fine clinging glass beads (uniform density center to outer edges)
-  c=radialBeads(c,P,R,ang,.065,.028,1.7,.0075,.42*drops);
-  // 2) Medium slow-creeping glass beads
-  c=radialBeads(c,P,R,ang,.105,.048,5.3,.0115,.34*drops);
-  // 3) Brisk radial runner drops with sinuous wet trails (fine + bold layers)
-  c=radialStreaks(c,q,P,R,ang,.078,.46,9.1,.0095,.46*drops,52.);
-  c=radialStreaks(c,q,P,R,ang,.122,.70,13.7,.0135,.38*drops,30.);
+  vec2 u=roofHyperU(q);
+  // 1) Slow clinging glass beads (fine + medium)
+  c=hyperBeads(c,q,u,13.5,.045,1.7,.135,.40*drops);
+  c=hyperBeads(c,q,u,7.8,.075,5.3,.145,.34*drops);
+  // 2) Brisk vertical hyperbolic-curved runner drops with sinuous glistening trails
+  c=hyperStreaks(c,q,u,9.5,.95,9.1,.125,.42*drops);
+  c=hyperStreaks(c,q,u,5.6,1.35,13.7,.135,.34*drops);
   return c;
 }
 void main(){
